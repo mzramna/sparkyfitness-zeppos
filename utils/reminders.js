@@ -1,5 +1,6 @@
 // Lembretes de remédio: um alarme por dose futura não tomada (hoje+amanhã), recriados a cada sync.
-// shortcut: cobre só hoje+amanhã, ampliar se o usuário ficar dias sem sincronizar.
+// Recebe a lista `alarms` do sync (doses de hoje+amanhã, independente do dia visto).
+// shortcut: só hoje+amanhã, ampliar se o usuário ficar dias sem sincronizar.
 import { localStorage } from '@zos/storage'
 import { set, cancel } from '@zos/alarm'
 

@@ -7,7 +7,7 @@ const at = (h, d = 24) => new Date(2026, 9, d, h).toISOString()
 const dose = (o) => ({ medication_id: 'm', schedule_id: 's', scheduled_for: at(12), label: 'Med 12:00', dose_amount: 5, dose_unit: 'mg', done: false, ...o })
 
 test('pickReminders: só futuras e não feitas', async () => {
-  reset()
+  reset({ now: NOW })
   const { pickReminders } = await load('utils/reminders.js')
   const r = pickReminders([dose({ schedule_id: 'past', scheduled_for: at(8) }), dose({ schedule_id: 'done', done: true }),
     dose({ schedule_id: 'now', scheduled_for: at(10) }), dose({ schedule_id: 'ok' }), dose({ schedule_id: 'tmrw', scheduled_for: at(8, 25) })], NOW)
@@ -16,7 +16,7 @@ test('pickReminders: só futuras e não feitas', async () => {
 })
 
 test('scheduleReminders cancela os antigos, cria alarmes com param e guarda ids', async () => {
-  const Z = reset()
+  const Z = reset({ now: NOW })
   Z.storage.setItem('alarms', JSON.stringify([101, 102]))
   Z.alarm._map.set(101, {}); Z.alarm._map.set(102, {})
   const { scheduleReminders } = await load('utils/reminders.js')
@@ -31,7 +31,7 @@ test('scheduleReminders cancela os antigos, cria alarmes com param e guarda ids'
 })
 
 test('storage corrompido e alarme que falha (id 0) são tolerados', async () => {
-  const Z = reset()
+  const Z = reset({ now: NOW })
   Z.storage.setItem('alarms', '{ruim')
   Z.alarm.set = () => 0
   const { scheduleReminders } = await load('utils/reminders.js')
@@ -40,7 +40,7 @@ test('storage corrompido e alarme que falha (id 0) são tolerados', async () => 
 })
 
 test('serviço: disparo notifica com ações; ação enfileira taken/skipped', async () => {
-  const Z = reset()
+  const Z = reset({ now: NOW })
   await load('app-service/med_reminder.js')
   const d = dose()
   Z.service.onInit(JSON.stringify(d))
@@ -56,7 +56,7 @@ test('serviço: disparo notifica com ações; ação enfileira taken/skipped', a
 })
 
 test('serviço: param inválido não quebra e sai', async () => {
-  const Z = reset()
+  const Z = reset({ now: NOW })
   await load('app-service/med_reminder.js')
   Z.service.onInit('{x')
   Z.service.onInit(JSON.stringify({ label: 'Sem dose' })) // sem dose_amount: content vazio
@@ -66,19 +66,19 @@ test('serviço: param inválido não quebra e sai', async () => {
 
 // Mesmo motivo do teste de cobertura em api.test.mjs: o relatório lê só a última instância carregada.
 test('cobertura: reminders percorre os ramos numa instância', async () => {
-  const Z = reset()
+  const Z = reset({ now: NOW })
   const { pickReminders, scheduleReminders } = await load('utils/reminders.js')
-  assert.deepEqual(pickReminders(undefined), []) // now padrão
+  assert.deepEqual(pickReminders(undefined), []) // now padrão = relógio falso
   Z.storage._map.clear()
   assert.equal(scheduleReminders([dose()], NOW).length, 1) // sem cache salvo: getItem devolve o padrão vazio
   Z.storage.setItem('alarms', 'null')
-  assert.equal(scheduleReminders([dose()]).length, 1) // cache 'null' vira []
+  assert.equal(scheduleReminders([dose()]).length, 1) // cache 'null' vira []; now padrão = relógio falso
   Z.alarm.set = () => 0
   assert.deepEqual(scheduleReminders([dose({ schedule_id: 'x' })], NOW), [])
 })
 
 test('cobertura: med_reminder percorre os ramos numa instância', async () => {
-  const Z = reset()
+  const Z = reset({ now: NOW })
   await load('app-service/med_reminder.js')
   const d = dose()
   Z.service.onInit(JSON.stringify(d))
@@ -89,4 +89,16 @@ test('cobertura: med_reminder percorre os ramos numa instância', async () => {
   assert.equal(Z.storage.getItem('queue').length > 0, true)
   assert.equal(Z.notified.at(-1).content, 'mg')
   assert.equal(Z.calls.filter((c) => c[0] === 'exit').length, 5)
+})
+
+test('serviço: Tomei cai no dia da dose mesmo com outro dia selecionado', async () => {
+  const Z = reset({ now: NOW })
+  Z.storage.setItem('sel', JSON.stringify('2026-10-20'))
+  await load('app-service/med_reminder.js')
+  const d = dose()
+  Z.service.onInit(JSON.stringify(d))
+  Z.service.onInit(Z.notified[0].actions[0].param)
+  const item = JSON.parse(Z.storage.getItem('queue')).at(-1)
+  assert.equal(item.date, '2026-10-24')
+  assert.equal(item.today, true)
 })

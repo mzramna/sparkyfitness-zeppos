@@ -1,6 +1,6 @@
-// Lê os sensores do relógio e enfileira 'health' (um item pendente por data+tipo; o servidor faz upsert por dia).
+// Lê os sensores do relógio e enfileira 'health' de hoje (um item pendente por data+tipo; o servidor faz upsert por dia).
 import { Step, Calorie, HeartRate, Sleep } from '@zos/sensor'
-import { load, loadToday, push, remove } from './queue'
+import { load, loadCatalog, push, remove, todayStr } from './queue'
 
 // Sensor indisponível ou sem leitura vira undefined e é ignorado.
 const read = (fn) => { try { return fn() } catch (e) { return undefined } }
@@ -21,7 +21,7 @@ function sleepData(now) {
 
 export function collectHealth(now = new Date()) {
   // Padrão (Health Connect): não coleta; descarta o que ficou pendente de antes da troca de modo.
-  if ((loadToday()?.sensorMode ?? 'health-connect') !== 'direct') {
+  if ((loadCatalog()?.sensorMode ?? 'health-connect') !== 'direct') {
     remove(load().filter((e) => e.type === 'health').map((e) => e.id))
     return
   }
@@ -31,11 +31,11 @@ export function collectHealth(now = new Date()) {
     ['resting_heart_rate', () => ({ value: new HeartRate().getResting() })],
     ['SleepSession', () => sleepData(now)]
   ]
+  const date = todayStr(now)
   for (const [type, get] of readings) {
     const r = read(get)
     if (!r || !(r.value > 0)) continue
-    const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
     remove(load().filter((e) => e.type === 'health' && e.date === date && e.data.type === type).map((e) => e.id))
-    push('health', { type, ...r }, now)
+    push('health', { type, ...r }, date, now)
   }
 }

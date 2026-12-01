@@ -3,21 +3,24 @@ import assert from 'node:assert/strict'
 import { load, reset as resetBase } from './helpers.mjs'
 
 const queue = () => JSON.parse(globalThis.__zos.storage.getItem('queue', '[]'))
+const TODAY = '2026-10-24'
 // Os testes de coleta rodam no modo direto; o padrão (Health Connect) tem testes próprios no fim.
-const reset = (o) => { const Z = resetBase(o); Z.storage.setItem('today', JSON.stringify({ sensorMode: 'direct' })); return Z }
+const reset = (o) => { const Z = resetBase({ now: now, ...o }); Z.storage.setItem('catalog', JSON.stringify({ sensorMode: 'direct' })); return Z }
 const now = new Date(2026, 9, 24, 10, 0)
 const all = {
   Step: { getCurrent: () => 4200 }, Calorie: { getCurrent: () => 310 }, HeartRate: { getResting: () => 58 },
   Sleep: { updateInfo() {}, getInfo: () => ({ totalTime: 420, deepTime: 90, score: 80, startTime: 23 * 60, endTime: 6 * 60 + 30 }) }
 }
 
-test('enfileira os 4 tipos de saúde', async () => {
+test('enfileira os 4 tipos de saúde, com a data de hoje', async () => {
   reset({ sensors: all })
   const { collectHealth } = await load('utils/sensors.js')
   collectHealth(now)
   const q = queue()
   assert.deepEqual(q.map((e) => e.data.type), ['steps', 'active_calories', 'resting_heart_rate', 'SleepSession'])
+  assert.deepEqual(q.map((e) => e.date), [TODAY, TODAY, TODAY, TODAY])
   assert.equal(q[0].data.value, 4200)
+  assert.equal(q[0].today, true)
   const s = q[3].data
   assert.equal(s.duration_in_seconds, 25200)
   assert.equal(s.deep_sleep_seconds, 5400)
@@ -25,7 +28,7 @@ test('enfileira os 4 tipos de saúde', async () => {
   assert.equal(new Date(s.wake_time).getHours(), 6)
 })
 
-test('segunda coleta substitui o pendente em vez de duplicar', async () => {
+test('segunda coleta do mesmo dia substitui o pendente em vez de duplicar', async () => {
   reset({ sensors: all })
   const { collectHealth } = await load('utils/sensors.js')
   collectHealth(now)
@@ -38,12 +41,12 @@ test('segunda coleta substitui o pendente em vez de duplicar', async () => {
   assert.equal(queue().length, 4)
 })
 
-test('outro dia não substitui; sensor indisponível ou zerado é ignorado', async () => {
+test('coleta de outro dia não substitui a de hoje; sensor zerado ou sem leitura é ignorado', async () => {
   reset({ sensors: { Step: { getCurrent: () => 1 }, HeartRate: { getResting: () => 0 } } })
   const { collectHealth } = await load('utils/sensors.js')
   collectHealth(now)
   collectHealth(new Date(2026, 9, 25, 9, 0))
-  assert.deepEqual(queue().map((e) => e.date), ['2026-10-24', '2026-10-25'])
+  assert.deepEqual(queue().map((e) => e.date), [TODAY, '2026-10-25'])
   assert.equal(queue().every((e) => e.data.type === 'steps'), true)
 })
 
@@ -70,13 +73,13 @@ test('sensor que lança exceção na leitura é ignorado sem derrubar os outros'
   assert.equal(queue()[0].data.value, 61)
 })
 
-test('coleta sem argumento usa a data atual', async () => {
+test('coleta sem argumento usa o relógio atual', async () => {
   reset({ sensors: { Step: { getCurrent: () => 10 } } })
   const { collectHealth } = await load('utils/sensors.js')
   collectHealth()
   const [item] = queue()
   assert.equal(item.data.value, 10)
-  assert.equal(item.date, new Date().toLocaleDateString('sv-SE'))
+  assert.equal(item.date, TODAY)
 })
 
 test('pendente de outro tipo no mesmo dia não é removido pela nova coleta', async () => {
@@ -97,19 +100,19 @@ test('sono que começa e termina no mesmo dia mantém a data de hoje para bedtim
   assert.equal(s.sleep_score, 50)
 })
 
-test('padrão Health Connect (sem cache): não enfileira nada', async () => {
-  resetBase({ sensors: all })
+test('padrão Health Connect (sem catálogo): não enfileira nada', async () => {
+  resetBase({ now, sensors: all })
   const { collectHealth } = await load('utils/sensors.js')
   collectHealth(now)
   assert.equal(queue().length, 0)
 })
 
 test('health-connect: não enfileira e tira os health pendentes, mantendo os demais tipos', async () => {
-  const Z = resetBase({ sensors: all })
-  Z.storage.setItem('today', JSON.stringify({ calories: {} })) // cache antigo, sem sensorMode = padrão
+  const Z = resetBase({ now, sensors: all })
+  Z.storage.setItem('catalog', JSON.stringify({ containers: [] })) // catálogo antigo, sem sensorMode = padrão
   Z.storage.setItem('queue', JSON.stringify([
-    { id: 'h1', type: 'health', data: { type: 'steps', value: 1 }, date: '2026-10-24' },
-    { id: 'w1', type: 'water', data: { container_id: 3, change: 1 }, date: '2026-10-24' }
+    { id: 'h1', type: 'health', data: { type: 'steps', value: 1 }, date: TODAY },
+    { id: 'w1', type: 'water', data: { container_id: 3, change: 1 }, date: TODAY }
   ]))
   const { collectHealth } = await load('utils/sensors.js')
   collectHealth(now)
