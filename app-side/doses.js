@@ -1,4 +1,4 @@
-// Porta de shared/src/medications/schedules.ts (getDueDosesForDate) para hoje+amanhã, no fuso do celular.
+// Porta de shared/src/medications/schedules.ts (getDueDosesForDate) para um dia 'YYYY-MM-DD', no fuso do celular.
 const pad = (n) => String(n).padStart(2, '0')
 export const dayStr = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 const utcMs = (s) => new Date(s + 'T00:00:00Z').getTime()
@@ -36,32 +36,27 @@ const isDone = (e, med, sched, day) =>
   (e.status === 'taken' || e.status === 'skipped') && (!e.entry_date || e.entry_date.slice(0, 10) === day) &&
   (e.schedule_id === sched.id || (e.medication_id === med.id && !e.schedule_id))
 
-export function dueDoses(medications, entries, now = new Date()) {
-  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
-  const out = []
-  for (const date of [now, tomorrow]) {
-    const day = dayStr(date)
-    const slots = []
-    for (const med of medications || []) {
-      if (med.is_active === false) continue
-      for (const s of med.schedules || []) {
-        if (s.schedule_type_id === 'prn') continue
-        // sem start_date, o servidor ignora dias anteriores à criação do schedule
-        if (!s.start_date && s.created_at && day < dayStr(new Date(s.created_at))) continue
-        if (dueOn(s, day)) slots.push([med, s])
-      }
-    }
-    slots.sort((a, b) => (a[1].time_of_day || '99').localeCompare(b[1].time_of_day || '99')) // estável: sem hora vai por último
-    for (const [med, s] of slots) {
-      const [hh, mm] = (s.time_of_day || '00:00').split(':').map(Number)
-      out.push({
-        medication_id: med.id, schedule_id: s.id,
-        scheduled_for: new Date(date.getFullYear(), date.getMonth(), date.getDate(), hh, mm).toISOString(),
-        label: s.time_of_day ? `${med.name} ${s.time_of_day.slice(0, 5)}` : med.name,
-        dose_amount: s.dose_amount ?? med.dose_amount ?? null, dose_unit: med.dose_unit ?? null,
-        done: (entries || []).some((e) => isDone(e, med, s, day))
-      })
+export function dueDoses(medications, entries, day) {
+  const slots = []
+  for (const med of medications || []) {
+    if (med.is_active === false) continue
+    for (const s of med.schedules || []) {
+      if (s.schedule_type_id === 'prn') continue
+      // sem start_date, o servidor ignora dias anteriores à criação do schedule
+      if (!s.start_date && s.created_at && day < dayStr(new Date(s.created_at))) continue
+      if (dueOn(s, day)) slots.push([med, s])
     }
   }
-  return out
+  slots.sort((a, b) => (a[1].time_of_day || '99').localeCompare(b[1].time_of_day || '99')) // estável: sem hora vai por último
+  const [y, m, d] = day.split('-').map(Number)
+  return slots.map(([med, s]) => {
+    const [hh, mm] = (s.time_of_day || '00:00').split(':').map(Number)
+    return {
+      medication_id: med.id, schedule_id: s.id,
+      scheduled_for: new Date(y, m - 1, d, hh, mm).toISOString(),
+      label: s.time_of_day ? `${med.name} ${s.time_of_day.slice(0, 5)}` : med.name,
+      dose_amount: s.dose_amount ?? med.dose_amount ?? null, dose_unit: med.dose_unit ?? null,
+      done: (entries || []).some((e) => isDone(e, med, s, day))
+    }
+  })
 }
