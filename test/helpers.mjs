@@ -23,12 +23,23 @@ export function load(entry, stubs = {}) {
 }
 
 // Estado fake novo a cada teste. Páginas/serviços registram-se via Page()/AppSideService()/AppService().
-export function reset({ settings = {}, routes = {}, sensors = {} } = {}) {
+// Relógio falso: `new Date()` e `Date.now()` devolvem Z.clock.ms. Nenhum teste lê o relógio real.
+// Padrão fixo (24/10/2026 10:00 local) para as fixtures de data continuarem válidas; passe `now` para outro instante.
+const RealDate = Date
+const DEFAULT_NOW = new RealDate(2026, 9, 24, 10, 0)
+
+export function reset({ settings = {}, routes = {}, sensors = {}, now = DEFAULT_NOW } = {}) {
+  const clock = { ms: new RealDate(now).getTime(), advance(ms) { clock.ms += ms }, set(d) { clock.ms = new RealDate(d).getTime() } }
+  globalThis.Date = class extends RealDate {
+    constructor(...a) { if (a.length === 0) super(clock.ms); else super(...a) }
+    static now() { return clock.ms }
+  }
   const store = new Map()
   const widgets = []
   const alarms = new Map()
   let nextAlarm = 1
   const Z = {
+    clock,
     calls: [],
     storage: { getItem: (k, d) => (store.has(k) ? store.get(k) : d), setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k), _map: store },
     ui: {
