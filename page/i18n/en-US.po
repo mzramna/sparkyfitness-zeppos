@@ -31,11 +31,17 @@ msgstr "Fiber"
 msgid "dash.food"
 msgstr "Food"
 
+msgid "dash.loading"
+msgstr "Loading..."
+
 msgid "dash.meds"
 msgstr "Meds"
 
 msgid "dash.mood"
 msgstr "Mood"
+
+msgid "dash.noDay"
+msgstr "no data for this day, sync"
 
 msgid "dash.noDoses"
 msgstr "no doses"
@@ -67,11 +73,44 @@ msgstr "Syncing..."
 msgid "dash.water"
 msgstr "Water"
 
+msgid "day.fri"
+msgstr "Fri"
+
+msgid "day.mon"
+msgstr "Mon"
+
+msgid "day.sat"
+msgstr "Sat"
+
+msgid "day.sun"
+msgstr "Sun"
+
+msgid "day.thu"
+msgstr "Thu"
+
+msgid "day.today"
+msgstr "Today"
+
+msgid "day.tomorrow"
+msgstr "Tomorrow"
+
+msgid "day.tue"
+msgstr "Tue"
+
+msgid "day.wed"
+msgstr "Wed"
+
+msgid "day.yesterday"
+msgstr "Yesterday"
+
 msgid "fast.end"
 msgstr "End fast"
 
 msgid "fast.noPrefs"
 msgstr "No protocol configured"
+
+msgid "fast.none"
+msgstr "No fast on this day"
 
 msgid "fast.protocol"
 msgstr "Protocol"
@@ -135,6 +174,42 @@ msgstr "Taken"
 
 msgid "list.water"
 msgstr "Water"
+
+msgid "month.apr"
+msgstr "Apr"
+
+msgid "month.aug"
+msgstr "Aug"
+
+msgid "month.dec"
+msgstr "Dec"
+
+msgid "month.feb"
+msgstr "Feb"
+
+msgid "month.jan"
+msgstr "Jan"
+
+msgid "month.jul"
+msgstr "Jul"
+
+msgid "month.jun"
+msgstr "Jun"
+
+msgid "month.mar"
+msgstr "Mar"
+
+msgid "month.may"
+msgstr "May"
+
+msgid "month.nov"
+msgstr "Nov"
+
+msgid "month.oct"
+msgstr "Oct"
+
+msgid "month.sep"
+msgstr "Sep"
 
 msgid "mood.1"
 msgstr "Very bad"

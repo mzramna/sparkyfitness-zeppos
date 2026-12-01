@@ -4,6 +4,7 @@ App para relógios Amazfit (Zepp OS 3+) que registra dados no relógio e sincron
 
 ## Funcionalidades
 Tudo o que aparece no relógio vem da **sua instância** — nada é pré-cadastrado:
+- 📅 Dia: painel, listas e jejum mostram **um dia por vez**. ‹ › andam um dia para trás ou para frente (dia que não está no relógio é pedido ao celular); tocar na data volta para hoje. Pílula laranja = dia passado, azul = futuro, como no app Android. Registros feitos num dia entram nele, com a data desse dia.
 - 💧 Água: seus recipientes (`/api/water-containers`) → `POST /api/v2/measurements/water-intake`
 - 💊 Remédios: seus medicamentos ativos (`/api/v2/medications`) → `POST /api/v2/medications/entries`
 - 🩸 Ciclo: nível de fluxo do dia → `PUT /api/v2/cycle/logs/:data`

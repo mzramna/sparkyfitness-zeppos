@@ -26,6 +26,8 @@ const screensBlock = read('page/list.js').split('const SCREENS = {')[1].split('\
 const LIST_SCREENS = [...screensBlock.matchAll(/^ {2}(\w+): \{/gm)].map((m) => m[1])
 assert.ok(LIST_SCREENS.length > 0, 'SCREENS vazio em page/list.js')
 const MOOD_VALUES = [1, 2, 3, 4, 5] // page/list.js: [1, 2, 3, 4, 5].map(...)
+const WEEKDAYS = listOf(read('utils/time.js'), /const WD = (\[[^\]]*\])/, 'WD')
+const MONTHS = listOf(read('utils/time.js'), /const MON = (\[[^\]]*\])/, 'MON')
 const LIST_STATUS = ['taken', 'skipped'] // page/list.js: SCREENS.dose
 
 // Template literals usados em t(`...`), pelo texto exato do código -> chaves geradas.
@@ -35,6 +37,9 @@ const DYNAMIC = {
   'list.${status}': LIST_STATUS.map((s) => `list.${s}`),
   'list.${this.params.key}': LIST_SCREENS.map((s) => `list.${s}`),
   'dash.${m}': MACROS.map((m) => `dash.${m}`),
+  'day.${key}': ['day.today', 'day.yesterday', 'day.tomorrow'], // utils/time.js dayLabel
+  'day.${WD[d.getUTCDay()]}': WEEKDAYS.map((w) => `day.${w}`),
+  'month.${MON[d.getUTCMonth()]}': MONTHS.map((m) => `month.${m}`),
 }
 
 // Argumento 1 de cada getText(...) / t(...), inclusive ternários e templates.
