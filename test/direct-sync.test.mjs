@@ -38,6 +38,9 @@ test('directSync envia entradas por Wi-Fi e monta o today do servidor', async ()
   reset()
   const { saveConfig, directSync } = await load('utils/direct-sync.js')
   saveConfig({ server: 'https://sparky.test', apiKey: 'key-abc', sensorMode: 'direct' })
+  const pad = (n) => String(n).padStart(2, '0')
+  const now = new Date()
+  const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 
   const calls = []
   globalThis.fetch = async ({ url, method, headers, body }) => {
@@ -63,14 +66,51 @@ test('directSync envia entradas por Wi-Fi e monta o today do servidor', async ()
         { id: 4, name: 'Copo Ml', volume: 200, unit: 'ml', is_primary: false }
       ]) }
     }
+    if (method === 'GET' && path.startsWith('/api/v2/medications/entries')) {
+      return { status: 200, body: JSON.stringify([
+        { id: 'e1', medication_id: 'm1', schedule_id: 's1', status: 'taken', entry_date: today },
+        { id: 'e2', medication_id: 'm1', schedule_id: 's2', status: 'taken', entry_date: '2000-01-01' }
+      ]) }
+    }
     if (method === 'GET' && path.startsWith('/api/v2/medications')) {
       return { status: 200, body: JSON.stringify([
-        { id: 'm1', name: 'Med1', dose_amount: 500, dose_unit: 'mg' },
+        { id: 'm1', name: 'Med1', dose_amount: 500, dose_unit: 'mg',
+          schedules: [{ id: 's1', schedule_type_id: 'daily', time_of_day: '08:00:00' }] },
         { id: 'm2', name: 'Med2', strength_value: 10, strength_unit: 'ml' }
       ]) }
     }
     if (method === 'GET' && path === '/api/fasting/preferences') {
       return { status: 200, body: JSON.stringify({ default_protocol: '18-6', target_fasting_hours: 18 }) }
+    }
+    if (method === 'GET' && path.startsWith('/api/v2/cycle/overview')) {
+      return { status: 200, body: JSON.stringify({ settings: { id: 1 }, phase: 'luteal', cycleDay: 12, late: { isLate: true } }) }
+    }
+    if (method === 'GET' && path === '/api/v2/symptoms/custom') {
+      return { status: 200, body: JSON.stringify([
+        { id: 'y1', name: 'headache', display_name: 'Dor de cabeça', is_archived: false },
+        { id: 'y2', name: 'old', display_name: null, is_archived: true },
+        { id: 'y3', name: 'Só nome', is_archived: false }
+      ]) }
+    }
+    if (method === 'GET' && path === '/api/favorites') {
+      return { status: 200, body: JSON.stringify({ favoriteFoods: [
+        { id: 'f1', name: 'Arroz', default_variant: { id: 'v1', serving_size: 100, serving_unit: 'g' } }
+      ] }) }
+    }
+    if (method === 'GET' && path === '/api/foods') {
+      return { status: 200, body: JSON.stringify({
+        recentFoods: [
+          { id: 'f1', name: 'Arroz', default_variant: { id: 'v1', serving_size: 100, serving_unit: 'g' } },
+          { id: 'f2', name: 'Sem variante' }
+        ],
+        topFoods: [{ id: 'f3', name: 'Ovo', default_variant: { id: 'v3', serving_size: 1, serving_unit: 'un' } }]
+      }) }
+    }
+    if (method === 'GET' && path === '/api/meal-types') {
+      return { status: 200, body: JSON.stringify([
+        { id: 'b', name: 'Café', is_visible: true },
+        { id: 'x', name: 'Oculta', is_visible: false }
+      ]) }
     }
     return { status: 200, body: JSON.stringify({ ok: true }) }
   }
@@ -98,6 +138,14 @@ test('directSync envia entradas por Wi-Fi e monta o today do servidor', async ()
   assert.equal(res.today.containers[2].volume_ml, 240)
   assert.equal(res.today.containers[3].volume_ml, 200)
   assert.equal(res.today.medications[1].dose_amount, 10)
+  // paridade com app-side/api.js: doses, ciclo, sintomas, alimentos e refeições no cache
+  assert.equal(res.today.doses.length, 2) // hoje + amanhã
+  assert.equal(res.today.doses[0].done, true)
+  assert.deepEqual(res.today.cycle, { phase: 'luteal', cycleDay: 12, isLate: true })
+  assert.deepEqual(res.today.symptoms, [{ id: 'y1', name: 'Dor de cabeça' }, { id: 'y3', name: 'Só nome' }])
+  assert.deepEqual(res.today.foods.map((f) => f.food_id), ['f1', 'f3'])
+  assert.deepEqual(res.today.mealTypes, [{ id: 'b', name: 'Café' }])
+  assert.deepEqual(res.today.flowLevels, ['none', 'spotting', 'light', 'medium', 'heavy'])
 })
 
 test('directSync trata erros de HTTP e ausência de config', async () => {
@@ -124,10 +172,11 @@ test('directSync em modo health-connect não envia health mas inclui no synced',
     if (url.includes('/api/daily-summary')) {
       return { status: 200, body: JSON.stringify({}) }
     }
-    if (url.includes('/api/water-containers') || url.includes('/api/v2/medications')) {
+    if (url.includes('/api/water-containers') || url.includes('/api/v2/medications') ||
+      url.includes('/api/v2/symptoms') || url.includes('/api/meal-types')) {
       return { status: 200, body: JSON.stringify([]) }
     }
-    return { status: 200, body: JSON.stringify({ ok: true }) }
+    return { status: 200, body: JSON.stringify({}) }
   }
 
   const res = await directSync([{ id: 'h1', type: 'health', date: '2026-10-25', data: { steps: 1000 } }])
@@ -144,6 +193,8 @@ test('directSync: fast_end sem jejum ativo, erros sem corpo e respostas vazias',
     sent.push(`${method} ${url}`)
     if (url.includes('/api/fasting/')) return { status: 404, body: '' }
     if (url.includes('/api/daily-summary')) return { status: 200, body: { foodEntries: [{ protein: 10, quantity: 2 }] } }
+    if (url.includes('/api/v2/symptoms') || url.includes('/api/meal-types')) return { status: 200, body: '[]' }
+    if (url.includes('/api/favorites') || url.includes('/api/foods')) return { status: 200, body: '{}' }
     return { status: 200, body: '' }
   }
   const res = await directSync([
@@ -160,4 +211,41 @@ test('directSync: fast_end sem jejum ativo, erros sem corpo e respostas vazias',
   await assert.rejects(() => directSync([]), /HTTP 400 - bad/)
   globalThis.fetch = async () => ({ status: 418, body: '"teapot"' })
   await assert.rejects(() => directSync([]), /HTTP 418 - teapot/)
+  globalThis.fetch = async () => ({ status: 500, body: 'null' }) // corpo JSON null: sem mensagem
+  await assert.rejects(() => directSync([]), /HTTP 500$/)
+  globalThis.fetch = async () => ({ status: 500, body: JSON.stringify({ other: 1 }) }) // objeto sem message/error
+  await assert.rejects(() => directSync([]), /HTTP 500$/)
+})
+
+test('directSync tolera catálogos nulos, recipiente sem volume e dose sem unidade', async () => {
+  reset()
+  const { saveConfig, directSync } = await load('utils/direct-sync.js')
+  saveConfig({ server: 'https://sparky.test', apiKey: 'k' })
+  globalThis.fetch = async ({ url }) => {
+    if (url.includes('/api/daily-summary')) return { status: 200, body: JSON.stringify({}) }
+    if (url.includes('/api/v2/medications/entries')) return { status: 200, body: '[]' }
+    if (url.includes('/api/v2/medications')) return { status: 200, body: JSON.stringify([{ id: 'm', name: 'M' }]) }
+    if (url.includes('/api/v2/cycle')) return { status: 200, body: JSON.stringify({ phase: 'p' }) } // sem settings
+    if (url.includes('/api/water-containers')) {
+      return { status: 200, body: JSON.stringify([{ id: 1, name: 'Sem volume' }, { id: 2, volume: 0, volume_ml: 0 }]) }
+    }
+    return { status: 200, body: 'null' } // symptoms, favorites, foods, meal-types, fasting: catálogo nulo
+  }
+  const res = await directSync([])
+  assert.deepEqual([res.today.medications[0].dose_amount, res.today.medications[0].dose_unit], [null, null])
+  assert.deepEqual(res.today.symptoms, [])
+  assert.equal(res.today.cycle, null)
+  assert.deepEqual([res.today.foods, res.today.mealTypes, res.today.doses], [[], [], []])
+  assert.deepEqual(res.today.containers.map((c) => c.volume_ml), [0, 0])
+})
+
+test('saveConfig ignora falha de storage e loadConfig aceita JSON null', async () => {
+  const Z = reset()
+  const { saveConfig, loadConfig } = await load('utils/direct-sync.js')
+  const real = Z.storage.setItem
+  Z.storage.setItem = () => { throw new Error('io') }
+  saveConfig({ server: 's' })
+  Z.storage.setItem = real
+  Z.storage.setItem('config', 'null')
+  assert.deepEqual(loadConfig(), {})
 })

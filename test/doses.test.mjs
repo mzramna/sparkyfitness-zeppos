@@ -62,6 +62,23 @@ test('taper conta como diário; prn, inativos, desconhecidos e datas fora do per
   assert.equal(days(null).length + days([{ id: 'x', name: 'x' }]).length, 0)
 })
 
+test('ramos de borda: cyclic sem start/off, sem hora, fallbacks de dose e sem entries', () => {
+  // start_date e cycle_off_days ausentes usam 2020-01-01 e 0
+  assert.equal(days([med([sch({ schedule_type_id: 'cyclic', cycle_on_days: 1 })])]).length, 2)
+  // duas agendas sem hora usam o marcador '99' na ordenação
+  assert.deepEqual(days([med([sch({ id: 'a', time_of_day: null }), sch({ id: 'b', time_of_day: null })])])
+    .map((d) => d.schedule_id).slice(0, 2), ['a', 'b'])
+  // dose e unidade caem para strength_value/strength_unit e depois para null
+  const strength = med([sch({ dose_amount: null })], { dose_amount: null, dose_unit: null, strength_value: 9, strength_unit: 'ml' })
+  const s = days([strength])[0]
+  assert.deepEqual([s.dose_amount, s.dose_unit], [9, 'ml'])
+  const none = med([sch({ dose_amount: null })], { dose_amount: null, dose_unit: null })
+  const n = days([none])[0]
+  assert.deepEqual([n.dose_amount, n.dose_unit], [null, null])
+  // sem a lista de entradas, nenhuma dose aparece feita
+  assert.equal(dueDoses([med([sch()])])[0].done, false)
+})
+
 test('done vem de taken/skipped do mesmo schedule no dia; snoozed e prn não contam', () => {
   const m = [med([sch({ id: 's1' }), sch({ id: 's2', time_of_day: '20:00:00' })])]
   const e = (o) => ({ medication_id: 'm', entry_date: '2026-10-24', status: 'taken', ...o })

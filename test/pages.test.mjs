@@ -141,8 +141,12 @@ test('sync direto via Wi-Fi no relógio quando configurado, sem passar pelo BLE'
     wifiCalls.push({ url, method, body })
     if (url.includes('/api/daily-summary')) return { status: 200, body: JSON.stringify(fixture()) }
     if (url.includes('/api/water-containers')) return { status: 200, body: JSON.stringify(fixture().containers) }
-    if (url.includes('/api/v2/medications')) return { status: 200, body: JSON.stringify([]) }
-    return { status: 200, body: JSON.stringify({ ok: true }) }
+    if (url.includes('/api/v2/medications') || url.includes('/api/v2/symptoms') || url.includes('/api/meal-types')) {
+      return { status: 200, body: JSON.stringify([]) }
+    }
+    // cycle/fasting sem configuração e catálogo vazio (os endpoints extras do sync direto)
+    if (url.includes('/api/favorites') || url.includes('/api/foods')) return { status: 200, body: '{}' }
+    return { status: 200, body: 'null' }
   }
   Z.storage.setItem('config', JSON.stringify({ server: 'https://sparky.direct', apiKey: 'key-direct' }))
   tap(Z, '+')
@@ -557,6 +561,79 @@ test('jejum ativo sem preferências ainda permite encerrar', async () => {
   assert.deepEqual(queue(Z).map((e) => [e.type, e.data]), [['fast_end', {}]])
   assert.equal(JSON.parse(Z.storage.getItem('today')).fasting, null)
   assert.ok(toasts(Z).includes('list.registered'))
+})
+
+test('dashboard tolera falha ao registrar o gesto', async () => {
+  const Z = reset()
+  Z.storage.setItem('today', JSON.stringify(fixture()))
+  Z.calls.push = () => { throw new Error('sem interaction') }
+  await load('page/index.js')
+  Z.page.build()
+  assert.ok(Z.widgets.length > 0)
+})
+
+test('sync segue quando a coleta de saúde lança', async () => {
+  const { Z } = await open('page/index.js', { today: fixture(), request: async () => ({ synced: [] }) })
+  const real = Z.storage.setItem
+  let once = true
+  Z.storage.setItem = (k, v) => {
+    if (k === 'queue' && once) { once = false; throw new Error('io') }
+    return real(k, v)
+  }
+  tap(Z, 'dash.sync'); await tick(); await tick()
+  assert.ok(toasts(Z).includes('0 dash.sent'))
+})
+
+test('lista limita a página ao total disponível', async () => {
+  const T = fixture(); T.symptoms = [{ id: 'a', name: 'A' }]
+  const { Z } = await open('page/list.js', { today: T, params: { key: 'symptom', page: 5 } })
+  assert.ok(texts(Z).includes('A')) // totalPages=1: volta para a página 0
+})
+
+test('coroa na lista volta uma página e a trava ignora o giro seguinte', async () => {
+  const T = fixture(); T.symptoms = Array.from({ length: 6 }, (_, i) => ({ id: `s${i}`, name: `S${i}` }))
+  const { Z } = await open('page/list.js', { today: T, params: { key: 'symptom', page: 1 } })
+  Z.crown.callback(null, -1)
+  const repl = () => Z.calls.filter((c) => c[0] === 'replace')
+  assert.equal(repl().length, 1)
+  assert.deepEqual(repl()[0][1], { url: 'page/list', params: JSON.stringify({ key: 'symptom', page: 0 }) })
+  Z.crown.callback(null, -1) // this.navigating evita empilhar outro replace
+  assert.equal(repl().length, 1)
+})
+
+test('dose registrada sem cache ou com alarme falhando não quebra o registro', async () => {
+  let r = await open('page/list.js', { today: fixture(), params: { key: 'dose', dose: fixture().doses[1] } })
+  r.Z.storage.removeItem('today')
+  tap(r.Z, 'list.taken')
+  assert.equal(queue(r.Z).length, 1)
+  r = await open('page/list.js', { today: withFuture(fixture()), params: { key: 'dose', dose: fixture().doses[1] } })
+  r.Z.alarm.set = () => { throw new Error('alarm') }
+  tap(r.Z, 'list.taken')
+  assert.equal(queue(r.Z).length, 1)
+})
+
+test('coroa no jejum ajusta o protocolo entre 1h e 48h', async () => {
+  const base = { ...fixture(), fasting: null }
+  let { Z } = await open('page/fasting.js', { today: { ...base, fastingPrefs: { fasting_type: '16:8' } } })
+  Z.crown.callback(null, 1) // hours ausente cai no padrão 16, +1
+  assert.ok(texts(Z).includes('fast.protocol 17:7'))
+  Z.crown.callback(null, -1)
+  assert.ok(texts(Z).includes('fast.protocol 16:8'))
+  ;({ Z } = await open('page/fasting.js', { today: { ...base, fastingPrefs: { fasting_type: '48:0', hours: 48 } } }))
+  Z.crown.callback(null, 1) // não passa de 48
+  assert.ok(texts(Z).includes('fast.protocol 48:0'))
+  ;({ Z } = await open('page/fasting.js', { today: { ...base, fastingPrefs: { fasting_type: '1:23', hours: 1 } } }))
+  Z.crown.callback(null, -1) // não desce de 1
+  assert.ok(texts(Z).includes('fast.protocol 1:23'))
+})
+
+test('iniciar jejum sem hours no cache usa 16h', async () => {
+  const T = { ...fixture(), fasting: null, fastingPrefs: { fasting_type: '16:8' } }
+  const { Z } = await open('page/fasting.js', { today: T })
+  tap(Z, 'fast.start')
+  const item = queue(Z)[0]
+  const h = (Date.parse(item.data.target_end_time) - Date.parse(item.ts)) / 3600e3
+  assert.ok(Math.abs(h - 16) < 0.01)
 })
 
 // ---- fluxos completos: uma única carga de cada página, para que a cobertura medida

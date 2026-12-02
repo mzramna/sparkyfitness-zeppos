@@ -1,4 +1,8 @@
 import { localStorage } from '@zos/storage'
+import { dueDoses } from '../app-side/doses'
+
+const FLOW_LEVELS = ['none', 'spotting', 'light', 'medium', 'heavy']
+const MAX_FOODS = 30
 
 export function saveConfig(cfg) {
   if (!cfg) return
@@ -117,21 +121,36 @@ export async function directSync(entries = []) {
   const now = new Date()
   const pad = (n) => String(n).padStart(2, '0')
   const date = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+  const nextDate = `${next.getFullYear()}-${pad(next.getMonth() + 1)}-${pad(next.getDate())}`
 
   const opt = (p, fallback) => p.catch(() => fallback)
 
-  const [summary, containers, meds, fastingCurrent, fastingPrefs] = await Promise.all([
+  // Mesmos endpoints do app-side (app-side/api.js): o cache gravado pelo sync Wi-Fi
+  // precisa da mesma resposta, senão doses/ciclo/alimentos somem e os alarmes são cancelados.
+  const [summary, containers, meds, medEntries, cycle, fastingCurrent, fastingPrefs, symptoms, favs, foods, mealTypes] = await Promise.all([
     call('GET', `/api/daily-summary?date=${date}`),
     call('GET', '/api/water-containers'),
-    call('GET', '/api/v2/medications?activeOnly=true'),
+    opt(call('GET', '/api/v2/medications?activeOnly=true'), []),
+    opt(call('GET', `/api/v2/medications/entries?fromDate=${date}&toDate=${nextDate}`), []),
+    opt(call('GET', `/api/v2/cycle/overview?date=${date}`), null),
     opt(call('GET', '/api/fasting/current'), null),
-    opt(call('GET', '/api/fasting/preferences'), null)
+    opt(call('GET', '/api/fasting/preferences'), null),
+    opt(call('GET', '/api/v2/symptoms/custom'), []),
+    opt(call('GET', '/api/favorites'), {}),
+    opt(call('GET', '/api/foods'), {}),
+    opt(call('GET', '/api/meal-types'), [])
   ])
 
   const goals = summary.goals || {}
   const cb = summary.calorieBalance || {}
   const fe = summary.foodEntries || []
   const macro = (k) => Math.round(fe.reduce((s, x) => s + (x[k] || 0) * x.quantity / (x.serving_size || 1), 0))
+  const seen = new Set()
+  const foodList = [...((favs || {}).favoriteFoods || []), ...((foods || {}).recentFoods || []), ...((foods || {}).topFoods || [])]
+    .filter((f) => f.default_variant && !seen.has(f.id) && seen.add(f.id)).slice(0, MAX_FOODS)
+    .map((f) => ({ food_id: f.id, name: f.name, variant_id: f.default_variant.id,
+      quantity: f.default_variant.serving_size, unit: f.default_variant.serving_unit }))
 
   const today = {
     date,
@@ -160,15 +179,15 @@ export async function directSync(entries = []) {
       volume_ml: calcVolumeMl(c.volume, c.unit, c.volume_ml),
       is_primary: c.is_primary
     })),
-    doses: [],
+    doses: dueDoses(meds || [], medEntries || [], now),
     medications: (meds || []).map((m) => ({
       id: m.id,
       name: m.name,
       dose_amount: m.dose_amount ?? m.strength_value ?? null,
       dose_unit: m.dose_unit ?? m.strength_unit ?? null
     })),
-    cycle: null,
-    flowLevels: ['none', 'spotting', 'light', 'medium', 'heavy'],
+    cycle: cycle && cycle.settings ? { phase: cycle.phase, cycleDay: cycle.cycleDay, isLate: !!(cycle.late && cycle.late.isLate) } : null,
+    flowLevels: FLOW_LEVELS,
     fasting: fastingCurrent ? {
       start_time: fastingCurrent.start_time,
       target_end_time: fastingCurrent.target_end_time,
@@ -179,9 +198,9 @@ export async function directSync(entries = []) {
       fasting_type: (fastingPrefs.default_protocol || '16:8').replace('-', ':'),
       hours: Number(fastingPrefs.target_fasting_hours) || Number(String(fastingPrefs.default_protocol || '').split(/[-:]/)[0]) || 16
     } : null,
-    symptoms: [],
-    foods: [],
-    mealTypes: []
+    symptoms: (symptoms || []).filter((s) => !s.is_archived).map((s) => ({ id: s.id, name: s.display_name || s.name })),
+    foods: foodList,
+    mealTypes: (mealTypes || []).filter((m) => m.is_visible !== false).map(({ id, name }) => ({ id, name }))
   }
 
   return { synced, today, sensorMode, config: cfg }
