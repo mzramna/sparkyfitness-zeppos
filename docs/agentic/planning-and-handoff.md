@@ -7,10 +7,17 @@ Este documento orienta agentes de inteligência artificial sobre diretivas de de
 ## 1. Diretivas de Git e Entrega
 
 1. **PROIBIDO COMMITAR DIRETAMENTE NA `main` OU `master`**:
-   - Todo código deve ser desenvolvido na branch `feat/zepp-crown-wifi-reminders-and-fixes` ([PR #4](https://github.com/mzramna/sparkyfitness-zeppos/pull/4)).
+   - Todo código vai em branch `feat/<slug>` + PR. A branch de integração longa (`feat/zepp-crown-wifi-reminders-and-fixes`) não recebe mais trabalho novo.
    - CI (`ci/test` e `ci/build`) deve permanecer 100% verde antes de qualquer solicitação de merge.
 
-2. **Cobertura de Código Sem Diluição**:
+2. **UMA FEATURE POR BRANCH — DIRETIVA OBRIGATÓRIA**:
+   - Cada branch `feat/<slug>` contém **um** plano (`docs/plans/<slug>.md`) e **uma** feature. Nunca duas.
+   - O plano é escrito **antes** do código e inclui: problema, origem no SparkyFitness (versão/PR), contrato de dados, passos, testes e o que só pode ser validado no relógio.
+   - Só comece o próximo plano quando o anterior estiver fechado (CI verde + merge). Ideia que surgir no meio do caminho vira outro plano em outra branch — não entra no diff atual.
+   - Plano cancelado fica no arquivo com `Status: cancelado` e o motivo; não é apagado.
+   - Índice, estado e análise de lacunas: `docs/plans/README.md`.
+
+3. **Cobertura de Código Sem Diluição**:
    - `test/helpers.mjs` utiliza um cache de módulo singleton (`loadOnce`) para evitar recargas artificiais (`?r=N`) que diluem a contagem total de cobertura do Node.js.
    - A cobertura de linhas e funções deve ser mantida próxima de 100% em todos os testes unitários.
 
