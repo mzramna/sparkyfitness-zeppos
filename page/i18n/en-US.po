@@ -154,5 +154,8 @@ msgstr "Great"
 msgid "skip"
 msgstr "Skip"
 
+msgid "snooze"
+msgstr "Snooze"
+
 msgid "taken"
 msgstr "Taken"

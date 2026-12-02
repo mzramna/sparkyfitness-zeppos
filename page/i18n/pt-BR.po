@@ -154,5 +154,8 @@ msgstr "Ótimo"
 msgid "skip"
 msgstr "Pular"
 
+msgid "snooze"
+msgstr "Adiar"
+
 msgid "taken"
 msgstr "Tomei"
