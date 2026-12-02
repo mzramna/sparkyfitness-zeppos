@@ -148,6 +148,52 @@ test('directSync envia entradas por Wi-Fi e monta o today do servidor', async ()
   assert.deepEqual(res.today.flowLevels, ['none', 'spotting', 'light', 'medium', 'heavy'])
 })
 
+test('regressão: o today do sync Wi-Fi mantém os alarmes de remédio agendados', async () => {
+  const Z = reset()
+  const { saveConfig, directSync } = await load('utils/direct-sync.js')
+  const { scheduleReminders } = await load('utils/reminders.js')
+  saveConfig({ server: 'https://sparky.test', apiKey: 'k' })
+  globalThis.fetch = async ({ url }) => {
+    if (url.includes('/api/daily-summary')) return { status: 200, body: '{}' }
+    if (url.includes('/api/v2/medications/entries')) return { status: 200, body: '[]' }
+    if (url.includes('/api/v2/medications')) {
+      return { status: 200, body: JSON.stringify([
+        { id: 'm1', name: 'Losartana', dose_amount: 50, dose_unit: 'mg',
+          schedules: [{ id: 's1', schedule_type_id: 'daily', time_of_day: '08:00:00' }] }
+      ]) }
+    }
+    return { status: 200, body: 'null' }
+  }
+
+  // mesma ordem do page/index.js: sync Wi-Fi, depois reagendar com o today resultante
+  const res = await directSync([])
+  assert.equal(Z.alarm._map.size, 0)
+  const ids = scheduleReminders(res.today.doses)
+
+  // antes da correção today.doses era [] e este trecho não criava alarme nenhum
+  assert.ok(ids.length > 0)
+  const criados = [...Z.alarm._map.values()]
+  assert.equal(criados.length, ids.length)
+  assert.ok(criados.every((a) => a.url === 'app-service/med_reminder' && a.store === true))
+  const params = criados.map((a) => JSON.parse(a.param))
+  assert.ok(params.every((d) => d.schedule_id === 's1' && d.done === false))
+  criados.forEach((a) => assert.equal(a.time, Math.floor(new Date(JSON.parse(a.param).scheduled_for).getTime() / 1000)))
+
+  // amanhã continua no futuro mesmo perto da meia-noite, então sempre entra no agendamento
+  const pad = (n) => String(n).padStart(2, '0')
+  const amanha = new Date()
+  amanha.setDate(amanha.getDate() + 1)
+  const dia = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+  assert.ok(params.some((d) => dia(new Date(d.scheduled_for)) === dia(amanha)))
+
+  // ids guardados: o sync seguinte cancela os antigos e agenda os novos, sem ficar sem alarme
+  assert.deepEqual(JSON.parse(Z.storage.getItem('alarms', '')), ids)
+  const depois = await directSync([])
+  const ids2 = scheduleReminders(depois.today.doses)
+  assert.ok(ids2.length > 0)
+  assert.deepEqual([...Z.alarm._map.keys()], ids2)
+})
+
 test('directSync trata erros de HTTP e ausência de config', async () => {
   reset()
   const { saveConfig, directSync } = await load('utils/direct-sync.js')
