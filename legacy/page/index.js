@@ -55,11 +55,8 @@ Page({
     let y = 332
 
     if (T) {
-      if (T.doses) {
-        try {
-          scheduleReminders(T.doses)
-        } catch (e) {}
-      }
+      // Alarmes só são reagendados no sync ou ao registrar dose: fazê-lo a cada build() custava
+      // IPC de storage/alarme e travava a tela ao abrir (mesmo bug do modern).
       hmUI.createWidget(hmUI.widget.IMG, { x: 216, y: 8, w: 48, h: 48, auto_scale: true, src: 'logo.png' })
       const { calories: cal, macros, water } = T
       const over = (cal && cal.remaining < 0) || false
@@ -162,11 +159,6 @@ Page({
           }
           return false
         })
-        hmApp.registerSpinEvent?.((key, degree) => {
-          if (prim) {
-            add(degree > 0 ? 1 : -1)()
-          }
-        })
       }
 
       const next = (T.doses || []).filter((d) => !d.done).sort((a, b) => a.scheduled_for.localeCompare(b.scheduled_for))[0]
@@ -229,7 +221,6 @@ Page({
   onDestroy() {
     if (typeof hmApp !== 'undefined') {
       hmApp.unregisterGestureEvent?.()
-      hmApp.unregisterSpinEvent?.()
     }
   }
 })
