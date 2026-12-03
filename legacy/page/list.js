@@ -30,13 +30,18 @@ const markDone = (d) => {
 }
 
 const round1 = (n) => Math.round(n * 10) / 10
-const weightNow = (p) => {
+// Último peso conhecido; null quando ainda não há check-in (não inventar um valor).
+const lastWeight = (p) => {
   const draft = Number(p && p.params && p.params.draft)
-  if (Number.isFinite(draft)) return round1(draft)
+  if (Number.isFinite(draft) && draft > 0) return round1(draft)
   const T = loadToday()
   const w = T && T.weight
-  return round1(Number(w && (w.last != null ? w.last : w.value)) || 70)
+  const n = Number(w && (w.last != null ? w.last : w.value))
+  return Number.isFinite(n) && n > 0 ? round1(n) : null
 }
+// Só ponto de partida ao ajustar; salvar sem ajuste continua bloqueado abaixo.
+const WEIGHT_SEED = 70
+const weightNext = (p, delta) => round1((lastWeight(p) ?? WEIGHT_SEED) + delta)
 
 const SCREENS = {
   water: {
@@ -73,18 +78,24 @@ const SCREENS = {
   },
   weight: {
     icon: 'icons/medkit-outline.png',
-    head: (p) => `${weightNow(p)} kg`,
+    head: (p) => {
+      const w = lastWeight(p)
+      return w == null ? t('weight.none') : `${w} kg`
+    },
     rows: (T, p) => {
       const set = (delta) => () => hmApp.reloadPage({
         url: 'page/list',
-        param: JSON.stringify({ key: 'weight', draft: round1(weightNow(p) + delta) })
+        param: JSON.stringify({ key: 'weight', draft: weightNext(p, delta) })
       })
       return [
         { text: '− 1', pick: set(-1) },
         { text: '− 0,1', pick: set(-0.1) },
         { text: '+ 0,1', pick: set(0.1) },
         { text: '+ 1', pick: set(1) },
-        { text: t('weight.save'), pick: () => addWeight(weightNow(p)) }
+        { text: t('weight.save'), pick: () => {
+          const w = lastWeight(p)
+          return w == null ? undefined : addWeight(w)
+        } }
       ]
     }
   },

@@ -168,3 +168,6 @@ msgstr "Weight"
 
 msgid "weight.save"
 msgstr "Save weight"
+
+msgid "weight.none"
+msgstr "No weight yet"

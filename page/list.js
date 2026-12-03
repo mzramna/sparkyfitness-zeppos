@@ -23,14 +23,18 @@ const TABS = ['water', 'meds', 'weight', 'cycle', 'mood', 'symptom', 'food']
 const PAGE_SIZE = 5
 
 const round1 = (n) => Math.round(n * 10) / 10
-// Valor do ajuste: o rascunho da tela ou o último peso conhecido (padrão 70 kg).
-const weightNow = (p) => {
+// Último peso conhecido; null quando ainda não há check-in (não inventar um valor).
+const lastWeight = (p) => {
   const draft = Number(p && p.params && p.params.draft)
-  if (Number.isFinite(draft)) return round1(draft)
+  if (Number.isFinite(draft) && draft > 0) return round1(draft)
   const T = loadToday()
   const w = T && T.weight
-  return round1(Number(w && (w.last != null ? w.last : w.value)) || 70)
+  const n = Number(w && (w.last != null ? w.last : w.value))
+  return Number.isFinite(n) && n > 0 ? round1(n) : null
 }
+// Só ponto de partida ao ajustar; salvar sem ajuste continua bloqueado abaixo.
+const WEIGHT_SEED = 70
+const weightNext = (p, delta) => round1((lastWeight(p) ?? WEIGHT_SEED) + delta)
 
 // rows(T, page) -> [{ text, color?, pick? }]; pick devolve o tamanho da fila quando registra algo.
 // leaf: depois de registrar, recarrega a lista pai (key) com o cache atualizado.
@@ -45,14 +49,20 @@ const SCREENS = {
       pick: () => push('meds', { medication_id: m.id, status: 'prn_taken', dose_amount: m.dose_amount, dose_unit: m.dose_unit }) }))
   ] },
   // Sem teclado no relógio: parte do último peso e ajusta por toque (0,1 e 1 kg).
-  weight: { icon: 'icons/medkit-outline.png', head: (p) => `${weightNow(p)} kg`, rows: (T, p) => {
-    const set = (delta) => () => replace({ url: 'page/list', params: JSON.stringify({ key: 'weight', draft: round1(weightNow(p) + delta) }) })
+  weight: { icon: 'icons/medkit-outline.png', head: (p) => {
+    const w = lastWeight(p)
+    return w == null ? t('weight.none') : `${w} kg`
+  }, rows: (T, p) => {
+    const set = (delta) => () => replace({ url: 'page/list', params: JSON.stringify({ key: 'weight', draft: weightNext(p, delta) }) })
     return [
       { text: '− 1', pick: set(-1) },
       { text: '− 0,1', pick: set(-0.1) },
       { text: '+ 0,1', pick: set(0.1) },
       { text: '+ 1', pick: set(1) },
-      { text: t('weight.save'), pick: () => addWeight(weightNow(p)) }
+      { text: t('weight.save'), pick: () => {
+        const w = lastWeight(p)
+        return w == null ? undefined : addWeight(w)
+      } }
     ]
   } },
   dose: { icon: 'icons/medkit-outline.png', leaf: 'meds', rows: (T, p) => ['taken', 'skipped'].map((status) => ({ text: t(`list.${status}`),

@@ -891,3 +891,14 @@ test('peso: parte do último peso, ajusta, salva no cache e no dashboard', async
   tap(d.Z, 'dash.weight')
   assert.deepEqual(d.Z.calls.find((c) => c[0] === 'push')[1], { url: 'page/list', params: '{"key":"weight"}' })
 })
+
+test('peso: sem check-in anterior não inventa 70 kg nem salva sem ajuste', async () => {
+  const T = fixture(); T.weight = { value: null, date: null, last: null }
+  const r = await open('page/list.js', { today: T, params: { key: 'weight' } })
+  assert.ok(texts(r.Z).includes('weight.none'))
+  tap(r.Z, 'weight.save')
+  assert.equal(JSON.parse(r.Z.storage.getItem('queue') || '[]').length, 0)
+  tap(r.Z, '+ 0,1')
+  assert.deepEqual(r.Z.calls.find((c) => c[0] === 'replace')[1],
+    { url: 'page/list', params: JSON.stringify({ key: 'weight', draft: 70.1 }) })
+})

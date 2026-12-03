@@ -26,6 +26,7 @@ const STRINGS = {
   'dash.syncToDownload': { 'pt-BR': 'Sincronize para baixar seus dados', 'en-US': 'Sync to download your data' },
   'dash.syncing': { 'pt-BR': 'Sincronizando...', 'en-US': 'Syncing...' },
   'dash.water': { 'pt-BR': 'Água', 'en-US': 'Water' },
+  'dash.weight': { 'pt-BR': 'Peso', 'en-US': 'Weight' },
   'fast.end': { 'pt-BR': 'Encerrar jejum', 'en-US': 'End fast' },
   'fast.noPrefs': { 'pt-BR': 'Sem protocolo configurado', 'en-US': 'No protocol configured' },
   'fast.protocol': { 'pt-BR': 'Protocolo', 'en-US': 'Protocol' },
@@ -49,13 +50,16 @@ const STRINGS = {
   'list.symptom': { 'pt-BR': 'Sintomas', 'en-US': 'Symptoms' },
   'list.taken': { 'pt-BR': 'Tomei', 'en-US': 'Taken' },
   'list.water': { 'pt-BR': 'Água', 'en-US': 'Water' },
+  'list.weight': { 'pt-BR': 'Peso', 'en-US': 'Weight' },
   'mood.1': { 'pt-BR': 'Muito ruim', 'en-US': 'Very bad' },
   'mood.2': { 'pt-BR': 'Ruim', 'en-US': 'Bad' },
   'mood.3': { 'pt-BR': 'Ok', 'en-US': 'Okay' },
   'mood.4': { 'pt-BR': 'Bom', 'en-US': 'Good' },
   'mood.5': { 'pt-BR': 'Ótimo', 'en-US': 'Great' },
   'skip': { 'pt-BR': 'Pular', 'en-US': 'Skip' },
-  'taken': { 'pt-BR': 'Tomei', 'en-US': 'Taken' }
+  'taken': { 'pt-BR': 'Tomei', 'en-US': 'Taken' },
+  'weight.none': { 'pt-BR': 'Sem peso ainda', 'en-US': 'No weight yet' },
+  'weight.save': { 'pt-BR': 'Salvar peso', 'en-US': 'Save weight' }
 }
 
 export function t(key) {
