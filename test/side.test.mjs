@@ -70,6 +70,11 @@ test('config devolve o tempo de adiamento escolhido no celular (padrão 10)', as
   Z = reset({ settings: { ...S, snoozeMinutes: '15' }, routes: withToday() })
   r = await run(Z, 'sync', {})
   assert.equal(r.config.snoozeMinutes, 15)
+
+  // Mesma faixa 1..60 do relógio (utils/snooze.js): fora dela volta ao padrão.
+  Z = reset({ settings: { ...S, snoozeMinutes: '999' }, routes: withToday() })
+  r = await run(Z, 'sync', {})
+  assert.equal(r.config.snoozeMinutes, 10)
 })
 
 test('sensorMode: padrão health-connect sem valor salvo, vai no today e na resposta', async () => {

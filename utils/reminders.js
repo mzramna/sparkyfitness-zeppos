@@ -2,21 +2,17 @@
 // shortcut: cobre só hoje+amanhã, ampliar se o usuário ficar dias sem sincronizar.
 import { localStorage } from '@zos/storage'
 import { set, cancel } from '@zos/alarm'
+import { SNOOZE_DEFAULT, clampSnooze } from './snooze'
 
-export const SNOOZE_MINUTES = 10
+export const SNOOZE_MINUTES = SNOOZE_DEFAULT
 
 // "Adiar lembrete por" do app SparkyFitness no celular (config em localStorage['config']).
-// Fora de 1..60 ou ausente → 10, o mesmo comportamento do PR #8.
-const clampSnooze = (v) => {
-  const n = Math.round(Number(v))
-  return n >= 1 && n <= 60 ? n : SNOOZE_MINUTES
-}
-
+// Padrão e faixa vêm de utils/snooze.js, a mesma regra usada pelo app-side.
 export function configuredSnoozeMinutes() {
   try {
     const cfg = JSON.parse(localStorage.getItem('config', '')) || {}
     return clampSnooze(cfg.snoozeMinutes)
-  } catch (e) { return SNOOZE_MINUTES }
+  } catch (e) { return SNOOZE_DEFAULT }
 }
 
 export const pickReminders = (doses, now = new Date()) =>

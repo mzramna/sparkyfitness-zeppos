@@ -1,5 +1,6 @@
 import { BaseSideService, settingsLib } from '@zeppos/zml/base-side'
 import { fetchToday, sendEntry } from './api'
+import { clampSnooze } from '../utils/snooze'
 
 // Preferências da página de configurações do app no celular. No sync Wi-Fi o relógio não
 // passa por aqui, então o método `config` devolve só isto, sem tocar na rede.
@@ -7,8 +8,8 @@ const readConfig = () => ({
   server: settingsLib.getItem('server') || '',
   apiKey: settingsLib.getItem('apiKey') || '',
   sensorMode: settingsLib.getItem('sensorMode') || 'health-connect',
-  // Escolhido no app do celular (página de configurações do Zepp); 10 é o padrão.
-  snoozeMinutes: Number(settingsLib.getItem('snoozeMinutes')) || 10
+  // Escolhido no app do celular; padrão e faixa definidos em utils/snooze.js.
+  snoozeMinutes: clampSnooze(settingsLib.getItem('snoozeMinutes'))
 })
 
 AppSideService(BaseSideService({

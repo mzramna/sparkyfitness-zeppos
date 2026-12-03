@@ -42,7 +42,9 @@ interno do relógio:
 config = { server, apiKey, sensorMode, snoozeMinutes }   // localStorage['config']
 ```
 
-- `snoozeMinutes`: inteiro em `[1, 60]`; fora disso ou ausente → `10`.
+- `snoozeMinutes`: inteiro em `[1, 60]`; fora disso ou ausente → `10`. O padrão e a faixa
+  ficam em **um único lugar**, `utils/snooze.js` (`SNOOZE_DEFAULT`, `SNOOZE_MIN`,
+  `SNOOZE_MAX`, `clampSnooze`), importado pelo `app-side` e por `utils/reminders.js`.
 - `setting/index.js` (app no celular) grava com
   `settingsStorage.setItem('snoozeMinutes', String(v))` e mostra 10 quando não há valor.
 - `app-side/index.js` devolve `snoozeMinutes: Number(settingsLib.getItem('snoozeMinutes')) || 10`.
