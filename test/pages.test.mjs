@@ -646,7 +646,7 @@ test('dashboard: logo no topo e um ícone por cartão, água e sincronizar', asy
   assert.ok(imgs(Z).some((w) => w.props.src === 'logo.png' && w.props.x === 216 && w.props.y === 8))
   assert.deepEqual(srcs(Z).filter((s) => s !== 'logo.png'), [
     'icons/happy-outline.png', 'icons/leaf-outline.png', 'icons/medkit-outline.png', 'icons/medkit-outline.png',
-    'icons/restaurant.png', 'icons/sync.png', 'icons/timer-outline.png', 'icons/water.png'
+    'icons/restaurant.png', 'icons/sync.png', 'icons/timer-outline.png', 'icons/timer-outline.png', 'icons/water.png'
   ].sort())
   // o ícone fica à esquerda do botão do cartão, na mesma linha
   const meds = Z.widgets.find((w) => String(w.props.text).startsWith('dash.meds'))
@@ -869,4 +869,12 @@ test('jejum numa mesma carga: sem cache, sem prefs, iniciar, timer, encerrar e a
   page.onDestroy()
   assert.equal(timers.size, 0)
   void noPrefsActive
+})
+
+test('dashboard mostra o cuidado bucal do dia e abre o timer', async () => {
+  const T = fixture(); T.oral = { count: 1, last_at: '07:30' }
+  const { Z } = await open('page/index.js', { today: T })
+  assert.ok(texts(Z).includes('dash.oral: 1× 07:30'))
+  tap(Z, 'dash.oral')
+  assert.deepEqual(Z.calls.find((c) => c[0] === 'push')[1], { url: 'page/oral-care' })
 })

@@ -295,3 +295,25 @@ test('saveConfig ignora falha de storage e loadConfig aceita JSON null', async (
   Z.storage.setItem('config', 'null')
   assert.deepEqual(loadConfig(), {})
 })
+
+test('cuidado bucal: envia a sessão e lê o resumo do dia no sync Wi-Fi', async () => {
+  reset()
+  const { saveConfig, directSync } = await load('utils/direct-sync.js')
+  saveConfig({ server: 'https://sparky.test', apiKey: 'k' })
+  const calls = []
+  globalThis.fetch = async ({ url, method, body }) => {
+    calls.push({ url, method, body })
+    if (url.includes('/api/v2/oral-care/day-summary')) {
+      return { status: 200, body: JSON.stringify({ settings: { id: 1 }, brushing_count: 2,
+        sessions: [{ end_time: '2026-10-25T07:30:00Z' }, { start_time: '2026-10-25T21:00:00Z' }] }) }
+    }
+    return { status: 200, body: method === 'GET' ? '[]' : '{}' }
+  }
+  const res = await directSync([{ id: 'e1', type: 'oral', date: '2026-10-25',
+    data: { kind: 'brushing', duration_seconds: 120, completed_at: '2026-10-25T07:32:00Z' } }])
+  const post = calls.find((c) => c.method === 'POST')
+  assert.deepEqual(JSON.parse(post.body), { entry_date: '2026-10-25', care_type: 'brushing',
+    duration_seconds: 120, end_time: '2026-10-25T07:32:00Z' })
+  assert.equal(res.today.oral.count, 2)
+  assert.match(res.today.oral.last_at, /^\d{2}:\d{2}$/)
+})

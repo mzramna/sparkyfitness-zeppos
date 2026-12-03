@@ -1,7 +1,7 @@
 # Plano — Timer de escovação e registro de cuidado bucal
 
 - **Branch**: `feat/oral-care-brushing` (base: `feat/med-reminder-snooze`)
-- **Status**: plano (não implementado)
+- **Status**: implementado nesta branch
 - **Origem**: SparkyFitness v1.12.1 — `feat(oral-care): oral care tracking, brushing timer, reports, and sync` (#3474)
 
 ## Problema

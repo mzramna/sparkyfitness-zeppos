@@ -159,3 +159,24 @@ msgstr "Snooze"
 
 msgid "taken"
 msgstr "Taken"
+
+msgid "dash.oral"
+msgstr "Oral care"
+
+msgid "oral.title"
+msgstr "Brushing"
+
+msgid "oral.start"
+msgstr "Start"
+
+msgid "oral.done"
+msgstr "Finish"
+
+msgid "oral.none"
+msgstr "No brushing today"
+
+msgid "oral.count"
+msgstr "Today"
+
+msgid "oral.hint"
+msgstr "Brush for 2 minutes; the log is sent only when you finish."
