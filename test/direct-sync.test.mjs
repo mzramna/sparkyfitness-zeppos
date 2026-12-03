@@ -295,3 +295,18 @@ test('saveConfig ignora falha de storage e loadConfig aceita JSON null', async (
   Z.storage.setItem('config', 'null')
   assert.deepEqual(loadConfig(), {})
 })
+
+test('glicemia: lê a última amostra do dia no sync Wi-Fi', async () => {
+  reset()
+  const { saveConfig, directSync } = await load('utils/direct-sync.js')
+  saveConfig({ server: 'https://sparky.test', apiKey: 'k' })
+  globalThis.fetch = async ({ url, method }) => {
+    if (url.includes('/api/generic-health/samples')) {
+      return { status: 200, body: JSON.stringify({ data: [
+        { t: '2026-10-25T09:00:00Z', mmol_l: 5.5 }, { t: '2026-10-25T12:00:00Z', mmol_l: 6.7 }] }) }
+    }
+    return { status: 200, body: method === 'GET' ? '[]' : '{}' }
+  }
+  const res = await directSync([])
+  assert.deepEqual(res.today.glucose, { value: 6.7, unit: 'mmol/L', at: '2026-10-25T12:00:00Z', trend: null })
+})

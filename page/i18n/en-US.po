@@ -159,3 +159,6 @@ msgstr "Snooze"
 
 msgid "taken"
 msgstr "Taken"
+
+msgid "dash.glucose"
+msgstr "Glucose"

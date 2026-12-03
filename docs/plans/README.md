@@ -29,7 +29,7 @@ tabela abaixo cita o arquivo pelo nome — os planos ainda não abertos não exi
 | `symptom-severity.md` | Severidade do sintoma (1–5) | v1.11 — `feat(symptoms): track impact over time next to severity` (#3031) | `feat/symptom-severity` | plano |
 | `oral-care-brushing.md` | Timer de escovação + registro de cuidado bucal | v1.12.1 — `feat(oral-care): oral care tracking, brushing timer, reports, and sync` (#3474) | `feat/oral-care-brushing` | plano |
 | `weight-checkin.md` | Peso do dia no relógio | v1.10 — `feat(goals): support weekly weight change targets` (#3067) / check-in de medidas | `feat/weight-checkin` | plano |
-| `glucose-tile.md` | Última glicemia (CGM) no dashboard | v1.12.1 — `feat: add glucose timelines and saved display units +glucos CGM` (#3427) | `feat/glucose-tile` | plano |
+| `glucose-tile.md` | Última glicemia (CGM) no dashboard | v1.12.1 — `feat: add glucose timelines and saved display units +glucos CGM` (#3427) | `feat/glucose-tile` | implementado |
 
 ## Análise: planejado × implementado × novidades do SparkyFitness
 

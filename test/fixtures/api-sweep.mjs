@@ -27,6 +27,11 @@ export async function sweepApi(api, Z, settings) {
   set((r) => { r['/api/fasting/preferences'] = { status: 200, body: 'null' }; r['/api/fasting/current'] = { status: 200, body: 'null' } })
   const t2 = await api.fetchToday(NOW)
   assert.deepEqual([t2.fasting, t2.fastingPrefs], [null, null])
+  // glicemia: série vazia e instância sem CGM viram null
+  set((r) => { r['/api/generic-health/samples?metric=blood_glucose&startDate=2026-10-24&endDate=2026-10-24'] = { data: [] } })
+  assert.equal((await api.fetchToday(NOW)).glucose, null)
+  set((r) => { delete r['/api/generic-health/samples?metric=blood_glucose&startDate=2026-10-24&endDate=2026-10-24'] })
+  assert.equal((await api.fetchToday(NOW)).glucose, null)
   // doses: todos os tipos de agenda e ramos de data
   const sch = (o) => ({ id: 'x', schedule_type_id: 'daily', time_of_day: '08:00:00', ...o })
   set((r) => { r['/api/v2/medications?activeOnly=true'] = [

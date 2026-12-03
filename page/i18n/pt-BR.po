@@ -159,3 +159,6 @@ msgstr "Adiar"
 
 msgid "taken"
 msgstr "Tomei"
+
+msgid "dash.glucose"
+msgstr "Glicemia"

@@ -870,3 +870,11 @@ test('jejum numa mesma carga: sem cache, sem prefs, iniciar, timer, encerrar e a
   assert.equal(timers.size, 0)
   void noPrefsActive
 })
+
+test('dashboard mostra a glicemia quando há leitura e omite o cartão sem CGM', async () => {
+  const T = fixture(); T.glucose = { value: 7.1, unit: 'mmol/L', at: '2026-10-24T09:00:00Z', trend: null }
+  const { Z } = await open('page/index.js', { today: T })
+  assert.ok(texts(Z).includes('dash.glucose: 7.1 mmol/L'))
+  const none = await open('page/index.js', { today: fixture() })
+  assert.ok(!texts(none.Z).some((x) => x.startsWith('dash.glucose')))
+})

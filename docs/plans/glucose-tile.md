@@ -1,7 +1,7 @@
 # Plano — Última glicemia (CGM) no dashboard
 
 - **Branch**: `feat/glucose-tile` (base: `feat/med-reminder-snooze`)
-- **Status**: plano (não implementado)
+- **Status**: implementado nesta branch
 - **Origem**: SparkyFitness v1.12.1 — `feat: add glucose timelines and saved display units +glucos CGM` (#3427)
 
 ## Problema

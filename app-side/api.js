@@ -42,7 +42,7 @@ const macro = (entries, k) => Math.round((entries || []).reduce((s, e) => s + (e
 export async function fetchToday(now = new Date()) {
   const date = dayStr(now)
   const next = dayStr(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1))
-  const [summary, containers, meds, entries, cycle, fast, prefs, symptoms, favs, foods, mealTypes] = await Promise.all([
+  const [summary, containers, meds, entries, cycle, fast, prefs, symptoms, favs, foods, mealTypes, glucose] = await Promise.all([
     call('GET', `/api/daily-summary?date=${date}`),
     call('GET', '/api/water-containers'),
     opt(call('GET', '/api/v2/medications?activeOnly=true'), []),
@@ -53,7 +53,8 @@ export async function fetchToday(now = new Date()) {
     opt(call('GET', '/api/v2/symptoms/custom'), []),
     opt(call('GET', '/api/favorites'), {}),
     opt(call('GET', '/api/foods'), {}),
-    opt(call('GET', '/api/meal-types'), [])
+    opt(call('GET', '/api/meal-types'), []),
+    opt(call('GET', `/api/generic-health/samples?metric=blood_glucose&startDate=${date}&endDate=${date}`), null)
   ])
   const goals = summary.goals || {}
   const cb = summary.calorieBalance || {}
@@ -102,7 +103,13 @@ export async function fetchToday(now = new Date()) {
     } : null,
     symptoms: symptoms.filter((s) => !s.is_archived).map((s) => ({ id: s.id, name: s.display_name || s.name })),
     foods: foodList,
-    mealTypes: mealTypes.filter((m) => m.is_visible !== false).map(({ id, name }) => ({ id, name }))
+    mealTypes: mealTypes.filter((m) => m.is_visible !== false).map(({ id, name }) => ({ id, name })),
+    glucose: (() => {
+      const list = glucose && Array.isArray(glucose.data) ? glucose.data : []
+      const last = list[list.length - 1]
+      if (!last || last.mmol_l == null) return null
+      return { value: Math.round(Number(last.mmol_l) * 10) / 10, unit: 'mmol/L', at: last.t || null, trend: null }
+    })()
   }
 }
 

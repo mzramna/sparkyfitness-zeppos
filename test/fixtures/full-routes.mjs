@@ -15,5 +15,8 @@ export const routes = () => ({
   '/api/favorites': { favoriteFoods: [{ id: 'f1', name: 'Arroz', default_variant: { id: 'v1', serving_size: 100, serving_unit: 'g' } }], favoriteMeals: [] },
   '/api/foods': { recentFoods: [{ id: 'f1', name: 'Arroz', default_variant: { id: 'v1', serving_size: 100, serving_unit: 'g' } },
     { id: 'f2', name: 'Sem variante' }], topFoods: [{ id: 'f3', name: 'Ovo', default_variant: { id: 'v3', serving_size: 1, serving_unit: 'un' } }] },
-  '/api/meal-types': [{ id: 'b', name: 'Breakfast', is_visible: true }, { id: 'x', name: 'Oculta', is_visible: false }]
+  '/api/meal-types': [{ id: 'b', name: 'Breakfast', is_visible: true }, { id: 'x', name: 'Oculta', is_visible: false }],
+  '/api/generic-health/samples?metric=blood_glucose&startDate=2026-10-24&endDate=2026-10-24': {
+    data: [{ t: '2026-10-24T09:00:00Z', mmol_l: 6.2 }, { t: '2026-10-24T11:00:00Z', mmol_l: 7.04 }]
+  }
 })
