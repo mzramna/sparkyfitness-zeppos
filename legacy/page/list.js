@@ -104,7 +104,21 @@ const SCREENS = {
     rows: (T) =>
       (T.symptoms || []).map((s) => ({
         text: s.name,
-        pick: () => push('symptom', { symptom_id: s.id, name: s.name })
+        pick: go('symptom_severity', { symptom: s })
+      }))
+  },
+  symptom_severity: {
+    icon: 'icons/medkit-outline.png',
+    leaf: 'symptom',
+    rows: (T, p) =>
+      [1, 2, 3, 4, 5].map((n) => ({
+        text: t(`severity.${n}`),
+        pick: () =>
+          push('symptom', {
+            symptom_id: p.params.symptom.id,
+            name: p.params.symptom.name,
+            severity: n
+          })
       }))
   },
   food: {

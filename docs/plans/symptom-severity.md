@@ -1,7 +1,7 @@
 # Plano — Severidade do sintoma (1–5)
 
 - **Branch**: `feat/symptom-severity` (base: `feat/med-reminder-snooze`)
-- **Status**: plano (não implementado)
+- **Status**: implementado nesta branch
 - **Origem**: SparkyFitness v1.11 — `feat(symptoms): track impact over time next to severity` (#3031) e `symptom severity chart, calendar and episode detail` (#2943)
 
 ## Problema

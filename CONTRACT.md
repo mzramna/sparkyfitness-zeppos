@@ -11,7 +11,7 @@ Resposta: `{ synced: string[], today?: Today, sensorMode: 'health-connect' | 'di
 | cycle | `{ flow_level }` |
 | food | `{ food_id, variant_id, quantity, unit, meal_type_id, name }` |
 | mood | `{ mood_value: 1..5 }` |
-| symptom | `{ symptom_id, name }` |
+| symptom | `{ symptom_id, name, severity?: 1..5 }` |
 | fast_start | `{ fasting_type, target_end_time }` |
 | fast_end | `{}` |
 | health | `{ type: 'steps'\|'active_calories'\|'resting_heart_rate'\|'SleepSession', value, ...extra }`. Só é enfileirado com `today.sensorMode === 'direct'`; fora dele o celular não envia, mas confirma o id |

@@ -159,3 +159,21 @@ msgstr "Snooze"
 
 msgid "taken"
 msgstr "Taken"
+
+msgid "list.symptom_severity"
+msgstr "Severity"
+
+msgid "severity.1"
+msgstr "Mild"
+
+msgid "severity.2"
+msgstr "Moderate"
+
+msgid "severity.3"
+msgstr "Medium"
+
+msgid "severity.4"
+msgstr "Strong"
+
+msgid "severity.5"
+msgstr "Severe"

@@ -26,12 +26,14 @@ const screensBlock = read('page/list.js').split('const SCREENS = {')[1].split('\
 const LIST_SCREENS = [...screensBlock.matchAll(/^ {2}(\w+): \{/gm)].map((m) => m[1])
 assert.ok(LIST_SCREENS.length > 0, 'SCREENS vazio em page/list.js')
 const MOOD_VALUES = [1, 2, 3, 4, 5] // page/list.js: [1, 2, 3, 4, 5].map(...)
+const SEVERITY_VALUES = [1, 2, 3, 4, 5] // page/list.js: SCREENS.symptom_severity
 const LIST_STATUS = ['taken', 'skipped'] // page/list.js: SCREENS.dose
 
 // Template literals usados em t(`...`), pelo texto exato do código -> chaves geradas.
 const DYNAMIC = {
   'flow.${f}': FLOW_LEVELS.map((f) => `flow.${f}`),
   'mood.${v}': MOOD_VALUES.map((v) => `mood.${v}`),
+  'severity.${n}': SEVERITY_VALUES.map((n) => `severity.${n}`),
   'list.${status}': LIST_STATUS.map((s) => `list.${s}`),
   'list.${this.params.key}': LIST_SCREENS.map((s) => `list.${s}`),
   'dash.${m}': MACROS.map((m) => `dash.${m}`),

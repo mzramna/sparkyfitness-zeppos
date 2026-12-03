@@ -44,7 +44,12 @@ const SCREENS = {
     } })) },
   cycle: { icon: 'icons/leaf-outline.png', rows: (T) => T.flowLevels.map((f) => ({ text: t(`flow.${f}`), pick: () => push('cycle', { flow_level: f }) })) },
   mood: { icon: 'icons/happy-outline.png', rows: () => [1, 2, 3, 4, 5].map((v) => ({ text: t(`mood.${v}`), pick: () => push('mood', { mood_value: v }) })) },
-  symptom: { icon: 'icons/medkit-outline.png', rows: (T) => T.symptoms.map((s) => ({ text: s.name, pick: () => push('symptom', { symptom_id: s.id, name: s.name }) })) },
+  symptom: { icon: 'icons/medkit-outline.png', rows: (T) => T.symptoms.map((s) => ({ text: s.name,
+    pick: go('symptom_severity', { symptom: s }) })) },
+  // Depois do sintoma, a intensidade (1 Leve … 5 Severo), como no app Android.
+  symptom_severity: { icon: 'icons/medkit-outline.png', leaf: 'symptom', rows: (T, p) => [1, 2, 3, 4, 5].map((n) => ({
+    text: t(`severity.${n}`), pick: () => push('symptom', { symptom_id: p.params.symptom.id, name: p.params.symptom.name, severity: n })
+  })) },
   food: { icon: 'icons/restaurant.png', rows: (T) => T.foods.map((f) => ({ text: f.name, pick: go('meal', { food: f }) })) },
   meal: { icon: 'icons/restaurant.png', leaf: 'food', rows: (T, p) => T.mealTypes.map((m) => ({ text: m.name, pick: () => push('food', { ...p.params.food, meal_type_id: m.id }) })) }
 }

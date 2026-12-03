@@ -224,7 +224,13 @@ test('ciclo, humor, sintoma e alimento enfileiram o item exato', async () => {
   assert.deepEqual(queue(r.Z)[0].data, { mood_value: 4 })
   r = await open('page/list.js', { today: fixture(), params: { key: 'symptom' } })
   tap(r.Z, 'Dor de cabeça')
-  assert.deepEqual(queue(r.Z)[0].data, { symptom_id: 'y1', name: 'Dor de cabeça' })
+  assert.deepEqual(r.Z.calls.find((c) => c[0] === 'push')[1], { url: 'page/list',
+    params: JSON.stringify({ key: 'symptom_severity', symptom: fixture().symptoms[0] }) })
+  r = await open('page/list.js', { today: fixture(), params: { key: 'symptom_severity', symptom: fixture().symptoms[0] } })
+  for (let n = 1; n <= 5; n++) assert.ok(texts(r.Z).includes(`severity.${n}`), `severity.${n}`)
+  tap(r.Z, 'severity.3')
+  assert.deepEqual(queue(r.Z)[0].data, { symptom_id: 'y1', name: 'Dor de cabeça', severity: 3 })
+  assert.deepEqual(r.Z.calls.find((c) => c[0] === 'replace')[1], { url: 'page/list', params: '{"key":"symptom"}' })
   r = await open('page/list.js', { today: fixture(), params: { key: 'food' } })
   tap(r.Z, 'Arroz')
   assert.equal(r.Z.calls.find((c) => c[0] === 'push')[1].params, JSON.stringify({ key: 'meal', food: fixture().foods[0] }))
@@ -665,7 +671,7 @@ test('dashboard sem cache: logo grande no centro e botão Sincronizar na cor da 
 test('lista: ícone do cabeçalho segue a tela; sem chave não cria ícone', async () => {
   for (const [key, src] of [['water', 'icons/water.png'], ['meds', 'icons/medkit-outline.png'], ['dose', 'icons/medkit-outline.png'],
     ['cycle', 'icons/leaf-outline.png'], ['mood', 'icons/happy-outline.png'], ['symptom', 'icons/medkit-outline.png'],
-    ['food', 'icons/restaurant.png'], ['meal', 'icons/restaurant.png']]) {
+    ['symptom_severity', 'icons/medkit-outline.png'], ['food', 'icons/restaurant.png'], ['meal', 'icons/restaurant.png']]) {
     const { Z } = await open('page/list.js', { today: fixture(), params: { key } })
     assert.deepEqual(srcs(Z), [src], key)
   }
@@ -783,6 +789,7 @@ test('listas: todas as telas e estados vazios numa mesma carga', async () => {
   show({ key: 'cycle' }, T()); tap(Z, 'flow.heavy')
   show({ key: 'mood' }, T()); tap(Z, 'mood.5')
   show({ key: 'symptom' }, T()); tap(Z, 'Dor de cabeça')
+  show({ key: 'symptom_severity', symptom: T().symptoms[0] }, T()); tap(Z, 'severity.3')
   show({ key: 'food' }, T()); tap(Z, 'Arroz')
   show({ key: 'meal', food: T().foods[0] }, T()); tap(Z, 'Café')
 

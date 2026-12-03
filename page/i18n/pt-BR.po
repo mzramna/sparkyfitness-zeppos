@@ -159,3 +159,21 @@ msgstr "Adiar"
 
 msgid "taken"
 msgstr "Tomei"
+
+msgid "list.symptom_severity"
+msgstr "Intensidade"
+
+msgid "severity.1"
+msgstr "Leve"
+
+msgid "severity.2"
+msgstr "Moderado"
+
+msgid "severity.3"
+msgstr "Médio"
+
+msgid "severity.4"
+msgstr "Forte"
+
+msgid "severity.5"
+msgstr "Severo"

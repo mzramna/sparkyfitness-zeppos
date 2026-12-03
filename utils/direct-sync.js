@@ -100,7 +100,8 @@ export async function directSync(entries = []) {
           symptom_name_snapshot: e.data.name,
           entry_date: e.date,
           logged_at: e.ts,
-          source: 'zepp'
+          source: 'zepp',
+          ...(e.data.severity != null ? { severity: e.data.severity } : {})
         })
       } else if (e.type === 'fast_start') {
         await call('POST', '/api/fasting/start', {

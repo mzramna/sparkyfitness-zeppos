@@ -119,6 +119,8 @@ test('ciclo, alimento, humor, sintoma', async () => {
   assert.deepEqual(await sent(entry('mood', { mood_value: 4 }), ok), [['POST', '/api/mood', { mood_value: 4, entry_date: '2026-10-24' }]])
   assert.deepEqual(await sent(entry('symptom', { symptom_id: 'sy1', name: 'Dor' }), ok),
     [['POST', '/api/v2/symptoms/entries', { symptom_id: 'sy1', symptom_name_snapshot: 'Dor', entry_date: '2026-10-24', logged_at: '2026-10-24T12:00:00.000Z', source: 'zepp' }]])
+  assert.deepEqual(await sent(entry('symptom', { symptom_id: 'sy1', name: 'Dor', severity: 4 }), ok),
+    [['POST', '/api/v2/symptoms/entries', { symptom_id: 'sy1', symptom_name_snapshot: 'Dor', entry_date: '2026-10-24', logged_at: '2026-10-24T12:00:00.000Z', source: 'zepp', severity: 4 }]])
 })
 
 test('jejum: início e fim (fim busca o id do jejum ativo)', async () => {
