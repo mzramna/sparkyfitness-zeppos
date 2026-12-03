@@ -47,6 +47,7 @@ const STRINGS = {
   'list.registered': { 'pt-BR': 'Registrado', 'en-US': 'Logged' },
   'list.skipped': { 'pt-BR': 'Pulei', 'en-US': 'Skipped' },
   'list.symptom': { 'pt-BR': 'Sintomas', 'en-US': 'Symptoms' },
+  'list.symptom_severity': { 'pt-BR': 'Intensidade', 'en-US': 'Severity' },
   'list.taken': { 'pt-BR': 'Tomei', 'en-US': 'Taken' },
   'list.water': { 'pt-BR': 'Água', 'en-US': 'Water' },
   'mood.1': { 'pt-BR': 'Muito ruim', 'en-US': 'Very bad' },
@@ -54,6 +55,11 @@ const STRINGS = {
   'mood.3': { 'pt-BR': 'Ok', 'en-US': 'Okay' },
   'mood.4': { 'pt-BR': 'Bom', 'en-US': 'Good' },
   'mood.5': { 'pt-BR': 'Ótimo', 'en-US': 'Great' },
+  'severity.1': { 'pt-BR': 'Leve', 'en-US': 'Mild' },
+  'severity.2': { 'pt-BR': 'Moderado', 'en-US': 'Moderate' },
+  'severity.3': { 'pt-BR': 'Médio', 'en-US': 'Medium' },
+  'severity.4': { 'pt-BR': 'Forte', 'en-US': 'Strong' },
+  'severity.5': { 'pt-BR': 'Severo', 'en-US': 'Severe' },
   'skip': { 'pt-BR': 'Pular', 'en-US': 'Skip' },
   'taken': { 'pt-BR': 'Tomei', 'en-US': 'Taken' }
 }
