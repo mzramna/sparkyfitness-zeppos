@@ -9,6 +9,12 @@ import { theme } from '../utils/theme'
 const GOAL_SECONDS = 120
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+// Hora local do relógio (completed_at é ISO em UTC, como o resto da fila).
+const hhmmOf = (iso) => {
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? null
+    : `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
 
 Page({
   onInit() {
@@ -53,7 +59,7 @@ Page({
     const n = push('oral', { kind: 'brushing', duration_seconds: seconds, completed_at: completedAt })
     const T = loadToday()
     if (T) {
-      T.oral = { count: (Number(T.oral && T.oral.count) || 0) + 1, last_at: completedAt.slice(11, 16) }
+      T.oral = { count: (Number(T.oral && T.oral.count) || 0) + 1, last_at: hhmmOf(completedAt) }
       saveToday(T)
     }
     replace({ url: 'page/index' })

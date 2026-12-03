@@ -34,7 +34,7 @@ Resposta: `{ synced: string[], today?: Today, sensorMode: 'health-connect' | 'di
   symptoms: [{ id, name }],
   foods: [{ food_id, name, variant_id, quantity, unit }],  // favoritos, recentes, mais usados (sem duplicar)
   mealTypes: [{ id, name }],
-  oral: { count, last_at } | null,   // escovações do dia e horário da última
+  oral: { count, last_at } | null,   // escovações do dia e horário local (HH:mm) da última
   sensorMode: 'health-connect' | 'direct'  // configuração do app Zepp; ausente no cache antigo = 'health-connect'
 }
 ```

@@ -59,8 +59,13 @@ test('oral care: conta do dia no cabeçalho e fechar sem concluir não enfileira
   Z.storage.setItem('today', JSON.stringify({ ...T, oral: { count: 1 } }))
   page.build()
   assert.ok(texts(Z).includes('oral.count: 1'))
-  // concluir com cache presente atualiza a contagem do dia
+  // concluir com cache presente atualiza a contagem e o horário local do relógio
   tap(Z, 'oral.start')
   tap(Z, 'oral.done')
-  assert.equal(JSON.parse(Z.storage.getItem('today')).oral.count, 2)
+  const stored = JSON.parse(Z.storage.getItem('today'))
+  assert.equal(stored.oral.count, 2)
+  const oral = JSON.parse(Z.storage.getItem('queue')).filter((e) => e.type === 'oral').pop()
+  const d = new Date(oral.data.completed_at)
+  assert.equal(stored.oral.last_at,
+    `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`)
 })
