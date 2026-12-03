@@ -159,3 +159,12 @@ msgstr "Adiar"
 
 msgid "taken"
 msgstr "Tomei"
+
+msgid "list.weight"
+msgstr "Peso"
+
+msgid "dash.weight"
+msgstr "Peso"
+
+msgid "weight.save"
+msgstr "Salvar peso"

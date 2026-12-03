@@ -1,5 +1,5 @@
 import { t } from '../lib/i18n'
-import { loadToday, saveToday, push, addWater } from '../utils/queue'
+import { loadToday, saveToday, push, addWater, addWeight } from '../utils/queue'
 import { scheduleReminders } from '../utils/reminders'
 import { hhmm } from '../utils/time'
 import { theme } from '../utils/theme'
@@ -27,6 +27,15 @@ const markDone = (d) => {
   })
   saveToday(T)
   try { scheduleReminders(T.doses) } catch (e) {}
+}
+
+const round1 = (n) => Math.round(n * 10) / 10
+const weightNow = (p) => {
+  const draft = Number(p && p.params && p.params.draft)
+  if (Number.isFinite(draft)) return round1(draft)
+  const T = loadToday()
+  const w = T && T.weight
+  return round1(Number(w && (w.last != null ? w.last : w.value)) || 70)
 }
 
 const SCREENS = {
@@ -61,6 +70,23 @@ const SCREENS = {
           })
       }))
     ]
+  },
+  weight: {
+    icon: 'icons/medkit-outline.png',
+    head: (p) => `${weightNow(p)} kg`,
+    rows: (T, p) => {
+      const set = (delta) => () => hmApp.reloadPage({
+        url: 'page/list',
+        param: JSON.stringify({ key: 'weight', draft: round1(weightNow(p) + delta) })
+      })
+      return [
+        { text: '− 1', pick: set(-1) },
+        { text: '− 0,1', pick: set(-0.1) },
+        { text: '+ 0,1', pick: set(0.1) },
+        { text: '+ 1', pick: set(1) },
+        { text: t('weight.save'), pick: () => addWeight(weightNow(p)) }
+      ]
+    }
   },
   dose: {
     icon: 'icons/medkit-outline.png',
@@ -126,7 +152,7 @@ const SCREENS = {
   }
 }
 
-const TABS = ['water', 'meds', 'cycle', 'mood', 'symptom', 'food']
+const TABS = ['water', 'meds', 'weight', 'cycle', 'mood', 'symptom', 'food']
 const PAGE_SIZE = 5
 
 Page({
@@ -184,7 +210,7 @@ Page({
 
     let y = 100
     if (s.head) {
-      this.head = text(y, { text: s.head(), color: theme.water })
+      this.head = text(y, { text: s.head(this), color: theme.water })
       y += 50
     }
 
@@ -237,7 +263,7 @@ Page({
           const n = r.pick && r.pick()
           if (typeof n !== 'number') return
           hmUI.showToast({ text: `${t('list.registered')} (${n})` })
-          if (this.head) this.head.setProperty(hmUI.prop.TEXT, s.head())
+          if (this.head) this.head.setProperty(hmUI.prop.TEXT, s.head(this))
           if (s.leaf) hmApp.reloadPage({ url: 'page/list', param: JSON.stringify({ key: s.leaf }) })
         }
       })

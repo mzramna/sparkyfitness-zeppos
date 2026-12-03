@@ -97,6 +97,7 @@ Page(BasePage({
       // Ícones e cores como no app Android (Icon.tsx); ciclo usa folha, não gota, como no app.
       const cards = [
         [`${t('dash.meds')}: ${next ? `${hhmm(next.scheduled_for)} ${next.label}` : t('dash.noDoses')}`, 'icons/medkit-outline.png', go('meds')],
+        [`${t('dash.weight')}: ${T.weight && T.weight.value != null ? `${T.weight.value} kg` : '-'}`, 'icons/medkit-outline.png', go('weight')],
         [`${t('dash.cycle')}: ${T.cycle ? `${T.cycle.phase} ${T.cycle.cycleDay}` : '-'}`, 'icons/leaf-outline.png', go('cycle')],
         [t('dash.mood'), 'icons/happy-outline.png', go('mood')],
         [t('dash.symptom'), 'icons/medkit-outline.png', go('symptom')],

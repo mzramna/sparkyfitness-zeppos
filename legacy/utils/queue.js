@@ -44,6 +44,16 @@ export function remove(ids) {
   write('queue', load().filter((e) => !ids.includes(e.id)))
 }
 
+export function addWeight(kg, d = new Date()) {
+  const value = Math.round(Number(kg) * 10) / 10
+  const t = loadToday()
+  if (t) {
+    t.weight = { value, date: localDate(d), last: value }
+    saveToday(t)
+  }
+  return push('weight', { weight_kg: value, unit: 'kg' }, d)
+}
+
 export function addWater(container, change) {
   const t = loadToday()
   if (t && t.water) {

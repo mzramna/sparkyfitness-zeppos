@@ -159,3 +159,12 @@ msgstr "Snooze"
 
 msgid "taken"
 msgstr "Taken"
+
+msgid "list.weight"
+msgstr "Weight"
+
+msgid "dash.weight"
+msgstr "Weight"
+
+msgid "weight.save"
+msgstr "Save weight"

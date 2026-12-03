@@ -22,6 +22,17 @@ export function push(type, data, d = new Date()) {
 
 export function remove(ids) { write('queue', load().filter((e) => !ids.includes(e.id))) }
 
+// Atualiza o peso do dia no cache na hora, antes do sync confirmar.
+export function addWeight(kg, d = new Date()) {
+  const value = Math.round(Number(kg) * 10) / 10
+  const t = loadToday()
+  if (t) {
+    t.weight = { value, date: localDate(d), last: value }
+    saveToday(t)
+  }
+  return push('weight', { weight_kg: value, unit: 'kg' }, d)
+}
+
 // Atualiza o total de água do cache na hora, antes do sync confirmar.
 export function addWater(container, change) {
   const t = loadToday()

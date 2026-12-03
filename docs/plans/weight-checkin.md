@@ -1,7 +1,7 @@
 # Plano — Peso do dia no relógio
 
 - **Branch**: `feat/weight-checkin` (base: `feat/med-reminder-snooze`)
-- **Status**: plano (não implementado)
+- **Status**: implementado nesta branch
 - **Origem**: SparkyFitness v1.10 — `feat(goals): support weekly weight change targets` (#3067) e `weight trend, weekly rate and projected goal date` (#2865)
 
 ## Problema

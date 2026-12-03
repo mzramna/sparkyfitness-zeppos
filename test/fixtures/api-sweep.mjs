@@ -7,7 +7,8 @@ const NOW = new Date(2026, 9, 24, 10, 0)
 const entry = (type, data) => ({ id: '1', type, data, ts: '2026-10-24T12:00:00.000Z', date: '2026-10-24', time: '09:00' })
 const D = '2026-10-24'
 const OK = { '/api/v2/measurements/water-intake': {}, '/api/v2/medications/entries': {}, '/api/mood': {}, '/api/v2/symptoms/entries': {},
-  '/api/fasting/start': {}, '/api/fasting/end': {}, '/api/health-data': {}, '/api/v2/cycle/logs/2026-10-24': {}, '/api/food-entries/': {} }
+  '/api/fasting/start': {}, '/api/fasting/end': {}, '/api/health-data': {}, '/api/v2/cycle/logs/2026-10-24': {}, '/api/food-entries/': {},
+  '/api/measurements/check-in': {} }
 
 export async function sweepApi(api, Z, settings) {
   const set = (edit) => { const r = routes(); edit(r); Z.routes = r }
@@ -60,6 +61,7 @@ export async function sweepApi(api, Z, settings) {
     entry('food', { food_id: 'f1', name: 'A', variant_id: 'v1', quantity: 1, unit: 'g', meal_type_id: 'b' }),
     entry('mood', { mood_value: 4 }),
     entry('symptom', { symptom_id: 'sy1', name: 'Dor' }),
+    entry('weight', { weight_kg: 70.5, unit: 'kg' }),
     entry('fast_start', { fasting_type: '16:8', target_end_time: 'T' }),
     entry('fast_end', {}),
     entry('health', { type: 'steps', value: 1 }),
