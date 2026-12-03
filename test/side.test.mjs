@@ -55,6 +55,13 @@ test('método inválido e credencial ausente', async () => {
   assert.match(r.error, /configure servidor/)
 })
 
+test('método config devolve as preferências do celular sem chamar a rede', async () => {
+  const Z = reset({ settings: { ...S, snoozeMinutes: '30', sensorMode: 'direct' } })
+  const r = await run(Z, 'config')
+  assert.deepEqual(r, { config: { server: 'https://sf.test', apiKey: 'K', sensorMode: 'direct', snoozeMinutes: 30 } })
+  assert.deepEqual(Z.fetched, [])
+})
+
 test('config devolve o tempo de adiamento escolhido no celular (padrão 10)', async () => {
   let Z = reset({ settings: S, routes: withToday() })
   let r = await run(Z, 'sync', {})

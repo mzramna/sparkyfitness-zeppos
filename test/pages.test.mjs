@@ -16,6 +16,8 @@ const texts = (Z) => Z.widgets.map((w) => w.props.text).filter(Boolean)
 const queue = (Z) => JSON.parse(Z.storage.getItem('queue', '[]'))
 const toasts = (Z) => Z.calls.filter((c) => c[0] === 'toast').map((c) => c[1])
 const tick = () => new Promise((r) => setTimeout(r, 0))
+// O sync direto encadeia várias promessas (fetch + refresh do config); espera até assentar.
+const settle = async (n = 20) => { for (let i = 0; i < n; i++) await tick() }
 // Timers falsos: a página de jejum agenda setInterval; o teste dispara e confere o clear.
 const timers = new Map()
 let nextTimer = 1
@@ -132,10 +134,14 @@ test('sync: erro do servidor, falha do lembrete e celular desconectado', async (
 test('sync direto via Wi-Fi no relógio quando configurado, sem passar pelo BLE', async () => {
   const T = fixture()
   const wifiCalls = []
-  let bleCalled = false
+  let bleSync = false
   const { Z } = await open('page/index.js', {
     today: T,
-    request: async () => { bleCalled = true; return { synced: [] } }
+    // Só o sync passa pelo BLE; o config-only é permitido (é assim que o Wi-Fi busca a preferência).
+    request: async (m) => {
+      if (m.method === 'sync') { bleSync = true; return { synced: [] } }
+      return { config: { server: 'https://sparky.direct', apiKey: 'key-direct', snoozeMinutes: 30 } }
+    }
   })
   globalThis.fetch = async ({ url, method, body }) => {
     wifiCalls.push({ url, method, body })
@@ -150,10 +156,35 @@ test('sync direto via Wi-Fi no relógio quando configurado, sem passar pelo BLE'
   }
   Z.storage.setItem('config', JSON.stringify({ server: 'https://sparky.direct', apiKey: 'key-direct' }))
   tap(Z, '+')
-  tap(Z, 'dash.sync (1)'); await tick(); await tick()
-  assert.equal(bleCalled, false, 'não deve chamar BLE quando Wi-Fi direto tiver sucesso')
+  tap(Z, 'dash.sync (1)'); await settle()
+  assert.equal(bleSync, false, 'não deve sincronizar por BLE quando Wi-Fi direto tiver sucesso')
   assert.ok(wifiCalls.length > 0)
   assert.ok(toasts(Z).includes('1 dash.sent'))
+  // Sem passar pelo app-side no envio, o config é buscado à parte: é o que aplica a escolha do celular.
+  assert.equal(JSON.parse(Z.storage.getItem('config')).snoozeMinutes, 30)
+})
+
+test('sync direto por Wi-Fi sem o celular: mantém o valor salvo, envia e não falha', async () => {
+  const T = fixture()
+  const { Z } = await open('page/index.js', {
+    today: T,
+    request: async () => { throw new Error('sem celular') }
+  })
+  globalThis.fetch = async ({ url }) => {
+    if (url.includes('/api/daily-summary')) return { status: 200, body: JSON.stringify(fixture()) }
+    if (url.includes('/api/water-containers')) return { status: 200, body: JSON.stringify(fixture().containers) }
+    if (url.includes('/api/v2/medications') || url.includes('/api/v2/symptoms') || url.includes('/api/meal-types')) {
+      return { status: 200, body: JSON.stringify([]) }
+    }
+    if (url.includes('/api/favorites') || url.includes('/api/foods')) return { status: 200, body: '{}' }
+    return { status: 200, body: 'null' }
+  }
+  Z.storage.setItem('config', JSON.stringify({ server: 'https://sparky.direct', apiKey: 'key-direct', snoozeMinutes: 15 }))
+  tap(Z, '+')
+  tap(Z, 'dash.sync (1)'); await settle()
+  assert.ok(toasts(Z).includes('1 dash.sent'))
+  assert.equal(queue(Z).length, 0)
+  assert.equal(JSON.parse(Z.storage.getItem('config')).snoozeMinutes, 15)
 })
 
 test('sync direto via Wi-Fi com falha faz fallback automático para BLE', async () => {

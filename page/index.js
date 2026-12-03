@@ -127,9 +127,15 @@ Page(BasePage({
         })
     }
 
+    // O tempo de adiamento é escolhido no app do celular; no Wi-Fi o sync não passa pelo
+    // app-side, então buscamos só a configuração em segundo plano (não bloqueia o envio).
+    const refreshConfig = () => this.request({ method: 'config' }, { timeout: 5000 })
+      .then((r) => { if (r && r.config) saveConfig(r.config) })
+      .catch(() => {})
+
     const doSync = () => {
       if (canDirectSync()) {
-        return directSync(load()).catch(() => doBleSync())
+        return directSync(load()).then((res) => { refreshConfig(); return res }).catch(() => doBleSync())
       }
       return doBleSync()
     }

@@ -22,6 +22,10 @@ com código.
   `config` do sync, em vez de vir da API.
 - O valor escolhido viaja para o relógio no `config` que o `app-side` já devolve no sync e
   fica em `localStorage['config'].snoozeMinutes`.
+- No **sync direto por Wi‑Fi** (`utils/direct-sync.js`) o envio não passa pelo `app-side`:
+  depois de um envio bem-sucedido a página pede só o `config` (método `config`, sem rede) em
+  segundo plano e o salva. Não bloqueia o envio; sem o celular acessível, mantém o último
+  valor salvo (ou 10).
 - O alarme adiado usa esse valor. **Nada mais muda**: a ação continua sem tocar na fila nem
   no cache do dia, `snooze` continua interno do relógio e a dose continua pendente.
 - Sem configuração (cache antigo, JSON corrompido ou valor fora da faixa), vale **10
@@ -65,6 +69,11 @@ usa a configuração.
    usando esse valor como padrão.
 4. `app-service/med_reminder.js`: **sem mudança de lógica** — continua chamando
    `snoozeReminder(p.dose)`; o valor configurado é resolvido dentro de `utils/reminders.js`.
+5. `app-side/index.js`: extrair `readConfig()` e aceitar `method: 'config'` (só devolve o
+   `config`, sem chamar a API) para o refresh do sync Wi‑Fi.
+6. `page/index.js`: no caminho direto, após o sucesso do `directSync`, chamar
+   `this.request({ method: 'config' }, { timeout: 5000 })` sem `await` e salvar o `config`.
+   Só depois do sucesso Wi‑Fi, para não duplicar request no fallback BLE.
 5. `docs/plans/README.md`: status do plano.
 6. Testes (abaixo).
 
@@ -82,7 +91,9 @@ usa a configuração.
 - `test/api.test.mjs` (ou teste do `app-side`): `config` inclui `snoozeMinutes` e cai em `10`
   quando a preferência está vazia.
 - `test/pages.test.mjs`: o sync salva `config.snoozeMinutes` no `localStorage` junto com
-  servidor/API key.
+  servidor/API key; no Wi‑Fi direto o config é buscado à parte e salvo, e a falha do celular
+  não derruba o envio nem apaga o valor salvo.
+- `test/side.test.mjs`: `method: 'config'` devolve as preferências sem chamar `fetch`.
 
 ## Só pode ser validado no relógio
 
