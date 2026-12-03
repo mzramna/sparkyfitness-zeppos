@@ -39,10 +39,25 @@ const opt = (p, fallback) => p.catch(() => fallback)
 // Mesma conta do app: valor * quantidade / porção.
 const macro = (entries, k) => Math.round((entries || []).reduce((s, e) => s + (e[k] || 0) * e.quantity / (e.serving_size || 1), 0))
 
+// GET /generic-health/samples devolve uma linha por dia/fonte com `samples`; a
+// última leitura é a de maior `t`, não a última da resposta. O servidor guarda
+// em mmol/L e a unidade exibida vem de `default_glucose_unit`.
+const lastGlucose = (res, displayUnit) => {
+  const rows = res && Array.isArray(res.data) ? res.data : []
+  const samples = rows.flatMap((r) => (r && Array.isArray(r.samples) ? r.samples : r && r.mmol_l != null ? [r] : []))
+    .filter((s) => s && Number(s.mmol_l) > 0)
+  if (!samples.length) return null
+  const last = samples.reduce((a, b) => (Date.parse(b.t) > Date.parse(a.t) ? b : a))
+  const mmol = Number(last.mmol_l)
+  const unit = displayUnit === 'mg/dL' ? 'mg/dL' : 'mmol/L'
+  return { value: unit === 'mg/dL' ? Math.round(mmol * 18.0182) : Math.round(mmol * 10) / 10,
+    unit, at: last.t || null, trend: null }
+}
+
 export async function fetchToday(now = new Date()) {
   const date = dayStr(now)
   const next = dayStr(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1))
-  const [summary, containers, meds, entries, cycle, fast, prefs, symptoms, favs, foods, mealTypes, glucose] = await Promise.all([
+  const [summary, containers, meds, entries, cycle, fast, prefs, symptoms, favs, foods, mealTypes, glucose, userPrefs] = await Promise.all([
     call('GET', `/api/daily-summary?date=${date}`),
     call('GET', '/api/water-containers'),
     opt(call('GET', '/api/v2/medications?activeOnly=true'), []),
@@ -54,7 +69,8 @@ export async function fetchToday(now = new Date()) {
     opt(call('GET', '/api/favorites'), {}),
     opt(call('GET', '/api/foods'), {}),
     opt(call('GET', '/api/meal-types'), []),
-    opt(call('GET', `/api/generic-health/samples?metric=blood_glucose&startDate=${date}&endDate=${date}`), null)
+    opt(call('GET', `/api/generic-health/samples?metric=blood_glucose&startDate=${date}&endDate=${date}`), null),
+    opt(call('GET', '/api/user-preferences'), null)
   ])
   const goals = summary.goals || {}
   const cb = summary.calorieBalance || {}
@@ -104,12 +120,7 @@ export async function fetchToday(now = new Date()) {
     symptoms: symptoms.filter((s) => !s.is_archived).map((s) => ({ id: s.id, name: s.display_name || s.name })),
     foods: foodList,
     mealTypes: mealTypes.filter((m) => m.is_visible !== false).map(({ id, name }) => ({ id, name })),
-    glucose: (() => {
-      const list = glucose && Array.isArray(glucose.data) ? glucose.data : []
-      const last = list[list.length - 1]
-      if (!last || last.mmol_l == null) return null
-      return { value: Math.round(Number(last.mmol_l) * 10) / 10, unit: 'mmol/L', at: last.t || null, trend: null }
-    })()
+    glucose: lastGlucose(glucose, userPrefs && userPrefs.default_glucose_unit)
   }
 }
 

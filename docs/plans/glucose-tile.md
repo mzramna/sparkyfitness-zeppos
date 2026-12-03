@@ -22,13 +22,15 @@ série de glicemia e a unidade preferida; o relógio não mostra nada.
 Today.glucose: { value, unit: 'mg/dL' | 'mmol/L', at, trend: 'up'|'down'|'flat'|null } | null
 ```
 
-**A confirmar** (spike): a rota de leitura. Candidatas: `GET /api/glucose/entries?limit=1` ou
-um campo novo no `daily-summary`. O spike decide entre (a) incluir no `daily-summary`
-(preferível: um request a menos no sync) ou (b) request extra com `opt(...)`, como ciclo e
-jejum. Registrar aqui a escolha e o formato da resposta.
+**Rota escolhida**: `GET /api/generic-health/samples?metric=blood_glucose&startDate=…&endDate=…`,
+com `opt(...)` (instância sem CGM devolve erro e o sync segue). A resposta traz uma linha por
+dia/fonte e as amostras em `samples[]` (`t`, `mmol_l`), sempre em mmol/L e sem ordem garantida
+dentro do dia: o relógio junta as linhas e usa a amostra de maior `t`.
 
-Conversão de unidade: mostrar exatamente o que o servidor devolve (`unit`); não converter no
-relógio, para não divergir da preferência salva.
+Conversão de unidade: `GET /api/user-preferences` (com `opt`) informa
+`default_glucose_unit` (`mmol/L` | `mg/dL`). O relógio converte só para exibir, com o fator
+18,0182, e arredonda mg/dL para inteiro; sem a preferência, mantém mmol/L, como o servidor
+guarda. Nada é convertido antes de enviar ao servidor.
 
 ## Passos
 
