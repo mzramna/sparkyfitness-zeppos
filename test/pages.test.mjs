@@ -163,7 +163,7 @@ test('sync direto via Wi-Fi com falha faz fallback automático para BLE', async 
     today: T,
     request: async (m) => {
       bleCalled = true
-      return { synced: [queue(Z)[0].id], today: T, config: { server: 'https://sparky.saved', apiKey: 'key-saved' } }
+      return { synced: [queue(Z)[0].id], today: T, config: { server: 'https://sparky.saved', apiKey: 'key-saved', snoozeMinutes: 15 } }
     }
   })
   globalThis.fetch = async () => { throw new Error('wifi offline') }
@@ -172,7 +172,7 @@ test('sync direto via Wi-Fi com falha faz fallback automático para BLE', async 
   tap(Z, 'dash.sync (1)'); await tick(); await tick()
   assert.equal(bleCalled, true, 'deve chamar BLE quando Wi-Fi direto falhar')
   assert.ok(toasts(Z).includes('1 dash.sent'))
-  assert.deepEqual(JSON.parse(Z.storage.getItem('config')), { server: 'https://sparky.saved', apiKey: 'key-saved' })
+  assert.deepEqual(JSON.parse(Z.storage.getItem('config')), { server: 'https://sparky.saved', apiKey: 'key-saved', snoozeMinutes: 15 })
 })
 
 test('lista sem cache e lista vazia', async () => {

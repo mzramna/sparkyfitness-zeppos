@@ -26,7 +26,7 @@ tabela abaixo cita o arquivo pelo nome — os planos ainda não abertos não exi
 | Plano | Feature | Origem no SparkyFitness | Branch | Status |
 |---|---|---|---|---|
 | `med-reminder-snooze.md` | Adiar o lembrete de remédio no relógio | v1.11 — `feat(mobile): add configurable "Remind in" medication snooze` (#3005) | `feat/med-reminder-snooze` | implementado |
-| `configurable-snooze.md` | Tempo do adiamento configurável (5/10/15/30 min) | v1.11 — follow-up do "Remind in" (#3005) | `feat/configurable-snooze` | plano |
+| `configurable-snooze.md` | Tempo do adiamento configurável (5/10/15/30 min) | v1.11 — follow-up do "Remind in" (#3005) | `feat/configurable-snooze` | implementado |
 | `symptom-severity.md` | Severidade do sintoma (1–5) | v1.11 — `feat(symptoms): track impact over time next to severity` (#3031) | `feat/symptom-severity` | plano |
 | `oral-care-brushing.md` | Timer de escovação + registro de cuidado bucal | v1.12.1 — `feat(oral-care): oral care tracking, brushing timer, reports, and sync` (#3474) | `feat/oral-care-brushing` | plano |
 | `weight-checkin.md` | Peso do dia no relógio | v1.10 — `feat(goals): support weekly weight change targets` (#3067) / check-in de medidas | `feat/weight-checkin` | plano |

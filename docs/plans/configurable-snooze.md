@@ -1,7 +1,7 @@
 # Plano — Tempo do adiamento configurável
 
 - **Branch**: `feat/configurable-snooze` (base: `feat/med-reminder-snooze`, PR #8)
-- **Status**: plano (não implementado)
+- **Status**: implementado
 - **Origem**: SparkyFitness v1.11 — follow-up do `feat(mobile): add configurable "Remind in" medication snooze` (#3005)
 
 ## Problema
@@ -13,8 +13,13 @@ com código.
 
 ## Regra
 
-- As configurações do app Zepp ganham **"Adiar lembrete por"** com as opções **5, 10, 15 e
-  30 minutos** (padrão **10**, igual ao PR #8).
+- A escolha fica **no app do celular** (página de configurações do Zepp, que só abre no
+  telefone): **"Adiar lembrete por"** com as opções **5, 10, 15 e 30 minutos** (padrão **10**,
+  igual ao PR #8). O relógio **não** ganha tela de configuração — ele apenas lê o valor.
+- No app Android do SparkyFitness o "Remind In" é uma preferência local do telefone
+  (`medicationReminderSnoozeMinutes`, AsyncStorage), que não chega ao servidor; por isso a
+  preferência do relógio é gravada na página de configurações do app no celular e viaja no
+  `config` do sync, em vez de vir da API.
 - O valor escolhido viaja para o relógio no `config` que o `app-side` já devolve no sync e
   fica em `localStorage['config'].snoozeMinutes`.
 - O alarme adiado usa esse valor. **Nada mais muda**: a ação continua sem tocar na fila nem
@@ -34,7 +39,8 @@ config = { server, apiKey, sensorMode, snoozeMinutes }   // localStorage['config
 ```
 
 - `snoozeMinutes`: inteiro em `[1, 60]`; fora disso ou ausente → `10`.
-- `setting/index.js` grava com `settingsStorage.setItem('snoozeMinutes', String(v))`.
+- `setting/index.js` (app no celular) grava com
+  `settingsStorage.setItem('snoozeMinutes', String(v))` e mostra 10 quando não há valor.
 - `app-side/index.js` devolve `snoozeMinutes: Number(settingsLib.getItem('snoozeMinutes')) || 10`.
 - `utils/reminders.js` resolve o valor ao criar o alarme:
 
@@ -49,9 +55,10 @@ usa a configuração.
 
 ## Passos
 
-1. `setting/index.js`: novo `Select` "Adiar lembrete por" (5/10/15/30 min) no cartão de
-   remédios, lendo `s.getItem('snoozeMinutes') || '10'` e gravando no `onChange`. A página de
-   configurações é PT-BR (rótulos literais), então não entra chave nova em `.po`.
+1. `setting/index.js`: novo cartão "Lembretes de remédio" com o `Select` "Adiar lembrete por"
+   (5/10/15/30 min), lendo `s.getItem('snoozeMinutes') || '10'` e gravando no `onChange`. A
+   página é a do app no celular (nada é exibido no relógio) e é PT-BR (rótulos literais),
+   então não entra chave nova em `.po`.
 2. `app-side/index.js`: incluir `snoozeMinutes` no objeto `config` devolvido ao relógio.
 3. `utils/reminders.js`: `configuredSnoozeMinutes()` lendo `localStorage` direto (sem importar
    `utils/direct-sync.js`, para o `app-service` não puxar o cliente HTTP) e `snoozeReminder`
@@ -82,8 +89,8 @@ usa a configuração.
 - Se o `app-service` enxerga o mesmo `localStorage['config']` gravado pela página (é o
   requisito para o adiamento usar a preferência com o app fechado).
 - Se a preferência só passa a valer **depois de um sync** (o `config` chega do celular pelo
-  BLE; no Wi‑Fi direto o valor é o que o relógio já tinha). Decidir se vale a pena mostrar
-  um aviso de "sincronize para aplicar".
+  BLE; no Wi‑Fi direto o valor é o que o relógio já tinha). O cartão já avisa "o relógio
+  aplica no próximo lembrete adiado, depois de sincronizar".
 - Se a notificação continua com as **três** ações e o alarme adiado dispara no novo intervalo
   com o app fechado.
 

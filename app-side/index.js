@@ -9,7 +9,9 @@ AppSideService(BaseSideService({
     const config = {
       server: settingsLib.getItem('server') || '',
       apiKey: settingsLib.getItem('apiKey') || '',
-      sensorMode
+      sensorMode,
+      // Escolhido no app do celular (página de configurações do Zepp); 10 é o padrão.
+      snoozeMinutes: Number(settingsLib.getItem('snoozeMinutes')) || 10
     }
     try {
       for (const e of (req.params && req.params.entries) || []) {

@@ -55,6 +55,16 @@ test('método inválido e credencial ausente', async () => {
   assert.match(r.error, /configure servidor/)
 })
 
+test('config devolve o tempo de adiamento escolhido no celular (padrão 10)', async () => {
+  let Z = reset({ settings: S, routes: withToday() })
+  let r = await run(Z, 'sync', {})
+  assert.equal(r.config.snoozeMinutes, 10) // sem preferência salva
+
+  Z = reset({ settings: { ...S, snoozeMinutes: '15' }, routes: withToday() })
+  r = await run(Z, 'sync', {})
+  assert.equal(r.config.snoozeMinutes, 15)
+})
+
 test('sensorMode: padrão health-connect sem valor salvo, vai no today e na resposta', async () => {
   const Z = reset({ settings: S, routes: withToday() })
   const r = await run(Z, 'sync', {})
