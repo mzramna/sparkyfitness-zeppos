@@ -1,7 +1,9 @@
 # Contrato relógio ⇄ side service
 
 Mensagem `sync` (relógio → celular): `{ entries: QueueItem[] }`
-Resposta: `{ synced: string[], today?: Today, sensorMode: 'health-connect' | 'direct', error?: string }` — `synced` só contém ids confirmados pelo servidor, mais os ids de `health` descartados fora do modo `direct` (o relógio os tira da fila). `sensorMode` vem também na resposta de erro.
+Resposta: `{ synced: string[], today?: Today, sensorMode: 'health-connect' | 'direct', config: Config, error?: string }` — `synced` só contém ids confirmados pelo servidor, mais os ids de `health` descartados fora do modo `direct` (o relógio os tira da fila). `sensorMode` e `config` vêm também na resposta de erro.
+
+O mesmo `config` é devolvido pelo método `config` (relógio → celular): `{ config: Config }`, que apenas lê as preferências, sem chamar a API. É o que o sync direto por Wi‑Fi usa para buscar a preferência, já que o envio não passa pelo `app-side`.
 
 ## QueueItem.data por `type`
 | type | data |
@@ -13,9 +15,10 @@ Resposta: `{ synced: string[], today?: Today, sensorMode: 'health-connect' | 'di
 | mood | `{ mood_value: 1..5 }` |
 | symptom | `{ symptom_id, name }` |
 | weight | `{ weight_kg, unit: 'kg' }` |
+| oral | `{ kind: 'brushing', duration_seconds, completed_at }` |
 | fast_start | `{ fasting_type, target_end_time }` |
 | fast_end | `{}` |
-| health | `{ type: 'steps'\|'active_calories'\|'resting_heart_rate'\|'SleepSession', value, ...extra }`. Só é enfileirado com `today.sensorMode === 'direct'`; fora dele o celular não envia, mas confirma o id |
+| health | `{ type: 'steps'\|'active_calories'\|'distance'\|'heart_rate'\|'resting_heart_rate'\|'oxygen_saturation'\|'Stress'\|'SleepSession', value, ...extra }` — tipos aceitos por `POST /api/health-data` (distância em metros, FC/FC de repouso em bpm, SpO2 em %, estresse 1–100 e sono com `duration_in_seconds`). Só é enfileirado com `today.sensorMode === 'direct'`; fora dele o celular não envia, mas confirma o id |
 
 ## Today (cache `today` no relógio)
 ```
@@ -35,6 +38,19 @@ Resposta: `{ synced: string[], today?: Today, sensorMode: 'health-connect' | 'di
   foods: [{ food_id, name, variant_id, quantity, unit }],  // favoritos, recentes, mais usados (sem duplicar)
   mealTypes: [{ id, name }],
   weight: { value, date, last } | null,   // valor de hoje (ou null) e último peso conhecido
+  oral: { count, last_at } | null,   // escovações do dia e horário local (HH:mm) da última
   sensorMode: 'health-connect' | 'direct'  // configuração do app Zepp; ausente no cache antigo = 'health-connect'
 }
 ```
+
+## Config (preferências do app no celular)
+Devolvido em toda resposta de `sync` (sucesso ou erro) e gravado pelo relógio em `localStorage['config']`:
+
+| Campo | Tipo | Significado |
+|---|---|---|
+| `server` | string | URL da instância SparkyFitness, com `http://` ou `https://` |
+| `apiKey` | string | Chave pessoal de autenticação; a UI nunca a mostra inteira |
+| `sensorMode` | `'health-connect' \| 'direct'` | De onde vêm passos/FC/sono/calorias: Health Connect do celular ou envio direto do relógio |
+| `snoozeMinutes` | inteiro `1..60` | Tempo do botão **Adiar** da notificação de remédio |
+
+`snoozeMinutes` é a única preferência do `config` que muda comportamento no relógio: `utils/reminders.js` a lê ao criar o alarme adiado. É escolhida na página de configurações do app no celular (5, 10, 15 ou 30 min; padrão **10**). Ausente, inválida ou fora de `1..60` → **10**, o mesmo comportamento de antes da configuração existir. A regra fica em `utils/snooze.js`, compartilhada pelo `app-side` e pelo relógio.

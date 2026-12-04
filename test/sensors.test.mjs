@@ -7,18 +7,25 @@ const queue = () => JSON.parse(globalThis.__zos.storage.getItem('queue', '[]'))
 const reset = (o) => { const Z = resetBase(o); Z.storage.setItem('today', JSON.stringify({ sensorMode: 'direct' })); return Z }
 const now = new Date(2026, 9, 24, 10, 0)
 const all = {
-  Step: { getCurrent: () => 4200 }, Calorie: { getCurrent: () => 310 }, HeartRate: { getResting: () => 58 },
+  Step: { getCurrent: () => 4200 }, Calorie: { getCurrent: () => 310 }, Distance: { getCurrent: () => 3210.4 },
+  HeartRate: { getResting: () => 58, getLast: () => 74 },
+  BloodOxygen: { getCurrent: () => ({ value: 96, retCode: 2 }) }, Stress: { getCurrent: () => ({ value: 38 }) },
   Sleep: { updateInfo() {}, getInfo: () => ({ totalTime: 420, deepTime: 90, score: 80, startTime: 23 * 60, endTime: 6 * 60 + 30 }) }
 }
+const TYPES = ['steps', 'active_calories', 'distance', 'heart_rate', 'resting_heart_rate', 'oxygen_saturation', 'Stress', 'SleepSession']
 
-test('enfileira os 4 tipos de saúde', async () => {
+test('enfileira os 8 tipos de saúde que o SparkyFitness aceita', async () => {
   reset({ sensors: all })
   const { collectHealth } = await load('utils/sensors.js')
   collectHealth(now)
   const q = queue()
-  assert.deepEqual(q.map((e) => e.data.type), ['steps', 'active_calories', 'resting_heart_rate', 'SleepSession'])
+  assert.deepEqual(q.map((e) => e.data.type), TYPES)
   assert.equal(q[0].data.value, 4200)
-  const s = q[3].data
+  assert.equal(q[2].data.value, 3210) // distância em metros, arredondada
+  assert.equal(q[3].data.value, 74) // última medição de FC
+  assert.equal(q[5].data.value, 96) // SpO2
+  assert.equal(q[6].data.value, 38) // estresse
+  const s = q[7].data
   assert.equal(s.duration_in_seconds, 25200)
   assert.equal(s.deep_sleep_seconds, 5400)
   assert.equal(new Date(s.bedtime).getDate(), 23) // antes da meia-noite = dia anterior
@@ -35,7 +42,34 @@ test('segunda coleta substitui o pendente em vez de duplicar', async () => {
   const q = queue().filter((e) => e.data.type === 'steps')
   assert.equal(q.length, 1)
   assert.equal(q[0].data.value, 5000)
-  assert.equal(queue().length, 4)
+  assert.equal(queue().length, TYPES.length)
+})
+
+test('SpO2 com retCode inválido, estresse zero e distância zero são ignorados', async () => {
+  reset({ sensors: {
+    Step: { getCurrent: () => 900 },
+    Distance: { getCurrent: () => 0 },
+    BloodOxygen: { getCurrent: () => ({ value: 88, retCode: 0 }) }, // 0 = medição inválida
+    Stress: { getCurrent: () => ({ value: 0 }) }
+  } })
+  const { collectHealth } = await load('utils/sensors.js')
+  collectHealth(now)
+  assert.deepEqual(queue().map((e) => e.data.type), ['steps'])
+})
+
+test('SpO2 aceita leitura sem retCode e arredonda; FC da última medição também entra', async () => {
+  reset({ sensors: { BloodOxygen: { getCurrent: () => ({ value: 95.6 }) }, HeartRate: { getLast: () => 81 } } })
+  const { collectHealth } = await load('utils/sensors.js')
+  collectHealth(now)
+  assert.deepEqual(queue().map((e) => [e.data.type, e.data.value]),
+    [['heart_rate', 81], ['oxygen_saturation', 96]])
+})
+
+test('sensor ausente no modelo não impede a coleta dos demais', async () => {
+  reset({ sensors: { Step: { getCurrent: () => 12 }, HeartRate: { getResting: () => 60 } } })
+  const { collectHealth } = await load('utils/sensors.js')
+  collectHealth(now)
+  assert.deepEqual(queue().map((e) => e.data.type), ['steps', 'resting_heart_rate'])
 })
 
 test('outro dia não substitui; sensor indisponível ou zerado é ignorado', async () => {
@@ -61,7 +95,10 @@ test('sensor que lança exceção na leitura é ignorado sem derrubar os outros'
   reset({ sensors: {
     Step: { getCurrent() { throw new Error('sem leitura') } },
     Calorie: { getCurrent: () => 0 },
+    Distance: { getCurrent() { throw new Error('sem leitura') } },
     HeartRate: { getResting: () => 61 },
+    BloodOxygen: { getCurrent() { throw new Error('sem leitura') } },
+    Stress: { getCurrent() { throw new Error('sem leitura') } },
     Sleep: { updateInfo() { throw new Error('falhou') }, getInfo: () => ({}) }
   } })
   const { collectHealth } = await load('utils/sensors.js')

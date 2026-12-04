@@ -26,10 +26,12 @@ tabela abaixo cita o arquivo pelo nome — os planos ainda não abertos não exi
 | Plano | Feature | Origem no SparkyFitness | Branch | Status |
 |---|---|---|---|---|
 | `med-reminder-snooze.md` | Adiar o lembrete de remédio no relógio | v1.11 — `feat(mobile): add configurable "Remind in" medication snooze` (#3005) | `feat/med-reminder-snooze` | implementado |
+| `configurable-snooze.md` | Tempo do adiamento configurável (5/10/15/30 min) | v1.11 — follow-up do "Remind in" (#3005) | `feat/configurable-snooze` | implementado |
 | `symptom-severity.md` | Severidade do sintoma (1–5) | v1.11 — `feat(symptoms): track impact over time next to severity` (#3031) | `feat/symptom-severity` | plano |
-| `oral-care-brushing.md` | Timer de escovação + registro de cuidado bucal | v1.12.1 — `feat(oral-care): oral care tracking, brushing timer, reports, and sync` (#3474) | `feat/oral-care-brushing` | plano |
+| `oral-care-brushing.md` | Timer de escovação + registro de cuidado bucal | v1.12.1 — `feat(oral-care): oral care tracking, brushing timer, reports, and sync` (#3474) | `feat/oral-care-brushing` | implementado |
 | `weight-checkin.md` | Peso do dia no relógio | v1.10 — `feat(goals): support weekly weight change targets` (#3067) / check-in de medidas | `feat/weight-checkin` | implementado |
 | `glucose-tile.md` | Última glicemia (CGM) no dashboard | v1.12.1 — `feat: add glucose timelines and saved display units +glucos CGM` (#3427) | `feat/glucose-tile` | plano |
+| `watch-health-metrics.md` | Todos os dados automáticos do relógio no botão Sincronizar (distância, FC, SpO₂, estresse) | `POST /api/health-data` | `feat/watch-health-metrics` | implementado |
 
 ## Análise: planejado × implementado × novidades do SparkyFitness
 
@@ -37,7 +39,7 @@ tabela abaixo cita o arquivo pelo nome — os planos ainda não abertos não exi
 Vem de `HANDOFF.md`, `docs/architecture.md`, `README.md` e `CONTRACT.md`, e **está implementado**:
 água com recipientes, remédios (doses de hoje+amanhã, alarme com Tomado/Pular, PRN), ciclo,
 humor, sintomas, alimentação com tipos de refeição, jejum com protocolos, sync offline
-(BLE → `app-side` e Wi-Fi → `utils/direct-sync.js`), saúde (passos/FC/sono/calorias),
+(BLE → `app-side` e Wi-Fi → `utils/direct-sync.js`), saúde (passos/calorias/distância/FC/FC de repouso/SpO2/estresse/sono),
 coroa digital, deslize entre abas, i18n PT-BR/EN-US e o app `legacy/` para API 1.0.
 
 **Planejado e ainda pendente** (não é feature nova, é fechamento do que já foi pedido):
@@ -51,7 +53,7 @@ Comparado com as releases v1.10 → v1.12.1 (out/nov 2026). Só entram aqui as q
 
 | Novidade | Situação no app | Decisão |
 |---|---|---|
-| Adiar lembrete de remédio | não existe | **plano** `med-reminder-snooze` |
+| Adiar lembrete de remédio | não existe | **plano** `med-reminder-snooze`; tempo configurável em `configurable-snooze` |
 | Sintomas com severidade/impacto | registra só o sintoma, sem intensidade | **plano** `symptom-severity` |
 | Cuidado bucal (escovação) | não existe | **plano** `oral-care-brushing` |
 | Check-in de medidas (peso) | não existe | **plano** `weight-checkin` |

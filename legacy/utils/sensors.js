@@ -31,6 +31,13 @@ export function collectHealth(now = new Date()) {
       }
     ],
     [
+      'distance',
+      () => {
+        const d = hmSensor.createSensor(hmSensor.id.DISTANCE)
+        return { value: d ? Math.round(d.current) : 0 }
+      }
+    ],
+    [
       'resting_heart_rate',
       () => {
         const h = hmSensor.createSensor(hmSensor.id.HEART)

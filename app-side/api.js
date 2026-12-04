@@ -36,13 +36,20 @@ export async function call(method, path, body) {
 // Endpoints opcionais (ciclo, jejum, sintomas...) podem estar desligados no servidor.
 const opt = (p, fallback) => p.catch(() => fallback)
 
+// Sessão de cuidado bucal: a última do dia vira o horário mostrado no cartão.
+const hhmmOf = (iso) => {
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? null
+    : `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+
 // Mesma conta do app: valor * quantidade / porção.
 const macro = (entries, k) => Math.round((entries || []).reduce((s, e) => s + (e[k] || 0) * e.quantity / (e.serving_size || 1), 0))
 
 export async function fetchToday(now = new Date()) {
   const date = dayStr(now)
   const next = dayStr(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1))
-  const [summary, containers, meds, entries, cycle, fast, prefs, symptoms, favs, foods, mealTypes, weight] = await Promise.all([
+  const [summary, containers, meds, entries, cycle, fast, prefs, symptoms, favs, foods, mealTypes, weight, oral] = await Promise.all([
     call('GET', `/api/daily-summary?date=${date}`),
     call('GET', '/api/water-containers'),
     opt(call('GET', '/api/v2/medications?activeOnly=true'), []),
@@ -54,7 +61,8 @@ export async function fetchToday(now = new Date()) {
     opt(call('GET', '/api/favorites'), {}),
     opt(call('GET', '/api/foods'), {}),
     opt(call('GET', '/api/meal-types'), []),
-    opt(call('GET', `/api/measurements/check-in/latest-on-or-before-date?date=${date}`), null)
+    opt(call('GET', `/api/measurements/check-in/latest-on-or-before-date?date=${date}`), null),
+    opt(call('GET', `/api/v2/oral-care/day-summary?date=${date}`), null)
   ])
   const goals = summary.goals || {}
   const cb = summary.calorieBalance || {}
@@ -109,7 +117,13 @@ export async function fetchToday(now = new Date()) {
       if (!w || w.weight == null) return null
       const value = Number(w.weight)
       return { value: w.entry_date === date ? value : null, date: w.entry_date || null, last: value }
-    })()
+    })(),
+    oral: oral && oral.settings ? {
+      count: Number(oral.brushing_count) || 0,
+      last_at: oral.sessions && oral.sessions.length
+        ? hhmmOf(oral.sessions[oral.sessions.length - 1].end_time || oral.sessions[oral.sessions.length - 1].start_time)
+        : null
+    } : null
   }
 }
 
@@ -132,6 +146,12 @@ const SENDERS = {
   },
   mood: (e) => call('POST', '/api/mood', { mood_value: e.data.mood_value, entry_date: e.date }),
   weight: (e) => call('POST', '/api/measurements/check-in', { entry_date: e.date, weight: e.data.weight_kg }),
+  oral: (e) => call('POST', '/api/v2/oral-care/entries', {
+    entry_date: e.date,
+    care_type: 'brushing',
+    duration_seconds: Math.min(3600, Math.max(1, Math.round(Number(e.data.duration_seconds) || 0))),
+    end_time: e.data.completed_at || null
+  }),
   symptom: (e) => call('POST', '/api/v2/symptoms/entries', { symptom_id: e.data.symptom_id,
     symptom_name_snapshot: e.data.name, entry_date: e.date, logged_at: e.ts, source: SOURCE }),
   fast_start: (e) => call('POST', '/api/fasting/start',

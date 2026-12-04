@@ -171,3 +171,24 @@ msgstr "Salvar peso"
 
 msgid "weight.none"
 msgstr "Sem peso ainda"
+
+msgid "dash.oral"
+msgstr "Cuidado bucal"
+
+msgid "oral.title"
+msgstr "Escovação"
+
+msgid "oral.start"
+msgstr "Iniciar"
+
+msgid "oral.done"
+msgstr "Concluir"
+
+msgid "oral.none"
+msgstr "Nenhuma escovação hoje"
+
+msgid "oral.count"
+msgstr "Hoje"
+
+msgid "oral.hint"
+msgstr "Escove por 2 minutos; o registro só é enviado ao concluir."
