@@ -2,49 +2,185 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { load, reset, tap } from './helpers.mjs'
-import { theme } from '../utils/theme.js'
+import { theme, datePill } from '../utils/theme.js'
+import { dayLabel, hhmm } from '../utils/time.js'
 
-const fixture = () => JSON.parse(readFileSync(new URL('./fixtures/today.json', import.meta.url)))
-// Módulos reais (utils/sensors.js, utils/reminders.js). Sensores sem configuração lançam erro (falha de sensor);
-// alarmes são conferidos em Z.alarm._map; falha de lembrete = alarm.set lançando.
+const json = (f) => JSON.parse(readFileSync(new URL(`./fixtures/${f}`, import.meta.url)))
+const TODAY = '2026-10-24', YESTERDAY = '2026-10-23', TOMORROW = '2026-10-25'
+// Dia de hoje (fixture) e variantes por data. O relógio falso começa em 24/10/2026 10:00 (helpers.mjs).
+const fixture = () => json('day.json')
+const catalog = () => json('catalog.json')
+const dayOn = (date, extra = {}) => ({ ...fixture(), date, ...extra })
 const FUTURE = { medication_id: 'm4', schedule_id: 's4', scheduled_for: '2099-01-01T08:00:00.000Z', label: 'Omega', dose_amount: 1, dose_unit: 'cp', done: false }
-const withFuture = (T) => ({ ...T, doses: [...T.doses, FUTURE] })
+const withFuture = (D) => ({ ...D, doses: [...D.doses, FUTURE] })
 const alarmDoseIds = (Z) => [...Z.alarm._map.values()].map((o) => JSON.parse(o.param).medication_id).sort()
-const pendingIds = (T) => T.doses.filter((d) => !d.done && Date.parse(d.scheduled_for) > Date.now()).map((d) => d.medication_id).sort()
 const failAlarms = (Z) => { const real = Z.alarm.set; Z.alarm.set = () => { throw new Error('alarm') }; return () => { Z.alarm.set = real } }
 const texts = (Z) => Z.widgets.map((w) => w.props.text).filter(Boolean)
-const queue = (Z) => JSON.parse(Z.storage.getItem('queue', '[]'))
 const toasts = (Z) => Z.calls.filter((c) => c[0] === 'toast').map((c) => c[1])
+const replaces = (Z) => Z.calls.filter((c) => c[0] === 'replace').map((c) => c[1])
+const pushes = (Z) => Z.calls.filter((c) => c[0] === 'push').map((c) => c[1])
+const queue = (Z) => JSON.parse(Z.storage.getItem('queue', '[]'))
 const tick = () => new Promise((r) => setTimeout(r, 0))
-// O sync direto encadeia várias promessas (fetch + refresh do config); espera até assentar.
-const settle = async (n = 20) => { for (let i = 0; i < n; i++) await tick() }
 // Timers falsos: a página de jejum agenda setInterval; o teste dispara e confere o clear.
 const timers = new Map()
 let nextTimer = 1
 globalThis.setInterval = (fn, ms) => { const id = nextTimer++; timers.set(id, { fn, ms }); return id }
 globalThis.clearInterval = (id) => { timers.delete(id) }
 
-async function open(entry, { today, params, request, sensors } = {}) {
-  const Z = reset({ sensors })
-  if (today) Z.storage.setItem('today', JSON.stringify(today))
+// Carrega a página com o estado pedido. days/cat/sel vão para o armazenamento via utils/queue.js, como o relógio grava.
+async function open(entry, { days = [], cat = catalog(), sel, params, request, sensors, now } = {}) {
+  const Z = reset({ sensors, now })
+  const Q = await import('../utils/queue.js')
+  if (cat) Q.saveCatalog(cat)
+  for (const d of days) Q.saveDay(d)
+  if (sel !== undefined) Q.setSel(sel)
   await load(entry)
   const page = Z.page
   page.request = request
   page.onInit?.(params && JSON.stringify(params))
   page.build()
-  return { Z, page }
+  return { Z, page, Q }
+}
+// Reconstrói a tela como o relógio faz depois de replace(): mesma página, com os parâmetros do último replace.
+function relaunch(Z, page) {
+  const last = replaces(Z).at(-1) ?? {}
+  Z.widgets.length = 0
+  page.onInit?.(last.params)
+  page.build()
+  return Z
 }
 
-test('dashboard sem cache pede sync e mostra botão', async () => {
-  const { Z } = await open('page/index.js')
+// ---- dashboard (index.js) ----
+
+test('dashboard sem cache de hoje pede sincronização e não mostra o dia anterior como hoje', async () => {
+  const { Z } = await open('page/index.js', { days: [dayOn(YESTERDAY)] })
   assert.ok(texts(Z).includes('dash.syncToDownload'))
   assert.ok(texts(Z).includes('dash.sync (0)'))
+  assert.ok(!texts(Z).some((x) => x.startsWith('dash.eaten')))
+})
+
+test('cabeçalho: rótulo e cores da pílula para passado, hoje e futuro', async () => {
+  const cases = [
+    [YESTERDAY, 'day.yesterday', datePill.past],
+    [TODAY, 'day.today', datePill.today],
+    [TOMORROW, 'day.tomorrow', datePill.future],
+    ['2026-10-20', 'day.tue, 20 month.oct', datePill.past]
+  ]
+  for (const [date, label, colors] of cases) {
+    const { Z } = await open('page/index.js', { days: [dayOn(date)], sel: date === TODAY ? null : date })
+    const pill = Z.widgets.find((w) => w.props.text === label)
+    assert.ok(pill, label)
+    assert.equal(pill.props.color, colors.text, label)
+    assert.equal(pill.props.normal_color, colors.fill, label)
+    const borders = Z.widgets.filter((w) => w.type === 'FILL_RECT' && w.props.x === 164).map((w) => w.props.color)
+    assert.deepEqual(borders, colors.border ? [colors.border] : [], label)
+  }
+})
+
+test('toque na pílula volta para hoje', async () => {
+  const { Z, page, Q } = await open('page/index.js', { days: [fixture(), dayOn(YESTERDAY)], sel: YESTERDAY })
+  tap(Z, 'day.yesterday')
+  assert.equal(Q.getSel(), null)
+  assert.equal(replaces(Z).at(-1).url, 'page/index')
+  relaunch(Z, page)
+  assert.ok(texts(Z).includes('day.today'))
+  assert.ok(texts(Z).includes('dash.eaten 1200'))
+})
+
+test('‹ e › trocam o dia com cache, sem pedir nada ao celular', async () => {
+  let asked = 0
+  const yesterday = dayOn(YESTERDAY, { calories: { eaten: 900, burned: 100, remaining: 1100, goal: 2000 } })
+  const { Z, page, Q } = await open('page/index.js', { days: [fixture(), yesterday], request: async () => { asked++; return {} } })
+  tap(Z, '‹')
+  assert.equal(Q.getSel(), YESTERDAY)
+  relaunch(Z, page)
+  assert.ok(texts(Z).includes('day.yesterday'))
+  assert.ok(texts(Z).includes('dash.eaten 900'))
+  tap(Z, '›')
+  assert.equal(Q.getSel(), null)
+  relaunch(Z, page)
+  assert.ok(texts(Z).includes('dash.eaten 1200'))
+  assert.equal(asked, 0)
+})
+
+test('dia sem cache: mostra carregando, pede o dia ao celular e reconstrói quando chega', async () => {
+  const sent = []
+  const { Z, page, Q } = await open('page/index.js', { days: [fixture()], request: async (m) => {
+    sent.push(m)
+    return { day: dayOn(YESTERDAY, { calories: { eaten: 700, burned: 0, remaining: 1300, goal: 2000 } }) }
+  } })
+  tap(Z, '‹')
+  relaunch(Z, page)
+  assert.ok(texts(Z).includes('dash.loading'))
+  await tick(); await tick()
+  assert.deepEqual(sent, [{ method: 'day', params: { date: YESTERDAY } }])
+  assert.equal(Q.loadDay(YESTERDAY).calories.eaten, 700)
+  assert.equal(replaces(Z).at(-1).url, 'page/index')
+  relaunch(Z, page)
+  assert.ok(texts(Z).includes('dash.eaten 700'))
+})
+
+test('dia sem cache: erro do celular ou celular desconectado mostram aviso e "sem dados"', async () => {
+  let reply = { error: 'boom' }
+  const { Z, page, Q } = await open('page/index.js', { days: [fixture()], request: async () => {
+    if (reply === null) throw new Error('ble')
+    return reply
+  } })
+  tap(Z, '‹'); await tick(); await tick()
+  assert.ok(toasts(Z).includes('dash.error: boom'))
+  relaunch(Z, page)
+  assert.ok(texts(Z).includes('dash.noDay'))
+  assert.equal(Q.loadDay(YESTERDAY), null)
+
+  reply = null
+  tap(Z, '›'); tap(Z, '‹'); await tick(); await tick()
+  assert.ok(toasts(Z).includes('dash.disconnected'))
+  relaunch(Z, page)
+  assert.ok(texts(Z).includes('dash.noDay'))
+
+  reply = {}
+  tap(Z, '›'); tap(Z, '‹'); await tick(); await tick()
+  assert.equal(toasts(Z).at(-1), 'dash.disconnected')
+})
+
+test('resposta que chega depois de trocar de dia não reconstrói a tela', async () => {
+  let release
+  const { Z, page, Q } = await open('page/index.js', { days: [fixture()], request: () => new Promise((r) => { release = r }) })
+  tap(Z, '‹')
+  tap(Z, '›') // o usuário volta para hoje antes da resposta
+  const before = replaces(Z).length
+  release({ day: dayOn(YESTERDAY) })
+  await tick(); await tick()
+  assert.equal(Q.loadDay(YESTERDAY).date, YESTERDAY)
+  assert.equal(replaces(Z).length, before)
+  assert.equal(Q.getSel(), null)
+  relaunch(Z, page)
+  assert.ok(texts(Z).includes('dash.eaten 1200'))
+})
+
+test('hoje sem cache não pede ao celular, mesmo ao voltar de ontem', async () => {
+  let asked = 0
+  const { Z, page } = await open('page/index.js', { days: [dayOn(YESTERDAY)], sel: YESTERDAY, request: async () => { asked++; return {} } })
+  tap(Z, '›')
+  relaunch(Z, page)
+  assert.ok(texts(Z).includes('dash.syncToDownload'))
+  assert.equal(asked, 0)
+})
+
+test('virada de meia-noite com o app aberto: os números de ontem não viram os de hoje', async () => {
+  const { Z, page } = await open('page/index.js', { days: [fixture()] })
+  assert.ok(texts(Z).includes('dash.eaten 1200'))
+  Z.clock.advance(15 * 3600e3) // 10:00 do dia 24 -> 01:00 do dia 25, sem cache
+  relaunch(Z, page)
+  assert.ok(texts(Z).includes('dash.syncToDownload'))
+  assert.ok(!texts(Z).some((x) => x.startsWith('dash.eaten')))
+  assert.ok(texts(Z).includes('day.today'))
 })
 
 test('dashboard completo: textos, cores e navegação', async () => {
-  const { Z } = await open('page/index.js', { today: fixture() })
+  const { Z } = await open('page/index.js', { days: [fixture()] })
   const t = texts(Z)
-  for (const x of ['800', 'dash.remaining', 'dash.eaten 1200', 'dash.burned 300', '80/150', '500/2000 ml', 'dash.noDoses'.slice(0, 0)]) assert.ok(x === '' || t.includes(x), x)
+  for (const x of ['800', 'dash.remaining', 'dash.eaten 1200', 'dash.burned 300', '80/150', '500/2000 ml']) assert.ok(t.includes(x), x)
   assert.ok(t.some((x) => x.startsWith('dash.meds: ') && x.includes('Vitamina D')))
   assert.ok(t.includes('dash.cycle: luteal 21'))
   const ring = Z.widgets.find((w) => w.type === 'ARC_PROGRESS')
@@ -52,172 +188,188 @@ test('dashboard completo: textos, cores e navegação', async () => {
   assert.equal(ring.props.color, 0x8792e3)
   tap(Z, 'dash.mood')
   tap(Z, 'dash.fasting')
-  assert.deepEqual(Z.calls.filter((c) => c[0] === 'push').map((c) => c[1]),
-    [{ url: 'page/list', params: '{"key":"mood"}' }, { url: 'page/fasting' }])
+  assert.deepEqual(pushes(Z), [{ url: 'page/list', params: '{"key":"mood"}' }, { url: 'page/fasting' }])
 })
 
 test('dashboard acima da meta usa a cor over', async () => {
-  const T = fixture(); T.calories = { eaten: 2300, burned: 0, remaining: -300, goal: 2000 }
-  const { Z } = await open('page/index.js', { today: T })
+  const D = fixture(); D.calories = { eaten: 2300, burned: 0, remaining: -300, goal: 2000 }
+  const { Z } = await open('page/index.js', { days: [D] })
   const ring = Z.widgets.find((w) => w.type === 'ARC_PROGRESS')
   assert.equal(ring.props.color, 0xe16b71)
   assert.equal(ring.props.level, 100)
   assert.ok(texts(Z).includes('dash.over'))
 })
 
-test('água +/- atualiza cache, barra, fila e botão de sync', async () => {
-  const { Z } = await open('page/index.js', { today: fixture() })
-  tap(Z, '+')
-  tap(Z, '+')
-  tap(Z, '−')
+test('água +/- atualiza o dia selecionado, a barra, a fila (com data) e o botão de sync', async () => {
+  const { Z, Q } = await open('page/index.js', { days: [fixture()] })
+  tap(Z, '+'); tap(Z, '+'); tap(Z, '−')
   assert.ok(texts(Z).includes('750/2000 ml'))
+  assert.equal(Q.loadDay(TODAY).water.ml, 750)
   assert.ok(texts(Z).includes('dash.sync (3)'))
-  assert.deepEqual(queue(Z).map((e) => [e.type, e.data]), [['water', { container_id: 3, change: 1 }],
-    ['water', { container_id: 3, change: 1 }], ['water', { container_id: 3, change: -1 }]])
-  assert.equal(JSON.parse(Z.storage.getItem('today')).water.ml, 750)
+  assert.deepEqual(queue(Z).map((e) => [e.type, e.data, e.date, e.today]), [
+    ['water', { container_id: 3, change: 1 }, TODAY, true],
+    ['water', { container_id: 3, change: 1 }, TODAY, true],
+    ['water', { container_id: 3, change: -1 }, TODAY, true]])
 })
 
-test('sync: coleta saúde, envia fila, remove confirmados, salva cache e agenda lembretes', async () => {
-  const T = withFuture(fixture())
+test('água no dia anterior registra e soma no dia anterior, não no de hoje', async () => {
+  const { Z, Q } = await open('page/index.js', { days: [fixture(), dayOn(YESTERDAY)], sel: YESTERDAY })
+  tap(Z, '+')
+  assert.equal(Q.loadDay(YESTERDAY).water.ml, 750)
+  assert.equal(Q.loadDay(TODAY).water.ml, 500)
+  assert.deepEqual(queue(Z).map((e) => [e.date, e.today]), [[YESTERDAY, false]])
+})
+
+test('sync: envia a fila e a data, guarda catálogo e dia, reaplica o que foi registrado durante a espera', async () => {
   const sent = []
-  const { Z, page } = await open('page/index.js', { today: T,
-    request: async (m) => { sent.push(m); return { synced: [queue(Z)[0].id], today: { ...T, water: { ml: 1, goal_ml: 2 } } } } })
-  tap(Z, '+'); tap(Z, '+')
-  // sensores não configurados: collectHealth falha e não bloqueia o envio
-  tap(Z, 'dash.sync')
+  const cat = catalog()
+  const server = { ...fixture(), water: { ml: 750, goal_ml: 2000 } } // o servidor já tem o registro A (250 ml)
+  const { Z, Q } = await open('page/index.js', { days: [fixture()], cat, request: async (m) => {
+    sent.push(m)
+    Q.addWater(cat.containers[0], 1) // registro B feito durante os segundos de espera
+    return { synced: [m.params.entries[0].id], catalog: { ...cat, flowLevels: ['none', 'heavy'] }, day: server, alarms: [FUTURE] }
+  } })
+  Q.addWater(cat.containers[0], 1) // registro A
+  tap(Z, 'dash.sync (')
   await tick(); await tick()
   assert.equal(sent[0].method, 'sync')
-  assert.equal(sent[0].params.entries.length, 2)
-  assert.equal(queue(Z).length, 1)
-  assert.equal(JSON.parse(Z.storage.getItem('today')).water.ml, 1)
-  assert.deepEqual(alarmDoseIds(Z), pendingIds(T))
-  assert.ok(alarmDoseIds(Z).includes('m4'))
+  assert.equal(sent[0].params.date, TODAY)
+  assert.equal(sent[0].params.entries.length, 1)
+  assert.deepEqual(queue(Z).map((e) => e.data), [{ container_id: 3, change: 1 }])
+  assert.equal(Q.loadDay(TODAY).water.ml, 1000)
+  assert.deepEqual(Q.loadCatalog().flowLevels, ['none', 'heavy'])
+  assert.deepEqual(alarmDoseIds(Z), ['m4'])
   assert.ok(toasts(Z).includes('1 dash.sent'))
-  assert.deepEqual(Z.calls.find((c) => c[0] === 'replace')[1], { url: 'page/index' })
+  assert.equal(replaces(Z).at(-1).url, 'page/index')
 })
 
-test('sync coleta saúde dos sensores e enfileira antes de enviar', async () => {
+test('sync de um dia passado manda essa data', async () => {
   const sent = []
-  // todos os sensores automáticos aceitos pelo SparkyFitness entram na fila no toque em Sincronizar
-  const sensors = { Step: { getCurrent: () => 4321 }, Calorie: { getCurrent: () => 0 }, Distance: { getCurrent: () => 1234 },
-    HeartRate: { getResting: () => 60, getLast: () => 72 }, BloodOxygen: { getCurrent: () => ({ value: 97, retCode: 2 }) },
-    Stress: { getCurrent: () => ({ value: 25 }) }, Sleep: { updateInfo() {}, getInfo: () => ({ totalTime: 0 }) } }
-  const { Z } = await open('page/index.js', { today: { ...fixture(), sensorMode: 'direct' }, sensors, request: async (m) => { sent.push(m); return { synced: [] } } })
-  tap(Z, 'dash.sync'); await tick(); await tick()
-  assert.deepEqual(sent[0].params.entries.filter((e) => e.type === 'health').map((e) => [e.data.type, e.data.value]),
-    [['steps', 4321], ['distance', 1234], ['heart_rate', 72], ['resting_heart_rate', 60], ['oxygen_saturation', 97], ['Stress', 25]])
+  const { Z } = await open('page/index.js', { days: [dayOn(YESTERDAY)], sel: YESTERDAY, request: async (m) => { sent.push(m); return { synced: [] } } })
+  tap(Z, 'dash.sync (')
+  await tick(); await tick()
+  assert.equal(sent[0].params.date, YESTERDAY)
 })
 
-test('sync no modo padrão (Health Connect) não coleta nem envia dados de saúde do relógio', async () => {
+test('sync coleta saúde dos sensores (modo direto) e enfileira antes de enviar', async () => {
   const sent = []
   const sensors = { Step: { getCurrent: () => 4321 }, Calorie: { getCurrent: () => 0 }, HeartRate: { getResting: () => 60 },
     Sleep: { updateInfo() {}, getInfo: () => ({ totalTime: 0 }) } }
-  const { Z } = await open('page/index.js', { today: fixture(), sensors, request: async (m) => { sent.push(m); return { synced: [] } } })
-  tap(Z, 'dash.sync'); await tick(); await tick()
+  const { Z } = await open('page/index.js', { days: [fixture()], cat: { ...catalog(), sensorMode: 'direct' }, sensors,
+    request: async (m) => { sent.push(m); return { synced: [] } } })
+  tap(Z, 'dash.sync ('); await tick(); await tick()
+  assert.deepEqual(sent[0].params.entries.filter((e) => e.type === 'health').map((e) => [e.data.type, e.data.value]),
+    [['steps', 4321], ['resting_heart_rate', 60]])
+})
+
+test('sync no modo padrão (Health Connect) não coleta dados de saúde do relógio', async () => {
+  const sent = []
+  const sensors = { Step: { getCurrent: () => 4321 }, Calorie: { getCurrent: () => 0 }, HeartRate: { getResting: () => 60 },
+    Sleep: { updateInfo() {}, getInfo: () => ({ totalTime: 0 }) } }
+  const { Z } = await open('page/index.js', { days: [fixture()], sensors, request: async (m) => { sent.push(m); return { synced: [] } } })
+  tap(Z, 'dash.sync ('); await tick(); await tick()
   assert.equal(sent[0].params.entries.filter((e) => e.type === 'health').length, 0)
 })
 
 test('sync: erro do servidor, falha do lembrete e celular desconectado', async () => {
   let reply = { synced: [], error: 'boom' }
-  const { Z } = await open('page/index.js', { today: fixture(), request: async () => { if (!reply) throw new Error('ble'); return reply } })
-  tap(Z, 'dash.sync'); await tick(); await tick()
+  const { Z } = await open('page/index.js', { days: [fixture()], request: async () => { if (!reply) throw new Error('ble'); return reply } })
+  tap(Z, 'dash.sync ('); await tick(); await tick()
   assert.ok(toasts(Z).includes('dash.error: boom'))
-  assert.ok(texts(Z).includes('dash.sync (0)'))
   const restore = failAlarms(Z)
-  reply = { synced: [], today: withFuture(fixture()) }
-  tap(Z, 'dash.sync'); await tick(); await tick()
-  assert.ok(Z.calls.some((c) => c[0] === 'replace'))
+  reply = { synced: [], day: withFuture(fixture()) }
+  tap(Z, 'dash.sync ('); await tick(); await tick()
+  assert.equal(replaces(Z).at(-1).url, 'page/index')
   restore()
   reply = null
-  tap(Z, 'dash.sync'); await tick(); await tick()
+  tap(Z, 'dash.sync ('); await tick(); await tick()
   assert.ok(toasts(Z).includes('dash.disconnected'))
 })
 
-test('sync direto via Wi-Fi no relógio quando configurado, sem passar pelo BLE', async () => {
-  const T = fixture()
-  const wifiCalls = []
-  let bleSync = false
-  const { Z } = await open('page/index.js', {
-    today: T,
-    // Só o sync passa pelo BLE; o config-only é permitido (é assim que o Wi-Fi busca a preferência).
-    request: async (m) => {
-      if (m.method === 'sync') { bleSync = true; return { synced: [] } }
-      return { config: { server: 'https://sparky.direct', apiKey: 'key-direct', snoozeMinutes: 30 } }
-    }
-  })
-  globalThis.fetch = async ({ url, method, body }) => {
-    wifiCalls.push({ url, method, body })
-    if (url.includes('/api/daily-summary')) return { status: 200, body: JSON.stringify(fixture()) }
-    if (url.includes('/api/water-containers')) return { status: 200, body: JSON.stringify(fixture().containers) }
-    if (url.includes('/api/v2/medications') || url.includes('/api/v2/symptoms') || url.includes('/api/meal-types')) {
-      return { status: 200, body: JSON.stringify([]) }
-    }
-    // cycle/fasting sem configuração e catálogo vazio (os endpoints extras do sync direto)
-    if (url.includes('/api/favorites') || url.includes('/api/foods')) return { status: 200, body: '{}' }
-    return { status: 200, body: 'null' }
+test('sync sem lista de enviados nem dia: toast com zero, sem lembretes', async () => {
+  const { Z } = await open('page/index.js', { request: async () => ({}) })
+  tap(Z, 'dash.sync ('); await tick(); await tick()
+  assert.ok(toasts(Z).includes('0 dash.sent'))
+  assert.equal(Z.alarm._map.size, 0)
+  assert.equal(replaces(Z).at(-1).url, 'page/index')
+})
+
+test('cartões do dashboard levam às telas certas e jejum ativo aparece', async () => {
+  const { Z } = await open('page/index.js', { days: [fixture()] })
+  tap(Z, 'dash.meds'); tap(Z, 'dash.cycle'); tap(Z, 'dash.symptom'); tap(Z, 'dash.food')
+  assert.deepEqual(pushes(Z).map((p) => p.params), ['{"key":"meds"}', '{"key":"cycle"}', '{"key":"symptom"}', '{"key":"food"}'])
+  const D = fixture(); D.fasting = { start_time: new Date().toISOString(), target_end_time: new Date(Date.now() + 3600e3).toISOString(), status: 'active' }
+  const r = await open('page/index.js', { days: [D] })
+  assert.ok(texts(r.Z).includes('dash.fasting: dash.active'))
+})
+
+test('dashboard sem recipientes: sem botões de água, barra e sync continuam', async () => {
+  const { Z } = await open('page/index.js', { days: [fixture()], cat: { ...catalog(), containers: [] } })
+  const t = texts(Z)
+  assert.ok(!t.includes('+') && !t.includes('−'))
+  assert.ok(t.includes('500/2000 ml'))
+  assert.ok(t.includes('dash.sync (0)'))
+})
+
+test('dashboard sem recipiente primário usa o primeiro da lista', async () => {
+  const cat = { ...catalog(), containers: [{ id: 7, name: 'Garrafa', volume: 500, unit: 'ml', volume_ml: 500, is_primary: false },
+    { id: 8, name: 'Copo', volume: 250, unit: 'ml', volume_ml: 250, is_primary: false }] }
+  const { Z, Q } = await open('page/index.js', { days: [fixture()], cat })
+  tap(Z, '+')
+  assert.equal(queue(Z)[0].data.container_id, 7)
+  assert.equal(Q.loadDay(TODAY).water.ml, 1000)
+  assert.ok(texts(Z).includes('1000/2000 ml'))
+})
+
+test('água − abaixo de zero: cache fica em 0 e a fila registra o −1', async () => {
+  const D = fixture(); D.water.ml = 100
+  const { Z, Q } = await open('page/index.js', { days: [D] })
+  tap(Z, '−')
+  assert.equal(Q.loadDay(TODAY).water.ml, 0)
+  assert.ok(texts(Z).includes('0/2000 ml'))
+  assert.deepEqual(queue(Z).map((e) => e.data), [{ container_id: 3, change: -1 }])
+})
+
+test('metas zeradas não dividem por zero e barras param em 100%', async () => {
+  const D = fixture(); D.calories.goal = 0; D.water.goal_ml = 0; D.macros.protein.goal = 0
+  const { Z } = await open('page/index.js', { days: [D] })
+  assert.equal(Z.widgets.find((w) => w.type === 'ARC_PROGRESS').props.level, 100)
+  const fill = (color) => Z.widgets.filter((w) => w.type === 'FILL_RECT' && w.props.color === color).map((w) => w.props.w)
+  assert.deepEqual(fill(0x4799c2), [340])
+  assert.deepEqual(fill(0xe3ae63), [150])
+  assert.ok(texts(Z).includes('80/0'))
+})
+
+test('macro e água parciais: barra proporcional ao consumo', async () => {
+  const { Z } = await open('page/index.js', { days: [fixture()] })
+  const fill = (color) => Z.widgets.filter((w) => w.type === 'FILL_RECT' && w.props.color === color).map((w) => w.props.w)
+  assert.deepEqual(fill(0x4799c2), [Math.round(340 * 500 / 2000)])
+  assert.deepEqual(fill(0xe3ae63), [Math.round(150 * 80 / 150)])
+})
+
+test('dashboard sem doses pendentes e sem ciclo mostra placeholders', async () => {
+  const D = fixture(); D.doses = D.doses.map((d) => ({ ...d, done: true })); D.cycle = null
+  const { Z } = await open('page/index.js', { days: [D] })
+  const t = texts(Z)
+  assert.ok(t.includes('dash.meds: dash.noDoses'))
+  assert.ok(t.includes('dash.cycle: -'))
+  assert.ok(t.includes('dash.fasting: -'))
+})
+
+// ---- listas (list.js) ----
+
+test('lista sem cache de cada tela: hoje pede sincronia, outro dia diz sem dados, nenhum botão', async () => {
+  for (const key of ['water', 'meds', 'cycle', 'mood', 'symptom', 'food', 'meal']) {
+    const { Z } = await open('page/list.js', { cat: null, params: { key, food: { food_id: 'f1' } } })
+    assert.ok(texts(Z).includes('dash.syncToDownload'), key)
+    assert.equal(Z.widgets.filter((w) => w.type === 'BUTTON').length, 0, key)
   }
-  Z.storage.setItem('config', JSON.stringify({ server: 'https://sparky.direct', apiKey: 'key-direct' }))
-  tap(Z, '+')
-  tap(Z, 'dash.sync (1)'); await settle()
-  assert.equal(bleSync, false, 'não deve sincronizar por BLE quando Wi-Fi direto tiver sucesso')
-  assert.ok(wifiCalls.length > 0)
-  assert.ok(toasts(Z).includes('1 dash.sent'))
-  // Sem passar pelo app-side no envio, o config é buscado à parte: é o que aplica a escolha do celular.
-  assert.equal(JSON.parse(Z.storage.getItem('config')).snoozeMinutes, 30)
+  const { Z } = await open('page/list.js', { sel: YESTERDAY, params: { key: 'water' } })
+  assert.ok(texts(Z).includes('dash.noDay'))
 })
 
-test('sync direto por Wi-Fi sem o celular: mantém o valor salvo, envia e não falha', async () => {
-  const T = fixture()
-  const { Z } = await open('page/index.js', {
-    today: T,
-    request: async () => { throw new Error('sem celular') }
-  })
-  globalThis.fetch = async ({ url }) => {
-    if (url.includes('/api/daily-summary')) return { status: 200, body: JSON.stringify(fixture()) }
-    if (url.includes('/api/water-containers')) return { status: 200, body: JSON.stringify(fixture().containers) }
-    if (url.includes('/api/v2/medications') || url.includes('/api/v2/symptoms') || url.includes('/api/meal-types')) {
-      return { status: 200, body: JSON.stringify([]) }
-    }
-    if (url.includes('/api/favorites') || url.includes('/api/foods')) return { status: 200, body: '{}' }
-    return { status: 200, body: 'null' }
-  }
-  Z.storage.setItem('config', JSON.stringify({ server: 'https://sparky.direct', apiKey: 'key-direct', snoozeMinutes: 15 }))
-  tap(Z, '+')
-  tap(Z, 'dash.sync (1)'); await settle()
-  assert.ok(toasts(Z).includes('1 dash.sent'))
-  assert.equal(queue(Z).length, 0)
-  assert.equal(JSON.parse(Z.storage.getItem('config')).snoozeMinutes, 15)
-})
-
-test('sync direto via Wi-Fi com falha faz fallback automático para BLE', async () => {
-  const T = fixture()
-  let bleCalled = false
-  const { Z } = await open('page/index.js', {
-    today: T,
-    request: async (m) => {
-      bleCalled = true
-      return { synced: [queue(Z)[0].id], today: T, config: { server: 'https://sparky.saved', apiKey: 'key-saved', snoozeMinutes: 15 } }
-    }
-  })
-  globalThis.fetch = async () => { throw new Error('wifi offline') }
-  Z.storage.setItem('config', JSON.stringify({ server: 'https://sparky.direct', apiKey: 'key-direct' }))
-  tap(Z, '+')
-  tap(Z, 'dash.sync (1)'); await tick(); await tick()
-  assert.equal(bleCalled, true, 'deve chamar BLE quando Wi-Fi direto falhar')
-  assert.ok(toasts(Z).includes('1 dash.sent'))
-  assert.deepEqual(JSON.parse(Z.storage.getItem('config')), { server: 'https://sparky.saved', apiKey: 'key-saved', snoozeMinutes: 15 })
-})
-
-test('lista sem cache e lista vazia', async () => {
-  let r = await open('page/list.js', { params: { key: 'mood' } })
-  assert.ok(texts(r.Z).includes('dash.syncToDownload'))
-  const T = fixture(); T.symptoms = []
-  r = await open('page/list.js', { today: T, params: { key: 'symptom' } })
-  assert.ok(texts(r.Z).includes('list.empty'))
-})
-
-test('lista de água: total e +/- por recipiente', async () => {
-  const { Z } = await open('page/list.js', { today: fixture(), params: { key: 'water' } })
+test('lista de água: total do dia selecionado e +/- por recipiente', async () => {
+  const { Z } = await open('page/list.js', { days: [fixture()], params: { key: 'water' } })
   assert.ok(texts(Z).includes('500 / 2000 ml'))
   tap(Z, '+ Copo')
   assert.ok(texts(Z).includes('750 / 2000 ml'))
@@ -226,127 +378,247 @@ test('lista de água: total e +/- por recipiente', async () => {
   assert.ok(toasts(Z).includes('list.registered (2)'))
 })
 
-test('remédios: dose feita não clica, pendente vai a taken/skipped, PRN direto', async () => {
-  let r = await open('page/list.js', { today: fixture(), params: { key: 'meds' } })
-  const done = r.Z.widgets.find((w) => String(w.props.text).startsWith('✓ '))
-  assert.equal(done.props.color, 0x737b8c)
-  done.props.click_func()
-  assert.deepEqual([queue(r.Z).length, r.Z.calls.filter((c) => c[0] === 'push' || c[0] === 'replace').length], [0, 0])
-  tap(r.Z, 'Ibuprofeno')
-  assert.deepEqual(queue(r.Z)[0].data, { medication_id: 'm3', status: 'prn_taken', dose_amount: 400, dose_unit: 'mg' })
-  tap(r.Z, 'Vitamina D') // dose pendente
-  const nav = r.Z.calls.find((c) => c[0] === 'push')[1]
-  assert.equal(nav.url, 'page/list')
+test('lista de água: recipientes com volume, e vazio sem recipiente', async () => {
+  const { Z } = await open('page/list.js', { days: [fixture()], params: { key: 'water' } })
+  assert.ok(texts(Z).includes('list.water'))
+  assert.ok(texts(Z).includes('+ Copo 250ml'))
+  assert.ok(texts(Z).includes('− Copo 250ml'))
+  const empty = await open('page/list.js', { days: [fixture()], cat: { ...catalog(), containers: [] }, params: { key: 'water' } })
+  assert.ok(texts(empty.Z).includes('list.empty'))
+  assert.ok(!texts(empty.Z).includes('500 / 2000 ml'))
+})
 
+test('água − no total já zerado: cabeçalho fica em 0 e a fila registra −1', async () => {
+  const D = fixture(); D.water.ml = 100
+  const { Z } = await open('page/list.js', { days: [D], params: { key: 'water' } })
+  tap(Z, '− Copo')
+  assert.ok(texts(Z).includes('0 / 2000 ml'))
+  assert.ok(toasts(Z).includes('list.registered (1)'))
+  assert.deepEqual(queue(Z).map((e) => e.data), [{ container_id: 3, change: -1 }])
+})
+
+test('remédios do dia: só as doses desse dia, PRN direto, dose feita não clica', async () => {
+  const { Z } = await open('page/list.js', { days: [fixture()], params: { key: 'meds' } })
+  const doseRows = texts(Z).filter((x) => /^(✓ )?\d\d:\d\d /.test(x))
+  assert.equal(doseRows.length, 2)
+  const done = Z.widgets.find((w) => String(w.props.text).startsWith('✓ '))
+  assert.equal(done.props.color, theme.muted)
+  done.props.click_func()
+  assert.equal(queue(Z).length, 0)
+  tap(Z, 'Ibuprofeno')
+  assert.deepEqual(queue(Z)[0].data, { medication_id: 'm3', status: 'prn_taken', dose_amount: 400, dose_unit: 'mg' })
+  Z.widgets.find((w) => String(w.props.text).includes('Vitamina D')).props.click_func() // dose pendente (a hora exibida depende do fuso)
+  assert.equal(pushes(Z).at(-1).params, '{"key":"dose","dose":' + JSON.stringify(fixture().doses[1]) + '}')
+})
+
+test('remédios sem o dia vindo do alarme: doses de outro dia não aparecem', async () => {
+  const D = dayOn(YESTERDAY, { doses: [fixture().doses[0]] })
+  const { Z } = await open('page/list.js', { days: [D], sel: YESTERDAY, params: { key: 'meds' } })
+  assert.equal(texts(Z).filter((x) => /^(✓ )?\d\d:\d\d /.test(x)).length, 1)
+  assert.ok(!texts(Z).some((x) => x.includes('Omega')))
+})
+
+test('dose: tomei e pulei registram com data, marcam a dose e voltam para a lista de remédios', async () => {
   for (const [label, status] of [['list.taken', 'taken'], ['list.skipped', 'skipped']]) {
-    r = await open('page/list.js', { params: { key: 'dose', dose: fixture().doses[1] }, today: fixture() })
-    tap(r.Z, label)
-    assert.deepEqual(queue(r.Z)[0].data, { medication_id: 'm2', status, schedule_id: 's2',
+    const { Z, Q } = await open('page/list.js', { days: [fixture()], params: { key: 'dose', dose: fixture().doses[1] } })
+    tap(Z, label)
+    assert.deepEqual(queue(Z)[0].data, { medication_id: 'm2', status, schedule_id: 's2',
       scheduled_for: '2026-10-24T20:00:00.000Z', dose_amount: 1, dose_unit: 'cp' })
-    assert.equal(JSON.parse(r.Z.storage.getItem('today')).doses[1].done, true)
-    assert.deepEqual(r.Z.calls.find((c) => c[0] === 'replace')[1], { url: 'page/list', params: '{"key":"meds"}' })
+    assert.equal(Q.loadDay(TODAY).doses[1].done, true)
+    assert.equal(Q.loadDay(TODAY).doses[0].done, true)
+    assert.deepEqual(replaces(Z).at(-1), { url: 'page/list', params: '{"key":"meds"}' })
   }
 })
 
-test('ciclo, humor, sintoma e alimento enfileiram o item exato', async () => {
-  let r = await open('page/list.js', { today: fixture(), params: { key: 'cycle' } })
-  tap(r.Z, 'flow.heavy')
-  assert.deepEqual(queue(r.Z)[0].data, { flow_level: 'heavy' })
-  r = await open('page/list.js', { today: fixture(), params: { key: 'mood' } })
-  tap(r.Z, 'mood.4')
-  assert.deepEqual(queue(r.Z)[0].data, { mood_value: 4 })
-  r = await open('page/list.js', { today: fixture(), params: { key: 'symptom' } })
-  tap(r.Z, 'Dor de cabeça')
-  assert.deepEqual(r.Z.calls.find((c) => c[0] === 'push')[1], { url: 'page/list',
-    params: JSON.stringify({ key: 'symptom_severity', symptom: fixture().symptoms[0] }) })
-  r = await open('page/list.js', { today: fixture(), params: { key: 'symptom_severity', symptom: fixture().symptoms[0] } })
-  for (let n = 1; n <= 5; n++) assert.ok(texts(r.Z).includes(`severity.${n}`), `severity.${n}`)
-  tap(r.Z, 'severity.3')
-  assert.deepEqual(queue(r.Z)[0].data, { symptom_id: 'y1', name: 'Dor de cabeça', severity: 3 })
-  assert.deepEqual(r.Z.calls.find((c) => c[0] === 'replace')[1], { url: 'page/list', params: '{"key":"symptom"}' })
-  r = await open('page/list.js', { today: fixture(), params: { key: 'food' } })
+test('dose registrada vira feita na lista recarregada, sem novo toque', async () => {
+  const r = await open('page/list.js', { days: [fixture()], params: { key: 'dose', dose: fixture().doses[1] } })
+  tap(r.Z, 'list.taken')
+  const again = await open('page/list.js', { days: [r.Q.loadDay(TODAY)], params: { key: 'meds' } })
+  const row = again.Z.widgets.find((w) => String(w.props.text).includes('Vitamina D') && String(w.props.text).startsWith('✓ '))
+  assert.ok(row)
+  assert.equal(row.props.color, theme.muted)
+  row.props.click_func()
+  assert.equal(queue(again.Z).length, 0)
+})
+
+test('remédios: PRN sem dose e com dose sem unidade, sem seção sem medicamentos', async () => {
+  const cat = { ...catalog(), medications: [{ id: 'm9', name: 'Vitamina C', dose_amount: null, dose_unit: null },
+    { id: 'm10', name: 'Calcio', dose_amount: 2 }] }
+  const { Z } = await open('page/list.js', { days: [fixture()], cat, params: { key: 'meds' } })
+  assert.ok(texts(Z).includes('list.prn'))
+  assert.ok(texts(Z).includes('Vitamina C'))
+  assert.ok(texts(Z).includes('Calcio 2'))
+  tap(Z, 'Vitamina C')
+  assert.deepEqual(queue(Z)[0].data, { medication_id: 'm9', status: 'prn_taken', dose_amount: null, dose_unit: null })
+  assert.ok(toasts(Z).includes('list.registered (1)'))
+  assert.equal(replaces(Z).length, 0)
+  const none = await open('page/list.js', { days: [fixture()], cat: { ...catalog(), medications: [] }, params: { key: 'meds' } })
+  assert.ok(!texts(none.Z).includes('list.prn'))
+})
+
+test('remédios sem doses nem medicamentos mostra vazio', async () => {
+  const D = fixture(); D.doses = []
+  const { Z } = await open('page/list.js', { days: [D], cat: { ...catalog(), medications: [] }, params: { key: 'meds' } })
+  assert.ok(texts(Z).includes('list.empty'))
+})
+
+test('ciclo, humor, sintoma e alimento registram o item exato com a data selecionada', async () => {
+  const sel = { sel: YESTERDAY, days: [dayOn(YESTERDAY)] }
+  const cases = [
+    ['cycle', 'flow.heavy', { flow_level: 'heavy' }, 'cycle'],
+    ['mood', 'mood.4', { mood_value: 4 }, 'mood']
+  ]
+  for (const [key, label, data, type] of cases) {
+    const { Z } = await open('page/list.js', { ...sel, params: { key } })
+    tap(Z, label)
+    const item = queue(Z)[0]
+    assert.equal(item.type, type)
+    assert.deepEqual(item.data, data)
+    assert.equal(item.date, YESTERDAY)
+    assert.equal(item.today, false)
+  }
+  // sintoma abre a intensidade; só o toque na severidade enfileira, com a data selecionada
+  let sx = await open('page/list.js', { ...sel, params: { key: 'symptom' } })
+  tap(sx.Z, 'Dor de cabeça')
+  assert.deepEqual(pushes(sx.Z).at(-1).params, JSON.stringify({ key: 'symptom_severity', symptom: catalog().symptoms[0] }))
+  sx = await open('page/list.js', { ...sel, params: { key: 'symptom_severity', symptom: catalog().symptoms[0] } })
+  tap(sx.Z, 'severity.4')
+  assert.deepEqual(queue(sx.Z)[0].data, { symptom_id: 'y1', name: 'Dor de cabeça', severity: 4 })
+  assert.equal(queue(sx.Z)[0].date, YESTERDAY)
+  assert.equal(queue(sx.Z)[0].today, false)
+  let r = await open('page/list.js', { days: [fixture()], params: { key: 'food' } })
   tap(r.Z, 'Arroz')
-  assert.equal(r.Z.calls.find((c) => c[0] === 'push')[1].params, JSON.stringify({ key: 'meal', food: fixture().foods[0] }))
-  r = await open('page/list.js', { today: fixture(), params: { key: 'meal', food: fixture().foods[0] } })
+  assert.equal(pushes(r.Z).at(-1).params, JSON.stringify({ key: 'meal', food: catalog().foods[0] }))
+  r = await open('page/list.js', { days: [dayOn(YESTERDAY)], sel: YESTERDAY, params: { key: 'meal', food: catalog().foods[0] } })
   tap(r.Z, 'Café')
   assert.deepEqual(queue(r.Z)[0].data, { food_id: 'f1', name: 'Arroz', variant_id: 'v1', quantity: 100, unit: 'g', meal_type_id: 'b' })
-  assert.deepEqual(r.Z.calls.find((c) => c[0] === 'replace')[1], { url: 'page/list', params: '{"key":"food"}' })
+  assert.equal(queue(r.Z)[0].date, YESTERDAY)
+  assert.equal(replaces(r.Z).at(-1).params, '{"key":"food"}')
 })
 
-test('lista sem parâmetros usa objeto vazio', async () => {
-  const Z = reset()
-  await load('page/list.js')
-  Z.page.onInit(undefined)
-  assert.deepEqual(Z.page.params, {})
+test('ciclo lista os cinco fluxos e humor os cinco níveis', async () => {
+  let r = await open('page/list.js', { days: [fixture()], params: { key: 'cycle' } })
+  for (const f of ['none', 'spotting', 'light', 'medium', 'heavy']) assert.ok(texts(r.Z).includes(`flow.${f}`), f)
+  tap(r.Z, 'flow.spotting')
+  assert.deepEqual(queue(r.Z)[0].data, { flow_level: 'spotting' })
+  assert.ok(toasts(r.Z).includes('list.registered (1)'))
+  r = await open('page/list.js', { days: [fixture()], params: { key: 'mood' } })
+  for (let v = 1; v <= 5; v++) assert.ok(texts(r.Z).includes(`mood.${v}`), `mood.${v}`)
+  tap(r.Z, 'mood.1')
+  assert.deepEqual(queue(r.Z)[0].data, { mood_value: 1 })
 })
 
-test('jejum: sem cache, sem prefs, iniciar e encerrar com cache otimista', async () => {
+test('alimento sem favoritos e refeição sem tipos mostram vazio; refeição grava o tipo escolhido', async () => {
+  let r = await open('page/list.js', { days: [fixture()], cat: { ...catalog(), foods: [] }, params: { key: 'food' } })
+  assert.ok(texts(r.Z).includes('list.empty'))
+  r = await open('page/list.js', { days: [fixture()], cat: { ...catalog(), mealTypes: [] }, params: { key: 'meal', food: catalog().foods[0] } })
+  assert.ok(texts(r.Z).includes('list.empty'))
+  const cat = { ...catalog(), mealTypes: [{ id: 'b', name: 'Café' }, { id: 'l', name: 'Almoço' }] }
+  r = await open('page/list.js', { days: [fixture()], cat, params: { key: 'meal', food: cat.foods[0] } })
+  tap(r.Z, 'Almoço')
+  assert.equal(queue(r.Z)[0].data.meal_type_id, 'l')
+  assert.equal(queue(r.Z)[0].data.name, 'Arroz')
+})
+
+test('cada tela de lista registra no dia selecionado: data e flag today', async () => {
+  const sel = { days: [dayOn(YESTERDAY)], sel: YESTERDAY }
+  let r = await open('page/list.js', { ...sel, params: { key: 'water' } })
+  tap(r.Z, '+ Copo')
+  assert.equal(r.Q.loadDay(YESTERDAY).water.ml, 750)
+  assert.deepEqual(queue(r.Z).map((e) => [e.type, e.date, e.today]), [['water', YESTERDAY, false]])
+
+  r = await open('page/list.js', { ...sel, params: { key: 'meds' } })
+  tap(r.Z, 'Ibuprofeno')
+  assert.deepEqual([queue(r.Z)[0].type, queue(r.Z)[0].date, queue(r.Z)[0].today], ['meds', YESTERDAY, false])
+
+  r = await open('page/list.js', { ...sel, params: { key: 'dose', dose: dayOn(YESTERDAY).doses[1] } })
+  tap(r.Z, 'list.taken')
+  assert.deepEqual([queue(r.Z)[0].type, queue(r.Z)[0].date], ['meds', YESTERDAY])
+  assert.equal(r.Q.loadDay(YESTERDAY).doses[1].done, true)
+  assert.equal(r.Q.loadDay(TODAY), null)
+})
+
+test('lista do dia de ontem: título com a cor da pílula e rótulo do dia', async () => {
+  const { Z } = await open('page/list.js', { days: [dayOn(YESTERDAY)], sel: YESTERDAY, params: { key: 'mood' } })
+  const label = Z.widgets.find((w) => w.props.text === 'day.yesterday')
+  assert.ok(label)
+  assert.equal(label.props.color, datePill.past.text)
+})
+
+// ---- jejum (fasting.js) ----
+
+test('jejum: sem cache, sem prefs, iniciar e encerrar com cache otimista do dia', async () => {
   let r = await open('page/fasting.js')
   assert.ok(texts(r.Z).includes('dash.syncToDownload'))
-  const T = fixture(); T.fastingPrefs = null
-  r = await open('page/fasting.js', { today: T })
+  r = await open('page/fasting.js', { days: [fixture()], cat: { ...catalog(), fastingPrefs: null } })
   assert.ok(texts(r.Z).includes('fast.noPrefs'))
   assert.ok(!texts(r.Z).includes('fast.start'))
 
-  r = await open('page/fasting.js', { today: fixture() })
+  r = await open('page/fasting.js', { days: [fixture()] })
   assert.ok(texts(r.Z).includes('fast.protocol 16:8'))
   tap(r.Z, 'fast.start')
   const item = queue(r.Z)[0]
   assert.equal(item.type, 'fast_start')
   assert.equal(item.data.fasting_type, '16:8')
+  assert.equal(item.date, TODAY)
   const h = (Date.parse(item.data.target_end_time) - Date.parse(item.ts)) / 3600e3
   assert.ok(Math.abs(h - 16) < 0.01)
-  assert.equal(JSON.parse(r.Z.storage.getItem('today')).fasting.status, 'active')
-  assert.ok(r.Z.calls.some((c) => c[0] === 'replace'))
+  assert.equal(r.Q.loadDay(TODAY).fasting.status, 'active')
+  assert.equal(replaces(r.Z).at(-1).url, 'page/fasting')
 })
 
-test('jejum ativo mostra timer; encerrar enfileira fast_end e limpa cache', async () => {
-  const T = fixture()
+test('jejum de outro dia é só leitura: sem botão, sem timer, com o histórico do dia', async () => {
+  timers.clear()
+  const hist = { start_time: '2026-10-23T08:00:00.000Z', target_end_time: '2026-10-23T20:00:00.000Z', fasting_type: '16:8', status: 'completed' }
+  let r = await open('page/fasting.js', { days: [dayOn(YESTERDAY, { fasting: hist })], sel: YESTERDAY })
+  assert.equal(r.Z.widgets.filter((w) => w.type === 'BUTTON').length, 0)
+  assert.ok(texts(r.Z).includes(`${hhmm(hist.start_time)} - ${hhmm(hist.target_end_time)}`))
+  assert.equal(timers.size, 0)
+  assert.ok(texts(r.Z).includes('day.yesterday'))
+
+  r = await open('page/fasting.js', { days: [dayOn(YESTERDAY)], sel: YESTERDAY })
+  assert.ok(texts(r.Z).includes('fast.none'))
+  r = await open('page/fasting.js', { days: [dayOn(TOMORROW)], sel: TOMORROW })
+  assert.ok(texts(r.Z).includes('day.tomorrow'))
+  assert.equal(r.Z.widgets.filter((w) => w.type === 'BUTTON').length, 0)
+  r = await open('page/fasting.js', { sel: YESTERDAY })
+  assert.ok(texts(r.Z).includes('dash.noDay'))
+})
+
+test('jejum ativo mostra timer; encerrar enfileira fast_end com data e limpa o dia', async () => {
+  const D = fixture()
   const now = Date.now()
-  T.fasting = { start_time: new Date(now - 8 * 3600e3).toISOString(), target_end_time: new Date(now + 8 * 3600e3).toISOString(),
+  D.fasting = { start_time: new Date(now - 8 * 3600e3).toISOString(), target_end_time: new Date(now + 8 * 3600e3).toISOString(),
     fasting_type: '16:8', status: 'active' }
-  const r = await open('page/fasting.js', { today: T })
+  const r = await open('page/fasting.js', { days: [D] })
   assert.equal(r.Z.widgets.find((w) => w.type === 'ARC_PROGRESS').props.level, 50)
   assert.ok(texts(r.Z).includes('8:00'))
   assert.ok(texts(r.Z).some((x) => x.startsWith('fast.remaining 7:5') || x.startsWith('fast.remaining 8:00')))
   tap(r.Z, 'fast.end')
-  assert.deepEqual(queue(r.Z).map((e) => [e.type, e.data]), [['fast_end', {}]])
-  assert.equal(JSON.parse(r.Z.storage.getItem('today')).fasting, null)
+  assert.deepEqual(queue(r.Z).map((e) => [e.type, e.data, e.date]), [['fast_end', {}, TODAY]])
+  assert.equal(r.Q.loadDay(TODAY).fasting, null)
 })
 
 test('jejum além da meta: anel completo em success e restante zerado', async () => {
-  const T = fixture()
+  const D = fixture()
   const now = Date.now()
-  T.fasting = { start_time: new Date(now - 20 * 3600e3).toISOString(), target_end_time: new Date(now - 4 * 3600e3).toISOString(), status: 'active' }
-  const r = await open('page/fasting.js', { today: T })
+  D.fasting = { start_time: new Date(now - 20 * 3600e3).toISOString(), target_end_time: new Date(now - 4 * 3600e3).toISOString(), status: 'active' }
+  const r = await open('page/fasting.js', { days: [D] })
   const ring = r.Z.widgets.find((w) => w.type === 'ARC_PROGRESS')
   assert.equal(ring.props.level, 100)
   assert.equal(ring.props.color, 0x3ecc7b)
   assert.ok(texts(r.Z).includes('fast.remaining 0:00'))
 })
 
-test('dose registrada vira feita no cache e na lista recarregada, sem novo toque', async () => {
-  const r = await open('page/list.js', { today: fixture(), params: { key: 'dose', dose: fixture().doses[1] } })
-  tap(r.Z, 'list.taken')
-  assert.equal(JSON.parse(r.Z.storage.getItem('today')).doses[1].done, true)
-  assert.equal(JSON.parse(r.Z.storage.getItem('today')).doses[0].done, fixture().doses[0].done)
-  const again = await open('page/list.js', { today: JSON.parse(r.Z.storage.getItem('today')), params: { key: 'meds' } })
-  const row = again.Z.widgets.find((w) => String(w.props.text).includes('Vitamina D') && String(w.props.text).startsWith('✓ '))
-  assert.ok(row)
-  assert.equal(row.props.color, 0x737b8c)
-  row.props.click_func()
-  assert.equal(queue(again.Z).length, 0)
-})
-
 test('jejum: timer de 1 min atualiza tempo decorrido e restante, e onDestroy limpa', async () => {
   timers.clear()
   const realNow = Date.now
   try {
-    const T = fixture()
+    const D = fixture()
     const now = realNow()
-    T.fasting = { start_time: new Date(now - 8 * 3600e3).toISOString(), target_end_time: new Date(now + 8 * 3600e3).toISOString(),
+    D.fasting = { start_time: new Date(now - 8 * 3600e3).toISOString(), target_end_time: new Date(now + 8 * 3600e3).toISOString(),
       fasting_type: '16:8', status: 'active' }
-    const r = await open('page/fasting.js', { today: T })
+    const r = await open('page/fasting.js', { days: [D] })
     assert.equal(timers.size, 1)
     const [[id, tm]] = [...timers]
     assert.equal(tm.ms, 60000)
@@ -356,7 +628,6 @@ test('jejum: timer de 1 min atualiza tempo decorrido e restante, e onDestroy lim
     assert.ok(texts(r.Z).includes('fast.remaining 7:00'))
     r.page.onDestroy()
     assert.equal(timers.has(id), false)
-    assert.equal(timers.size, 0)
   } finally {
     Date.now = realNow
   }
@@ -364,217 +635,12 @@ test('jejum: timer de 1 min atualiza tempo decorrido e restante, e onDestroy lim
 
 test('jejum sem ativo não agenda timer', async () => {
   timers.clear()
-  await open('page/fasting.js', { today: fixture() })
+  await open('page/fasting.js', { days: [fixture()] })
   assert.equal(timers.size, 0)
-})
-
-// ---- cobertura extra: dashboard (index.js) ----
-
-test('dashboard sem recipientes: sem botões de água, barra e sync continuam', async () => {
-  const T = fixture(); T.containers = []
-  const { Z } = await open('page/index.js', { today: T })
-  const t = texts(Z)
-  assert.ok(!t.includes('+') && !t.includes('−'))
-  assert.ok(t.includes('500/2000 ml'))
-  assert.ok(t.includes('dash.sync (0)'))
-})
-
-test('dashboard sem recipiente primário usa o primeiro da lista', async () => {
-  const T = fixture()
-  T.containers = [{ id: 7, name: 'Garrafa', volume: 500, unit: 'ml', volume_ml: 500, is_primary: false },
-    { id: 8, name: 'Copo', volume: 250, unit: 'ml', volume_ml: 250, is_primary: false }]
-  const { Z } = await open('page/index.js', { today: T })
-  tap(Z, '+')
-  assert.equal(queue(Z)[0].data.container_id, 7)
-  assert.equal(JSON.parse(Z.storage.getItem('today')).water.ml, 1000)
-  assert.ok(texts(Z).includes('1000/2000 ml'))
-})
-
-test('água − abaixo de zero: cache fica em 0 e a fila registra o −1', async () => {
-  const T = fixture(); T.water.ml = 100
-  const { Z } = await open('page/index.js', { today: T })
-  tap(Z, '−')
-  assert.equal(JSON.parse(Z.storage.getItem('today')).water.ml, 0)
-  assert.ok(texts(Z).includes('0/2000 ml'))
-  assert.deepEqual(queue(Z).map((e) => e.data), [{ container_id: 3, change: -1 }])
-})
-
-test('metas zeradas não dividem por zero e barras param em 100%', async () => {
-  const T = fixture(); T.calories.goal = 0; T.water.goal_ml = 0; T.macros.protein.goal = 0
-  const { Z } = await open('page/index.js', { today: T })
-  assert.equal(Z.widgets.find((w) => w.type === 'ARC_PROGRESS').props.level, 100)
-  const fill = (color) => Z.widgets.filter((w) => w.type === 'FILL_RECT' && w.props.color === color).map((w) => w.props.w)
-  assert.deepEqual(fill(0x4799c2), [340])
-  assert.deepEqual(fill(0xe3ae63), [150])
-  assert.ok(texts(Z).includes('80/0'))
-})
-
-test('macro e água parciais: barra proporcional ao consumo', async () => {
-  const { Z } = await open('page/index.js', { today: fixture() })
-  const fill = (color) => Z.widgets.filter((w) => w.type === 'FILL_RECT' && w.props.color === color).map((w) => w.props.w)
-  assert.deepEqual(fill(0x4799c2), [Math.round(340 * 500 / 2000)])
-  assert.deepEqual(fill(0xe3ae63), [Math.round(150 * 80 / 150)])
-})
-
-test('dashboard sem doses pendentes e sem ciclo mostra placeholders', async () => {
-  const T = fixture(); T.doses = T.doses.map((d) => ({ ...d, done: true })); T.cycle = null
-  const { Z } = await open('page/index.js', { today: T })
-  const t = texts(Z)
-  assert.ok(t.includes('dash.meds: dash.noDoses'))
-  assert.ok(t.includes('dash.cycle: -'))
-  assert.ok(t.includes('dash.fasting: -'))
-})
-
-test('dashboard sem nenhuma dose cadastrada mostra placeholder', async () => {
-  const T = fixture(); T.doses = []
-  const { Z } = await open('page/index.js', { today: T })
-  assert.ok(texts(Z).includes('dash.meds: dash.noDoses'))
-})
-
-test('cartões do dashboard levam às telas certas e jejum ativo aparece', async () => {
-  const { Z } = await open('page/index.js', { today: fixture() })
-  tap(Z, 'dash.meds'); tap(Z, 'dash.cycle'); tap(Z, 'dash.symptom'); tap(Z, 'dash.food')
-  assert.deepEqual(Z.calls.filter((c) => c[0] === 'push').map((c) => c[1]), [
-    { url: 'page/list', params: '{"key":"meds"}' }, { url: 'page/list', params: '{"key":"cycle"}' },
-    { url: 'page/list', params: '{"key":"symptom"}' }, { url: 'page/list', params: '{"key":"food"}' }])
-  const T = fixture(); T.fasting = { start_time: new Date().toISOString(), target_end_time: new Date(Date.now() + 3600e3).toISOString(), status: 'active' }
-  const r = await open('page/index.js', { today: T })
-  assert.ok(texts(r.Z).includes('dash.fasting: dash.active'))
-})
-
-test('sync sem lista de enviados nem erro: toast com zero e contador da fila', async () => {
-  const { Z } = await open('page/index.js', { today: fixture(), request: async () => ({ today: fixture() }) })
-  tap(Z, 'dash.sync'); await tick(); await tick()
-  assert.ok(toasts(Z).includes('0 dash.sent'))
-  assert.ok(Z.calls.some((c) => c[0] === 'replace'))
-})
-
-test('sync sem cache do dia: não reconstrói a tela nem reagenda lembretes', async () => {
-  const { Z } = await open('page/index.js', { request: async () => ({ synced: [] }) })
-  tap(Z, 'dash.sync (0)'); await tick(); await tick()
-  assert.ok(toasts(Z).includes('0 dash.sent'))
-  assert.equal(Z.alarm._map.size, 0)
-  assert.equal(Z.calls.some((c) => c[0] === 'replace'), false)
-  assert.ok(texts(Z).includes('dash.sync (0)'))
-})
-
-// ---- cobertura extra: listas (list.js) ----
-
-test('lista sem cache de cada tela mostra aviso de sincronia e nenhum botão', async () => {
-  for (const key of ['water', 'meds', 'cycle', 'mood', 'symptom', 'food', 'meal']) {
-    const { Z } = await open('page/list.js', { params: { key, food: { food_id: 'f1' } } })
-    assert.ok(texts(Z).includes('dash.syncToDownload'), key)
-    assert.equal(Z.widgets.filter((w) => w.type === 'BUTTON').length, 0, key)
-  }
-})
-
-test('lista de água: recipientes com volume, total e vazio sem recipiente', async () => {
-  const { Z } = await open('page/list.js', { today: fixture(), params: { key: 'water' } })
-  assert.ok(texts(Z).includes('list.water'))
-  assert.ok(texts(Z).includes('+ Copo 250ml'))
-  assert.ok(texts(Z).includes('− Copo 250ml'))
-  const T = fixture(); T.containers = []
-  const empty = await open('page/list.js', { today: T, params: { key: 'water' } })
-  assert.ok(texts(empty.Z).includes('list.empty'))
-  assert.ok(!texts(empty.Z).includes('500 / 2000 ml'))
-})
-
-test('água − no total já zerado: cabeçalho fica em 0 e a fila registra −1', async () => {
-  const T = fixture(); T.water.ml = 100
-  const { Z } = await open('page/list.js', { today: T, params: { key: 'water' } })
-  tap(Z, '− Copo')
-  assert.ok(texts(Z).includes('0 / 2000 ml'))
-  assert.ok(toasts(Z).includes('list.registered (1)'))
-  assert.deepEqual(queue(Z).map((e) => e.data), [{ container_id: 3, change: -1 }])
-})
-
-test('remédios: PRN sem dose e com dose sem unidade, sem seção sem medicamentos', async () => {
-  const T = fixture()
-  T.medications = [{ id: 'm9', name: 'Vitamina C', dose_amount: null, dose_unit: null },
-    { id: 'm10', name: 'Calcio', dose_amount: 2 }]
-  const { Z } = await open('page/list.js', { today: T, params: { key: 'meds' } })
-  assert.ok(texts(Z).includes('list.prn'))
-  assert.ok(texts(Z).includes('Vitamina C'))
-  assert.ok(texts(Z).includes('Calcio 2'))
-  tap(Z, 'Vitamina C')
-  assert.deepEqual(queue(Z)[0].data, { medication_id: 'm9', status: 'prn_taken', dose_amount: null, dose_unit: null })
-  assert.ok(toasts(Z).includes('list.registered (1)'))
-  assert.equal(Z.calls.some((c) => c[0] === 'replace'), false)
-
-  const none = fixture(); none.medications = []
-  const r = await open('page/list.js', { today: none, params: { key: 'meds' } })
-  assert.ok(!texts(r.Z).includes('list.prn'))
-})
-
-test('remédios sem doses nem medicamentos mostra vazio', async () => {
-  const T = fixture(); T.doses = []; T.medications = []
-  const { Z } = await open('page/list.js', { today: T, params: { key: 'meds' } })
-  assert.ok(texts(Z).includes('list.empty'))
-})
-
-test('dose: opções taken e skipped com toast e cache, sem marcar dose de outro horário', async () => {
-  const { Z } = await open('page/list.js', { today: fixture(), params: { key: 'dose', dose: fixture().doses[1] } })
-  assert.ok(texts(Z).includes('list.taken'))
-  assert.ok(texts(Z).includes('list.skipped'))
-  tap(Z, 'list.skipped')
-  assert.ok(toasts(Z).includes('list.registered (1)'))
-  const today = JSON.parse(Z.storage.getItem('today'))
-  assert.equal(today.doses[0].done, true)
-  assert.equal(today.doses[1].done, true)
-  assert.equal(today.doses.length, 2)
-})
-
-test('ciclo lista os cinco fluxos e registra o escolhido', async () => {
-  const { Z } = await open('page/list.js', { today: fixture(), params: { key: 'cycle' } })
-  for (const f of ['none', 'spotting', 'light', 'medium', 'heavy']) assert.ok(texts(Z).includes(`flow.${f}`), f)
-  tap(Z, 'flow.spotting')
-  assert.deepEqual(queue(Z)[0].data, { flow_level: 'spotting' })
-  assert.ok(toasts(Z).includes('list.registered (1)'))
-})
-
-test('humor lista os cinco níveis e registra o primeiro', async () => {
-  const { Z } = await open('page/list.js', { today: fixture(), params: { key: 'mood' } })
-  for (let v = 1; v <= 5; v++) assert.ok(texts(Z).includes(`mood.${v}`), `mood.${v}`)
-  tap(Z, 'mood.1')
-  assert.deepEqual(queue(Z)[0].data, { mood_value: 1 })
-})
-
-test('alimento sem favoritos e refeição sem tipos mostram vazio', async () => {
-  const T = fixture(); T.foods = []
-  let r = await open('page/list.js', { today: T, params: { key: 'food' } })
-  assert.ok(texts(r.Z).includes('list.empty'))
-  const M = fixture(); M.mealTypes = []
-  r = await open('page/list.js', { today: M, params: { key: 'meal', food: fixture().foods[0] } })
-  assert.ok(texts(r.Z).includes('list.empty'))
-})
-
-test('refeição com mais de um tipo grava o tipo escolhido', async () => {
-  const M = fixture(); M.mealTypes = [{ id: 'b', name: 'Café' }, { id: 'l', name: 'Almoço' }]
-  const { Z } = await open('page/list.js', { today: M, params: { key: 'meal', food: M.foods[0] } })
-  tap(Z, 'Almoço')
-  assert.equal(queue(Z)[0].data.meal_type_id, 'l')
-  assert.equal(queue(Z)[0].data.name, 'Arroz')
-})
-
-// ---- cobertura extra: jejum (fasting.js) ----
-
-test('jejum sem cache não cria botões e onDestroy sem timer não quebra', async () => {
-  timers.clear()
-  const { Z, page } = await open('page/fasting.js')
-  assert.equal(Z.widgets.filter((w) => w.type === 'BUTTON').length, 0)
-  assert.equal(timers.size, 0)
-  page.onDestroy()
-})
-
-test('jejum sem preferências e sem jejum não cria botão', async () => {
-  const T = fixture(); T.fastingPrefs = null
-  const { Z } = await open('page/fasting.js', { today: T })
-  assert.equal(Z.widgets.filter((w) => w.type === 'BUTTON').length, 0)
 })
 
 test('jejum iniciado usa as horas das preferências e o botão de início', async () => {
-  const T = fixture(); T.fastingPrefs = { fasting_type: '18:6', hours: 18 }
-  const { Z } = await open('page/fasting.js', { today: T })
+  const { Z, Q } = await open('page/fasting.js', { days: [fixture()], cat: { ...catalog(), fastingPrefs: { fasting_type: '18:6', hours: 18 } } })
   const btn = Z.widgets.find((w) => w.type === 'BUTTON')
   assert.equal(btn.props.text, 'fast.start')
   assert.equal(btn.props.normal_color, 0x427cf0)
@@ -583,96 +649,59 @@ test('jejum iniciado usa as horas das preferências e o botão de início', asyn
   assert.equal(item.data.fasting_type, '18:6')
   const h = (Date.parse(item.data.target_end_time) - Date.parse(item.ts)) / 3600e3
   assert.ok(Math.abs(h - 18) < 0.01)
-  assert.equal(JSON.parse(Z.storage.getItem('today')).fasting.fasting_type, '18:6')
+  assert.equal(Q.loadDay(TODAY).fasting.fasting_type, '18:6')
 })
 
 test('jejum ativo sem preferências ainda permite encerrar', async () => {
-  const T = fixture(); T.fastingPrefs = null
+  const D = fixture()
   const now = Date.now()
-  T.fasting = { start_time: new Date(now - 2 * 3600e3).toISOString(), target_end_time: new Date(now + 14 * 3600e3).toISOString(),
+  D.fasting = { start_time: new Date(now - 2 * 3600e3).toISOString(), target_end_time: new Date(now + 14 * 3600e3).toISOString(),
     fasting_type: '16:8', status: 'active' }
-  const { Z } = await open('page/fasting.js', { today: T })
+  const { Z, Q } = await open('page/fasting.js', { days: [D], cat: { ...catalog(), fastingPrefs: null } })
   assert.ok(!texts(Z).includes('fast.noPrefs'))
   const btn = Z.widgets.find((w) => w.type === 'BUTTON')
   assert.equal(btn.props.text, 'fast.end')
   assert.equal(btn.props.normal_color, 0xed5e63)
   tap(Z, 'fast.end')
   assert.deepEqual(queue(Z).map((e) => [e.type, e.data]), [['fast_end', {}]])
-  assert.equal(JSON.parse(Z.storage.getItem('today')).fasting, null)
+  assert.equal(Q.loadDay(TODAY).fasting, null)
   assert.ok(toasts(Z).includes('list.registered'))
 })
 
-test('dashboard tolera falha ao registrar o gesto', async () => {
-  const Z = reset()
-  Z.storage.setItem('today', JSON.stringify(fixture()))
-  Z.calls.push = () => { throw new Error('sem interaction') }
-  await load('page/index.js')
-  Z.page.build()
-  assert.ok(Z.widgets.length > 0)
+// ---- rótulo do dia e cores (funções puras) ----
+
+test('dayLabel: hoje, ontem, amanhã e demais datas com dia da semana e mês', () => {
+  const now = new Date(2026, 9, 24, 10, 0)
+  const tr = (k) => k
+  assert.deepEqual(dayLabel(TODAY, now, tr), { key: 'today', text: 'day.today' })
+  assert.deepEqual(dayLabel(YESTERDAY, now, tr), { key: 'yesterday', text: 'day.yesterday' })
+  assert.deepEqual(dayLabel(TOMORROW, now, tr), { key: 'tomorrow', text: 'day.tomorrow' })
+  assert.deepEqual(dayLabel('2026-10-20', now, tr), { key: null, text: 'day.tue, 20 month.oct' })
+  assert.deepEqual(dayLabel('2026-12-31', now, tr), { key: null, text: 'day.thu, 31 month.dec' })
+  const pt = { 'day.tue': 'Ter', 'day.thu': 'Qui', 'month.oct': 'out', 'month.dec': 'dez' }
+  assert.equal(dayLabel('2026-10-20', now, (k) => pt[k]).text, 'Ter, 20 out')
+  assert.equal(dayLabel('2026-12-31', now, (k) => pt[k]).text, 'Qui, 31 dez')
+  // a virada do mês e do ano não quebra a diferença de dias
+  assert.equal(dayLabel('2027-01-01', new Date(2026, 11, 31, 23, 0), tr).key, 'tomorrow')
 })
 
-test('sync segue quando a coleta de saúde lança', async () => {
-  const { Z } = await open('page/index.js', { today: fixture(), request: async () => ({ synced: [] }) })
-  const real = Z.storage.setItem
-  let once = true
-  Z.storage.setItem = (k, v) => {
-    if (k === 'queue' && once) { once = false; throw new Error('io') }
-    return real(k, v)
-  }
-  tap(Z, 'dash.sync'); await tick(); await tick()
-  assert.ok(toasts(Z).includes('0 dash.sent'))
-})
+// Conversão padrão HSL -> RGB (CSS), para conferir as constantes do theme.
+const hslToRgb = (h, s, l) => {
+  const f = (n) => { const k = (n + h / 30) % 12; const a = s * Math.min(l, 1 - l); return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)) }
+  return [f(0), f(8), f(4)].map((v) => Math.round(v * 255))
+}
+const hex = (rgb) => rgb.reduce((n, v) => (n << 8) | v, 0)
+const blend = (fg, bg, a) => hex(hexRgb(fg).map((v, i) => Math.round(hexRgb(bg)[i] + a * (v - hexRgb(bg)[i]))))
+const hexRgb = (n) => [(n >> 16) & 255, (n >> 8) & 255, n & 255]
 
-test('lista limita a página ao total disponível', async () => {
-  const T = fixture(); T.symptoms = [{ id: 'a', name: 'A' }]
-  const { Z } = await open('page/list.js', { today: T, params: { key: 'symptom', page: 5 } })
-  assert.ok(texts(Z).includes('A')) // totalPages=1: volta para a página 0
-})
-
-test('coroa na lista volta uma página e a trava ignora o giro seguinte', async () => {
-  const T = fixture(); T.symptoms = Array.from({ length: 6 }, (_, i) => ({ id: `s${i}`, name: `S${i}` }))
-  const { Z } = await open('page/list.js', { today: T, params: { key: 'symptom', page: 1 } })
-  Z.crown.callback(null, -1)
-  const repl = () => Z.calls.filter((c) => c[0] === 'replace')
-  assert.equal(repl().length, 1)
-  assert.deepEqual(repl()[0][1], { url: 'page/list', params: JSON.stringify({ key: 'symptom', page: 0 }) })
-  Z.crown.callback(null, -1) // this.navigating evita empilhar outro replace
-  assert.equal(repl().length, 1)
-})
-
-test('dose registrada sem cache ou com alarme falhando não quebra o registro', async () => {
-  let r = await open('page/list.js', { today: fixture(), params: { key: 'dose', dose: fixture().doses[1] } })
-  r.Z.storage.removeItem('today')
-  tap(r.Z, 'list.taken')
-  assert.equal(queue(r.Z).length, 1)
-  r = await open('page/list.js', { today: withFuture(fixture()), params: { key: 'dose', dose: fixture().doses[1] } })
-  r.Z.alarm.set = () => { throw new Error('alarm') }
-  tap(r.Z, 'list.taken')
-  assert.equal(queue(r.Z).length, 1)
-})
-
-test('coroa no jejum ajusta o protocolo entre 1h e 48h', async () => {
-  const base = { ...fixture(), fasting: null }
-  let { Z } = await open('page/fasting.js', { today: { ...base, fastingPrefs: { fasting_type: '16:8' } } })
-  Z.crown.callback(null, 1) // hours ausente cai no padrão 16, +1
-  assert.ok(texts(Z).includes('fast.protocol 17:7'))
-  Z.crown.callback(null, -1)
-  assert.ok(texts(Z).includes('fast.protocol 16:8'))
-  ;({ Z } = await open('page/fasting.js', { today: { ...base, fastingPrefs: { fasting_type: '48:0', hours: 48 } } }))
-  Z.crown.callback(null, 1) // não passa de 48
-  assert.ok(texts(Z).includes('fast.protocol 48:0'))
-  ;({ Z } = await open('page/fasting.js', { today: { ...base, fastingPrefs: { fasting_type: '1:23', hours: 1 } } }))
-  Z.crown.callback(null, -1) // não desce de 1
-  assert.ok(texts(Z).includes('fast.protocol 1:23'))
-})
-
-test('iniciar jejum sem hours no cache usa 16h', async () => {
-  const T = { ...fixture(), fasting: null, fastingPrefs: { fasting_type: '16:8' } }
-  const { Z } = await open('page/fasting.js', { today: T })
-  tap(Z, 'fast.start')
-  const item = queue(Z)[0]
-  const h = (Date.parse(item.data.target_end_time) - Date.parse(item.ts)) / 3600e3
-  assert.ok(Math.abs(h - 16) < 0.01)
+test('tokens de data: passado e futuro batem com o HSL do Android, e as pílulas são a mistura com o card', () => {
+  assert.equal(hex(hslToRgb(20, 0.85, 0.6)), theme.datePast)
+  assert.equal(hex(hslToRgb(200, 0.8, 0.65)), theme.dateFuture)
+  assert.equal(theme.datePastFill, blend(theme.datePast, theme.card, 0.12))
+  assert.equal(theme.datePastBorder, blend(theme.datePast, theme.card, 0.35))
+  assert.equal(theme.dateFutureFill, blend(theme.dateFuture, theme.card, 0.12))
+  assert.equal(theme.dateFutureBorder, blend(theme.dateFuture, theme.card, 0.35))
+  assert.equal(datePill.today.border, 0)
 })
 
 // ---- fluxos completos: uma única carga de cada página, para que a cobertura medida
@@ -680,281 +709,219 @@ test('iniciar jejum sem hours no cache usa 16h', async () => {
 
 const imgs = (Z) => Z.widgets.filter((w) => w.type === 'IMG')
 const srcs = (Z) => imgs(Z).map((w) => w.props.src).sort()
-test('dashboard: logo no topo e um ícone por cartão, água e sincronizar', async () => {
-  const { Z } = await open('page/index.js', { today: fixture() })
-  assert.ok(imgs(Z).some((w) => w.props.src === 'logo.png' && w.props.x === 216 && w.props.y === 8))
-  assert.deepEqual(srcs(Z).filter((s) => s !== 'logo.png'), [
-    'icons/happy-outline.png', 'icons/leaf-outline.png', 'icons/medkit-outline.png', 'icons/medkit-outline.png', 'icons/medkit-outline.png',
-    'icons/restaurant.png', 'icons/sync.png', 'icons/timer-outline.png', 'icons/timer-outline.png', 'icons/water.png'
+
+test('dashboard: logo só nas telas vazias, um ícone por cartão, água e sincronizar', async () => {
+  const { Z } = await open('page/index.js', { days: [fixture()] })
+  assert.ok(!imgs(Z).some((w) => w.props.src === 'logo.png'))
+  assert.deepEqual(srcs(Z), [
+    'icons/happy-outline.png', 'icons/leaf-outline.png', 'icons/medkit-outline.png', 'icons/medkit-outline.png',
+    'icons/medkit-outline.png', 'icons/restaurant.png', 'icons/sync.png', 'icons/timer-outline.png',
+    'icons/timer-outline.png', 'icons/water.png'
   ].sort())
-  // o ícone fica à esquerda do botão do cartão, na mesma linha
   const meds = Z.widgets.find((w) => String(w.props.text).startsWith('dash.meds'))
   const icon = imgs(Z).find((w) => w.props.src === 'icons/medkit-outline.png' && w.props.y === meds.props.y + 12)
   assert.ok(icon && icon.props.x < meds.props.x)
 })
 
-test('dashboard sem cache: logo grande no centro e botão Sincronizar na cor da marca', async () => {
+test('dashboard sem cache: logo no centro abaixo do cabeçalho e botão Sincronizar na cor da marca', async () => {
   const { Z } = await open('page/index.js')
-  assert.ok(imgs(Z).some((w) => w.props.src === 'logo.png' && w.props.x === 180 && w.props.y === 16))
+  assert.ok(imgs(Z).some((w) => w.props.src === 'logo.png' && w.props.x === 180 && w.props.y === 136))
   const sync = Z.widgets.find((w) => String(w.props.text).startsWith('dash.sync ('))
   assert.equal(sync.props.normal_color, theme.brand)
   assert.deepEqual(srcs(Z), ['icons/sync.png', 'logo.png'])
 })
 
-test('lista: ícone do cabeçalho segue a tela; sem chave não cria ícone', async () => {
-  for (const [key, src] of [['water', 'icons/water.png'], ['meds', 'icons/medkit-outline.png'], ['dose', 'icons/medkit-outline.png'],
-    ['cycle', 'icons/leaf-outline.png'], ['mood', 'icons/happy-outline.png'], ['symptom', 'icons/medkit-outline.png'],
-    ['symptom_severity', 'icons/medkit-outline.png'], ['food', 'icons/restaurant.png'], ['meal', 'icons/restaurant.png']]) {
-    const { Z } = await open('page/list.js', { today: fixture(), params: { key } })
-    assert.deepEqual(srcs(Z), [src], key)
-  }
-  const { Z } = await open('page/list.js', { params: { key: 'water' } })
-  assert.deepEqual(srcs(Z), ['icons/water.png'])
-  const none = await open('page/list.js')
-  assert.deepEqual(srcs(none.Z), [])
-})
-
-test('jejum: ícone do cronômetro acima do anel, com ou sem jejum ativo', async () => {
-  const { Z } = await open('page/fasting.js', { today: fixture() })
-  assert.ok(imgs(Z).some((w) => w.props.src === 'icons/timer-outline.png' && w.props.y === 96))
-  const none = await open('page/fasting.js')
-  assert.deepEqual(srcs(none.Z), [])
-})
-
-test('dashboard numa mesma carga: cache, sem cache, metas zeradas, sem recipientes e sync com falhas', async () => {
+test('dashboard numa mesma carga: cabeçalho, cache, pedidos, metas zeradas, sem recipientes e sync com falhas', async () => {
   const Z = reset()
   await load('page/index.js')
   const page = Z.page
-  const show = (today) => {
-    if (today) Z.storage.setItem('today', JSON.stringify(today)); else Z.storage.removeItem('today')
+  const Q = await import('../utils/queue.js')
+  const show = (today, sel = null) => {
+    Q.setSel(sel)
+    if (today) Q.saveDay(today)
     Z.widgets.length = 0
     page.build()
     return Z
   }
+  const clearDays = () => Z.storage.setItem('days', '{}')
+
+  // primeiro build sem onInit: this.params ainda não existe (cobre o ?. do texto de carregamento)
   page.request = async () => ({ synced: [] })
+  Q.saveCatalog(catalog())
+  clearDays()
   show(null)
-  tap(Z, 'dash.sync (0)'); await tick(); await tick()
+  assert.ok(texts(Z).includes('dash.syncToDownload'))
+  tap(Z, 'dash.sync ('); await tick(); await tick()
   assert.ok(texts(Z).includes('dash.sync (0)'))
 
+  // cabeçalho em ontem sem cache: carregando; com erro registrado: sem dados
+  Q.setSel(YESTERDAY)
+  Z.widgets.length = 0; page.build()
+  assert.ok(texts(Z).includes('dash.loading'))
+  page.onInit(JSON.stringify({ failed: YESTERDAY }))
+  Z.widgets.length = 0; page.build()
+  assert.ok(texts(Z).includes('dash.noDay'))
+  page.onInit(JSON.stringify({ failed: TODAY })) // falha de outro dia não vale para ontem
+  Z.widgets.length = 0; page.build()
+  assert.ok(texts(Z).includes('dash.loading'))
+  Q.setSel(null); page.onInit(undefined)
+
+  // navegação: ontem (carregando e depois com cache), volta a hoje, e o pedido falha
+  Q.saveDay(dayOn(YESTERDAY))
+  tap(Z, '‹') // a tela ainda é a de hoje; o handler lê o dia selecionado no clique
+  assert.equal(Q.getSel(), YESTERDAY)
+  Z.widgets.length = 0; page.build()
+  assert.ok(texts(Z).some((x) => x === 'day.yesterday'))
+  tap(Z, '›')
+  assert.equal(Q.getSel(), null)
+
+  show(fixture())
+  tap(Z, '+'); tap(Z, '−')
+  for (const c of ['dash.meds', 'dash.cycle', 'dash.mood', 'dash.symptom', 'dash.food', 'dash.fasting']) tap(Z, c)
   page.request = async () => ({ synced: [], error: 'boom' })
-  tap(Z, 'dash.sync (0)'); await tick(); await tick()
+  tap(Z, 'dash.sync ('); await tick(); await tick()
   assert.ok(toasts(Z).includes('dash.error: boom'))
-  page.request = async () => ({ synced: [], today: withFuture(fixture()) })
+  page.request = async () => ({ synced: [], day: withFuture(fixture()) })
   const restore = failAlarms(Z)
-  tap(Z, 'dash.sync (0)'); await tick(); await tick()
+  tap(Z, 'dash.sync ('); await tick(); await tick()
   assert.ok(Z.calls.some((c) => c[0] === 'replace'))
   restore()
   page.request = async () => { throw new Error('ble') }
-  tap(Z, 'dash.sync (0)'); await tick(); await tick()
+  tap(Z, 'dash.sync ('); await tick(); await tick()
   assert.ok(toasts(Z).includes('dash.disconnected'))
 
-  // Caminho Wi-Fi direto (sucesso e fallback) dentro da mesma carga
-  Z.storage.setItem('config', JSON.stringify({ server: 'https://sparky.direct', apiKey: 'key-direct' }))
-  globalThis.fetch = async ({ url }) => {
-    if (url.includes('/api/daily-summary')) return { status: 200, body: JSON.stringify(fixture()) }
-    if (url.includes('/api/water-containers') || url.includes('/api/v2/medications')) return { status: 200, body: JSON.stringify([]) }
-    return { status: 200, body: JSON.stringify({ ok: true }) }
-  }
-  tap(Z, 'dash.sync (0)'); await tick(); await tick()
-  globalThis.fetch = async () => { throw new Error('wifi down') }
-  page.request = async () => ({ synced: [], config: { server: 'https://sparky.saved', apiKey: 'key-saved' } })
-  tap(Z, 'dash.sync (0)'); await tick(); await tick()
-  Z.storage.removeItem('config')
+  // resposta sem 'day' nem 'error' (sem celular que responda): aviso de desconectado
+  Q.setSel('2026-10-21')
+  page.request = async () => ({})
+  tap(Z, '‹'); await tick(); await tick()
+  assert.equal(toasts(Z).at(-1), 'dash.disconnected')
+  // a resposta chega depois de o usuário voltar para hoje: o dia é guardado, a tela não é refeita
+  let release
+  Q.setSel('2026-10-19')
+  page.request = () => new Promise((r) => { release = r })
+  tap(Z, '‹')
+  Q.setSel(null)
+  const n = replaces(Z).length
+  release({ day: dayOn('2026-10-18') }); await tick(); await tick()
+  assert.equal(replaces(Z).length, n)
+  assert.ok(Q.loadDay('2026-10-18'))
+  Q.setSel(null)
 
+  // hoje com cache de ontem por perto e metas zeradas, sem recipientes
   const edge = fixture()
   edge.calories = { eaten: 2300, burned: 0, remaining: -300, goal: 0 }
   edge.water.goal_ml = 0; edge.macros.carbs.goal = 0
   edge.doses = edge.doses.map((d) => ({ ...d, done: true })); edge.cycle = null
-  edge.containers = [{ id: 7, name: 'Garrafa', volume: 500, unit: 'ml', volume_ml: 500, is_primary: false }]
+  Q.saveCatalog({ ...catalog(), containers: [{ id: 7, name: 'Garrafa', volume: 500, unit: 'ml', volume_ml: 500, is_primary: false }] })
   show(edge)
   tap(Z, '+')
   assert.equal(queue(Z).at(-1).data.container_id, 7)
   assert.ok(texts(Z).includes('dash.over'))
   assert.ok(texts(Z).includes('dash.meds: dash.noDoses'))
 
-  page.request = async () => ({ today: fixture() })
-  const none = fixture(); none.containers = []; none.doses = []
-  show(none)
+  page.request = async () => ({ day: dayOn(YESTERDAY) })
+  Q.saveCatalog({ ...catalog(), containers: [] })
+  show({ ...fixture(), doses: [] })
   assert.ok(!texts(Z).includes('+'))
-  tap(Z, 'dash.sync'); await tick(); await tick()
+  tap(Z, 'dash.sync ('); await tick(); await tick()
   assert.ok(toasts(Z).includes('0 dash.sent'))
-  Z.crown?.callback?.(0, 1)
-
-  show(fixture())
-  tap(Z, 'dash.water')
-  tap(Z, '+'); tap(Z, '−')
-  for (const c of ['dash.meds', 'dash.cycle', 'dash.mood', 'dash.symptom', 'dash.food', 'dash.fasting']) tap(Z, c)
-  Z.crown?.callback?.(0, 1)
-  Z.crown?.callback?.(0, -1)
-  assert.equal(Z.gesture?.callback?.(3), true)
-  assert.equal(Z.gesture?.callback?.(1), false)
-  page.onDestroy()
 })
 
 test('listas: todas as telas e estados vazios numa mesma carga', async () => {
   const Z = reset()
   await load('page/list.js')
   const page = Z.page
-  const show = (params, today) => {
-    if (today) Z.storage.setItem('today', JSON.stringify(today)); else Z.storage.removeItem('today')
+  const Q = await import('../utils/queue.js')
+  Q.saveDay(fixture())
+  Q.saveCatalog(catalog())
+  const show = (params, { day = fixture(), cat = catalog(), sel = null } = {}) => {
+    Z.storage.setItem('days', '{}')
+    Q.setSel(sel)
+    if (day) Q.saveDay(day)
+    Q.saveCatalog(cat)
     page.onInit(params && JSON.stringify(params))
-    delete page.head // cada tela real é uma instância nova; aqui a instância é reusada
     Z.widgets.length = 0
     page.build()
     return Z
   }
-  const T = () => fixture()
-  show(undefined, null)
-  show({ key: 'water' }, null); assert.ok(texts(Z).includes('dash.syncToDownload'))
-  show({ key: 'food' }, { ...T(), foods: [] }); assert.ok(texts(Z).includes('list.empty'))
-  show({ key: 'meal', food: T().foods[0] }, { ...T(), mealTypes: [] }); assert.ok(texts(Z).includes('list.empty'))
-  show({ key: 'symptom' }, { ...T(), symptoms: [] }); assert.ok(texts(Z).includes('list.empty'))
-  show({ key: 'water' }, { ...T(), containers: [] }); assert.ok(texts(Z).includes('list.empty'))
-  show({ key: 'meds' }, { ...T(), doses: [], medications: [] }); assert.ok(texts(Z).includes('list.empty'))
-  show({ key: 'meds' }, { ...T(), medications: [] }); assert.ok(!texts(Z).includes('list.prn'))
+  show({ key: 'water' }); tap(Z, '+ Copo'); tap(Z, '− Copo')
+  show({ key: 'meds' }); tap(Z, 'Ibuprofeno')
+  show({ key: 'meds' }).widgets.find((w) => String(w.props.text).startsWith('✓ ')).props.click_func()
+  show({ key: 'dose', dose: fixture().doses[1] }); tap(Z, 'list.taken')
+  show({ key: 'dose', dose: fixture().doses[1] }); tap(Z, 'list.skipped')
+  // peso: sem histórico mostra o vazio; com último peso ajusta por toque; salvar registra no dia
+  show({ key: 'weight' }, { day: { ...fixture(), weight: null } })
+  assert.ok(texts(Z).includes('weight.none'))
+  show({ key: 'weight' }, { day: { ...fixture(), weight: { value: null, date: null, last: 70.2 } } })
+  assert.ok(texts(Z).includes('70.2 kg'))
+  tap(Z, '− 0,1'); tap(Z, '+ 0,1'); tap(Z, '+ 1'); tap(Z, '− 1')
+  show({ key: 'weight', draft: 68.4 }); tap(Z, 'weight.save')
+  assert.deepEqual(queue(Z).at(-1).data, { weight_kg: 68.4, unit: 'kg' })
+  show({ key: 'cycle' }); tap(Z, 'flow.heavy')
+  show({ key: 'mood' }); tap(Z, 'mood.5')
+  show({ key: 'symptom' }); tap(Z, 'Dor de cabeça')
+  show({ key: 'food' }); tap(Z, 'Arroz')
+  show({ key: 'meal', food: catalog().foods[0] }); tap(Z, 'Café')
 
-  show({ key: 'water' }, T()); tap(Z, '+ Copo'); tap(Z, '− Copo')
-  const withPrn = T(); withPrn.medications = [{ id: 'm3', name: 'Ibuprofeno', dose_amount: 400, dose_unit: 'mg' }]
-  show({ key: 'meds' }, withPrn); tap(Z, 'Ibuprofeno')
-  show({ key: 'meds' }, withPrn).widgets.find((w) => String(w.props.text).startsWith('✓ ')).props.click_func()
-  show({ key: 'dose', dose: T().doses[1] }, T()); tap(Z, 'list.taken')
-  show({ key: 'dose', dose: T().doses[1] }, T()); tap(Z, 'list.skipped')
-  show({ key: 'cycle' }, T()); tap(Z, 'flow.heavy')
-  show({ key: 'mood' }, T()); tap(Z, 'mood.5')
-  show({ key: 'symptom' }, T()); tap(Z, 'Dor de cabeça')
-  show({ key: 'symptom_severity', symptom: T().symptoms[0] }, T()); tap(Z, 'severity.3')
-  show({ key: 'food' }, T()); tap(Z, 'Arroz')
-  show({ key: 'meal', food: T().foods[0] }, T()); tap(Z, 'Café')
-
-  // Paginação, coroa e gestos laterais
-  const many = T()
-  many.foods = Array.from({ length: 8 }, (_, i) => ({ id: `f${i}`, name: `Food ${i}`, default_variant: { id: `v${i}`, serving_size: 1, serving_unit: 'g' } }))
-
-  // Food page 0 (totalPages: 2)
-  show({ key: 'food', page: 0 }, many)
-  tap(Z, '▶')
-  tap(Z, '◀')
-  assert.equal(Z.gesture?.callback?.(3), true) // next page
-  assert.equal(Z.gesture?.callback?.(4), false) // página 0: deslize à direita fica com o sistema (voltar)
-  assert.equal(Z.gesture?.callback?.(1), false) // other gesture
-  Z.crown?.callback?.(0, 1) // next page via crown (page 0 -> 1)
-  Z.crown?.callback?.(0, 1) // trava: segundo evento da mesma rotação é ignorado
-  Z.crown?.callback?.(0, -1) // page is 0, degree < 0 branch false
-
-  // Food page 1 (última página)
-  show({ key: 'food', page: 1 }, many)
-  assert.equal(Z.gesture?.callback?.(4), true) // prev page dentro da aba
-  Z.crown?.callback?.(0, -1) // prev page via crown (page 1 -> 0)
-  show({ key: 'food', page: 1 }, many)
-  Z.crown?.callback?.(0, 1) // page is 1, degree > 0 branch false
-  assert.equal(Z.gesture?.callback?.(3), true) // next tab wraps to water
-
-  // Water page 0 (primeira aba do carrossel)
-  show({ key: 'water', page: 0 }, T())
-  assert.equal(Z.gesture?.callback?.(4), false) // deslize à direita volta pelo sistema
-  page.prevPage(1) // ◀ na primeira aba ainda dá a volta para food
-
-  // Meds page 0 (aba intermediária)
-  show({ key: 'meds', page: 0 }, T())
-  page.prevPage(1) // ◀: meds -> water
-  assert.equal(Z.gesture?.callback?.(3), true) // next tab (meds -> cycle)
-
-  // Dose (fora de TABS, idx < 0)
-  show({ key: 'dose', dose: T().doses[1] }, T())
-  page.prevPage(1)
-  page.nextPage(1)
-  page.onDestroy()
+  show({ key: 'food' }, { cat: { ...catalog(), foods: [] } }); assert.ok(texts(Z).includes('list.empty'))
+  show({ key: 'meal', food: catalog().foods[0] }, { cat: { ...catalog(), mealTypes: [] } }); assert.ok(texts(Z).includes('list.empty'))
+  show({ key: 'symptom' }, { cat: { ...catalog(), symptoms: [] } }); assert.ok(texts(Z).includes('list.empty'))
+  show({ key: 'water' }, { cat: { ...catalog(), containers: [] } }); assert.ok(texts(Z).includes('list.empty'))
+  show({ key: 'meds' }, { day: { ...fixture(), doses: [] }, cat: { ...catalog(), medications: [] } }); assert.ok(texts(Z).includes('list.empty'))
+  show({ key: 'meds' }, { cat: { ...catalog(), medications: [] } }); assert.ok(!texts(Z).includes('list.prn'))
+  show({ key: 'mood' }, { sel: YESTERDAY, day: dayOn(YESTERDAY) }); tap(Z, 'mood.2')
+  assert.equal(queue(Z).at(-1).date, YESTERDAY)
+  show({ key: 'water' }, { sel: YESTERDAY, day: dayOn(YESTERDAY) }); assert.ok(texts(Z).includes('500 / 2000 ml'))
+  show({ key: 'water' }, { sel: TOMORROW }); assert.ok(texts(Z).includes('dash.noDay'))
+  show({ key: 'water' }, { sel: null, day: null }); assert.ok(texts(Z).includes('dash.syncToDownload'))
+  show({ key: 'water' }, { sel: null, cat: null, day: null }); assert.ok(texts(Z).includes('dash.syncToDownload'))
+  show(undefined, { day: null, cat: null }); assert.ok(texts(Z).includes('dash.syncToDownload'))
+  show(undefined, { day: fixture(), cat: catalog() })
+  assert.equal(Z.widgets.some((w) => w.type === 'IMG'), false)
 })
 
-test('jejum numa mesma carga: sem cache, sem prefs, iniciar, timer, encerrar e além da meta', async () => {
+test('jejum numa mesma carga: sem cache, sem prefs, iniciar, timer, encerrar, além da meta e outro dia', async () => {
   timers.clear()
   const Z = reset()
   await load('page/fasting.js')
   const page = Z.page
-  const show = (today) => {
-    if (today) Z.storage.setItem('today', JSON.stringify(today)); else Z.storage.removeItem('today')
+  const Q = await import('../utils/queue.js')
+  Q.saveCatalog(catalog())
+  const show = (today, sel = null, cat = catalog()) => {
+    Z.storage.setItem('days', '{}')
+    Q.setSel(sel)
+    Q.saveCatalog(cat)
+    if (today) Q.saveDay(today)
     page.onDestroy()
     Z.widgets.length = 0
     page.build()
     return Z
   }
   show(null)
-  const noPrefs = fixture(); noPrefs.fastingPrefs = null
-  show(noPrefs)
-
-  const started = fixture()
-  started.fasting = { start_time: new Date().toISOString(), target_end_time: new Date(Date.now() + 16 * 3600e3).toISOString(), fasting_type: '16:8', status: 'active' }
+  show(fixture(), null, { ...catalog(), fastingPrefs: null })
+  show(fixture()); tap(Z, 'fast.start')
+  const started = Q.loadDay(TODAY)
   show(started)
   assert.equal(timers.size, 1)
   const [tm] = timers.values()
   tm.fn()
-  Z.crown?.callback?.(0, 1)
   tap(Z, 'fast.end')
-  assert.equal(JSON.parse(Z.storage.getItem('today')).fasting, null)
+  assert.equal(Q.loadDay(TODAY).fasting, null)
 
-  const noPrefsActive = { ...started }; const P = fixture(); P.fastingPrefs = null; P.fasting = started.fasting
-  show(P); tap(Z, 'fast.end')
+  const P = fixture(); P.fasting = started.fasting
+  show(P, null, { ...catalog(), fastingPrefs: null }); tap(Z, 'fast.end')
   const late = fixture(); late.fasting = { start_time: new Date(Date.now() - 20 * 3600e3).toISOString(),
     target_end_time: new Date(Date.now() - 4 * 3600e3).toISOString(), status: 'active' }
   show(late)
   assert.equal(Z.widgets.find((w) => w.type === 'ARC_PROGRESS').props.color, 0x3ecc7b)
-
-  // Idle com prefs: coroa ajusta horas e atualiza texto
-  const idle = fixture(); idle.fasting = null
-  show(idle)
-  Z.crown?.callback?.(0, 1)
-  Z.crown?.callback?.(0, -1)
-  tap(Z, 'fast.start')
-
+  show(dayOn(YESTERDAY, { fasting: started.fasting }), YESTERDAY)
+  assert.equal(Z.widgets.filter((w) => w.type === 'BUTTON').length, 0)
+  show(dayOn(YESTERDAY), YESTERDAY)
+  assert.ok(texts(Z).includes('fast.none'))
+  show(null, YESTERDAY)
+  assert.ok(texts(Z).includes('dash.noDay'))
+  show(null, null)
+  assert.ok(texts(Z).includes('dash.syncToDownload'))
   page.onDestroy()
   assert.equal(timers.size, 0)
-  void noPrefsActive
-})
-
-test('dashboard mostra a glicemia quando há leitura e omite o cartão sem CGM', async () => {
-  const T = fixture(); T.glucose = { value: 7.1, unit: 'mmol/L', at: '2026-10-24T09:00:00Z', trend: null }
-  const { Z } = await open('page/index.js', { today: T })
-  assert.ok(texts(Z).includes('dash.glucose: 7.1 mmol/L'))
-  const none = await open('page/index.js', { today: fixture() })
-  assert.ok(!texts(none.Z).some((x) => x.startsWith('dash.glucose')))
-})
-
-test('peso: parte do último peso, ajusta, salva no cache e no dashboard', async () => {
-  const T = fixture(); T.weight = { value: null, date: '2026-10-23', last: 80 }
-  let r = await open('page/list.js', { today: T, params: { key: 'weight' } })
-  assert.ok(texts(r.Z).includes('80 kg'))
-  tap(r.Z, '+ 0,1')
-  assert.deepEqual(r.Z.calls.find((c) => c[0] === 'replace')[1],
-    { url: 'page/list', params: JSON.stringify({ key: 'weight', draft: 80.1 }) })
-  r = await open('page/list.js', { today: T, params: { key: 'weight', draft: 80.1 } })
-  assert.ok(texts(r.Z).includes('80.1 kg'))
-  tap(r.Z, 'weight.save')
-  assert.deepEqual(queue(r.Z)[0].data, { weight_kg: 80.1, unit: 'kg' })
-  assert.equal(JSON.parse(r.Z.storage.getItem('today')).weight.value, 80.1)
-  assert.ok(toasts(r.Z).includes('list.registered (1)'))
-
-  const W = fixture(); W.weight = { value: 72.5, date: W.date, last: 72.5 }
-  const d = await open('page/index.js', { today: W })
-  assert.ok(texts(d.Z).includes('dash.weight: 72.5 kg'))
-  tap(d.Z, 'dash.weight')
-  assert.deepEqual(d.Z.calls.find((c) => c[0] === 'push')[1], { url: 'page/list', params: '{"key":"weight"}' })
-})
-
-test('peso: sem check-in anterior não inventa 70 kg nem salva sem ajuste', async () => {
-  const T = fixture(); T.weight = { value: null, date: null, last: null }
-  const r = await open('page/list.js', { today: T, params: { key: 'weight' } })
-  assert.ok(texts(r.Z).includes('weight.none'))
-  tap(r.Z, 'weight.save')
-  assert.equal(JSON.parse(r.Z.storage.getItem('queue') || '[]').length, 0)
-  tap(r.Z, '+ 0,1')
-  assert.deepEqual(r.Z.calls.find((c) => c[0] === 'replace')[1],
-    { url: 'page/list', params: JSON.stringify({ key: 'weight', draft: 70.1 }) })
-})
-
-test('dashboard mostra o cuidado bucal do dia e abre o timer', async () => {
-  const T = fixture(); T.oral = { count: 1, last_at: '07:30' }
-  const { Z } = await open('page/index.js', { today: T })
-  assert.ok(texts(Z).includes('dash.oral: 1× 07:30'))
-  tap(Z, 'dash.oral')
-  assert.deepEqual(Z.calls.find((c) => c[0] === 'push')[1], { url: 'page/oral-care' })
 })

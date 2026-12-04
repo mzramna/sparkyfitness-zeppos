@@ -1,194 +1,336 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { reset, load } from './helpers.mjs'
-import { routes } from './fixtures/full-routes.mjs'
-import { sweepApi } from './fixtures/api-sweep.mjs'
+import { routes, sendRoutes, DAY, next } from './fixtures/full-routes.mjs'
 
 const S = { server: 'https://sf.test/', apiKey: 'K' }
-const NOW = new Date(2026, 9, 24, 10, 0)
-const entry = (type, data) => ({ id: '1', type, data, ts: '2026-10-24T12:00:00.000Z', date: '2026-10-24', time: '09:00' })
+const PAST = '2026-10-20'
+const FUTURE = '2026-10-30'
 const setup = async (opts = {}) => { const Z = reset({ settings: S, ...opts }); return { Z, api: await load('app-side/api.js') } }
+const paths = (Z) => Z.fetched.map((f) => f.url.replace('https://sf.test', ''))
+const dates = (u) => u.match(/\d{4}-\d{2}-\d{2}/g) || []
+const pad = (n) => String(n).padStart(2, '0')
+const localDay = (iso) => { const d = new Date(iso); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` }
+const summaryOf = (day) => routes(day)[`/api/daily-summary?date=${day}`]
+const without = (pattern) => { const r = routes(); for (const k of Object.keys(r)) if (pattern.test(k)) delete r[k]; return r }
 const last = (Z) => Z.fetched.at(-1)
 
-test('fetchToday monta o Today a partir das respostas reais', async () => {
+// ---- catálogo ----
+
+test('catálogo: containers, remédios, tipos, alimentos sem duplicata, sintomas sem arquivados, jejum e sensorMode', async () => {
+  const { api } = await setup({ routes: routes() })
+  const c = await api.fetchCatalog()
+  assert.deepEqual(c.containers, [{ id: 3, name: 'Copo', volume: 250, unit: 'ml', volume_ml: 250, is_primary: true }])
+  assert.deepEqual(c.medications.map((m) => m.id), ['m1', 'm2'])
+  assert.deepEqual(c.mealTypes, [{ id: 'b', name: 'Breakfast' }]) // o oculto fica de fora
+  assert.deepEqual(c.foods.map((f) => f.food_id), ['f1', 'f3']) // f1 aparece em favoritos e recentes; f2 não tem variante
+  assert.deepEqual(c.symptoms, [{ id: 'sy1', name: 'Dor de cabeça' }])
+  assert.deepEqual(c.fastingPrefs, { fasting_type: '16:8', hours: 16 })
+  assert.deepEqual(c.flowLevels, ['none', 'spotting', 'light', 'medium', 'heavy'])
+  assert.equal(c.sensorMode, 'health-connect')
+})
+
+test('catálogo: sensorMode vem da configuração e leituras opcionais falhando viram vazio', async () => {
+  let { api } = await setup({ settings: { ...S, sensorMode: 'direct' }, routes: routes() })
+  assert.equal((await api.fetchCatalog()).sensorMode, 'direct')
+  const r = without(/medications|meal-types|favorites|foods|symptoms|fasting\/preferences/)
+  ;({ api } = await setup({ routes: r }))
+  const c = await api.fetchCatalog()
+  assert.deepEqual([c.medications, c.mealTypes, c.foods, c.symptoms, c.fastingPrefs], [[], [], [], [], null])
+  const broken = routes(); broken['/api/water-containers'] = { status: 500, body: '' }
+  ;({ api } = await setup({ routes: broken }))
+  await assert.rejects(api.fetchCatalog(), /HTTP 500/) // recipientes são obrigatórios
+})
+
+// ---- dia ----
+
+test('dia de hoje: monta o Day a partir das respostas reais', async () => {
   const { Z, api } = await setup({ routes: routes() })
-  const t = await api.fetchToday(NOW)
-  assert.equal(t.date, '2026-10-24')
-  assert.deepEqual(t.calories, { eaten: 350, burned: 1800, remaining: 1650, goal: 2000 })
-  assert.deepEqual(t.macros.protein, { value: 15, goal: 150 }) // 2.5*200/100 + 10
-  assert.equal(t.macros.carbs.value, 56)
-  assert.deepEqual(t.water, { ml: 750, goal_ml: 2500 })
-  assert.equal(t.containers[0].is_primary, true)
-  assert.deepEqual(t.cycle, { phase: 'luteal', cycleDay: 20, isLate: false })
-  assert.equal(t.fasting.status, 'ACTIVE')
-  assert.deepEqual(t.fastingPrefs, { fasting_type: '16:8', hours: 16 })
-  assert.deepEqual(t.symptoms, [{ id: 'sy1', name: 'Dor de cabeça' }])
-  assert.deepEqual(t.foods.map((f) => f.food_id), ['f1', 'f3']) // sem duplicata nem item sem variante
-  assert.deepEqual(t.mealTypes, [{ id: 'b', name: 'Breakfast' }])
-  assert.deepEqual(t.glucose, { value: 7, unit: 'mmol/L', at: '2026-10-24T11:00:00Z', trend: null })
-  assert.deepEqual(t.weight, { value: 72.5, date: '2026-10-24', last: 72.5 })
-  assert.equal(t.oral.count, 2)
-  assert.match(t.oral.last_at, /^\d{2}:\d{2}$/)
-  assert.deepEqual(t.medications.map((m) => m.id), ['m1', 'm2'])
-  assert.deepEqual(t.doses.slice(0, 2).map((d) => [d.schedule_id, d.done]), [['s1', true], ['s2', false]])
-  assert.equal(t.doses.length, 4) // hoje + amanhã
+  const d = await api.fetchDay(DAY)
+  assert.equal(d.date, DAY)
+  assert.equal(d.fetched_at, new Date().toISOString())
+  assert.deepEqual(d.calories, { eaten: 350, burned: 1800, remaining: 1650, goal: 2000 })
+  assert.deepEqual(d.macros.protein, { value: 15, goal: 150 }) // 2.5*200/100 + 10
+  assert.equal(d.macros.carbs.value, 56)
+  assert.deepEqual(d.water, { ml: 750, goal_ml: 2500 })
+  assert.deepEqual(d.cycle, { phase: 'luteal', cycleDay: 20, flow: 'light', isLate: false })
+  assert.equal(d.mood, 4) // 70 no servidor; o registro sem humor de cima é pulado
+  assert.deepEqual(d.symptoms, [{ id: 'sy1', name: 'headache' }]) // dois registros do mesmo sintoma viram um
+  assert.equal(d.fasting.status, 'ACTIVE')
+  assert.deepEqual(d.doses.map((x) => [x.schedule_id, x.done]), [['s1', true], ['s2', false]])
+  // features da main portadas para o Day: última glicemia do dia, peso do dia e escovações do dia
+  assert.deepEqual(d.glucose, { value: 121, unit: 'mg/dL', at: `${DAY}T12:00:00Z`, trend: null })
+  assert.deepEqual(d.weight, { value: 68.4, date: DAY, last: 68.4 })
+  assert.equal(d.oral.count, 2)
+  assert.match(d.oral.last_at, /^\d{2}:\d{2}$/)
+  assert.ok(d.doses.every((x) => localDay(x.scheduled_for) === DAY))
   assert.equal(last(Z).headers.Authorization, 'Bearer K')
 })
 
-test('endpoints opcionais falhando viram null/[]', async () => {
-  const r = routes()
-  for (const k of Object.keys(r)) if (/medications|cycle|fasting|symptoms|favorites|foods|meal-types/.test(k)) delete r[k]
-  const { api } = await setup({ routes: r })
-  const t = await api.fetchToday(NOW)
-  assert.deepEqual([t.cycle, t.fasting, t.fastingPrefs, t.symptoms, t.foods, t.doses, t.mealTypes], [null, null, null, [], [], [], []])
-})
-
-test('ciclo sem configuração e jejum inativo (corpo null)', async () => {
-  const r = routes()
-  r['/api/v2/cycle/overview?date=2026-10-24'] = { settings: null }
-  r['/api/fasting/current'] = { status: 200, body: 'null' }
-  const { api } = await setup({ routes: r })
-  const t = await api.fetchToday(NOW)
-  assert.equal(t.cycle, null)
-  assert.equal(t.fasting, null)
-})
-
-test('resumo ou recipientes falhando lançam', async () => {
-  for (const k of ['/api/daily-summary?date=2026-10-24', '/api/water-containers']) {
-    const r = routes(); r[k] = { status: 500, body: '' }
-    const { api } = await setup({ routes: r })
-    await assert.rejects(api.fetchToday(NOW), /HTTP 500/)
+test('todas as leituras usam a data pedida (passado, hoje, futuro)', async () => {
+  for (const day of [PAST, DAY, FUTURE]) {
+    const { Z, api } = await setup({ routes: routes(day) })
+    const d = await api.fetchDay(day)
+    assert.equal(d.date, day)
+    for (const u of paths(Z)) for (const x of dates(u)) assert.equal(x, day, u)
+    assert.notEqual(d.cycle, null, day) // a rota existe para o dia, então não caiu no opcional
+    assert.equal(d.mood, 4, day)
+    assert.ok(d.fasting, day)
+    assert.ok(d.doses.every((x) => localDay(x.scheduled_for) === day), day)
+    assert.equal(paths(Z).some((u) => u.includes('/fasting/current')), day === DAY) // "hoje" = relógio do aparelho
+    assert.equal(paths(Z).some((u) => u.includes('/fasting/history/range/')), day !== DAY)
   }
 })
 
-test('resumo sem metas nem balanço usa zeros', async () => {
-  const r = routes(); r['/api/daily-summary?date=2026-10-24'] = { waterIntake: 0 }
+test('metas: adjustedGoals tem prioridade sobre goals; sem o campo de água cai para goals', async () => {
+  const adjusted = { ...summaryOf(DAY), adjustedGoals: { calories: 2340, protein: 176, carbs: 234, fat: 78, water_goal_ml: 2800 } }
+  let r = routes(); r[`/api/daily-summary?date=${DAY}`] = adjusted
+  let { api } = await setup({ routes: r })
+  let d = await api.fetchDay(DAY)
+  assert.equal(d.calories.goal, 2340)
+  assert.equal(d.calories.remaining, 2340 - (d.calories.eaten - d.calories.burned)) // recalculado contra a meta ajustada
+  assert.deepEqual([d.macros.protein.goal, d.macros.carbs.goal, d.macros.fat.goal], [176, 234, 78])
+  assert.equal(d.macros.fiber.goal, 30) // fibra não tem ajuste
+  assert.equal(d.water.goal_ml, 2800)
+  const partial = { ...summaryOf(DAY), adjustedGoals: { calories: 2100, protein: 160, carbs: 230, fat: 80 } }
+  r = routes(); r[`/api/daily-summary?date=${DAY}`] = partial
+  ;({ api } = await setup({ routes: r }))
+  d = await api.fetchDay(DAY)
+  assert.equal(d.water.goal_ml, 2500)
+})
+
+test('resumo sem metas nem balanço: zeros; porção ausente conta como 1; histórico de jejum vazio é null', async () => {
+  const r = routes(PAST); r[`/api/daily-summary?date=${PAST}`] = { waterIntake: 0, foodEntries: [{ protein: 10, quantity: 2 }] }
+  r[`/api/fasting/history/range/${PAST}/${PAST}`] = []
   const { api } = await setup({ routes: r })
-  const t = await api.fetchToday(NOW)
-  assert.deepEqual(t.calories, { eaten: 0, burned: 0, remaining: 0, goal: 0 })
-  assert.equal(t.macros.fiber.value, 0)
+  const d = await api.fetchDay(PAST)
+  assert.deepEqual(d.calories, { eaten: 0, burned: 0, remaining: 0, goal: 0 })
+  assert.deepEqual(d.macros, { protein: { value: 20, goal: 0 }, carbs: { value: 0, goal: 0 }, fat: { value: 0, goal: 0 }, fiber: { value: 0, goal: 0 } })
+  assert.deepEqual(d.water, { ml: 0, goal_ml: 0 })
+  assert.equal(d.fasting, null)
 })
 
-test('credencial ausente, 4xx e corpo vazio', async () => {
-  let { api } = await setup({ settings: {} })
-  await assert.rejects(api.call('GET', '/x'), /configure servidor/)
-  ;({ api } = await setup({ routes: { '/a': { status: 401, body: '' }, '/b': { status: 204, body: '' }, '/c': { status: 200, body: '' } } }))
-  await assert.rejects(api.call('GET', '/a'), /HTTP 401/)
-  assert.equal(await api.call('GET', '/b'), '')
-  assert.equal(await api.call('GET', '/c'), '')
+test('catálogo: sintoma sem nome de exibição usa o nome', async () => {
+  const r = routes(); r['/api/v2/symptoms/custom'] = [{ id: 's9', name: 'nausea', display_name: null, is_archived: false }]
+  const { api } = await setup({ routes: r })
+  assert.deepEqual((await api.fetchCatalog()).symptoms, [{ id: 's9', name: 'nausea' }])
 })
 
-test('barra no final do servidor é removida', async () => {
-  const { Z, api } = await setup({ routes: { '/x': {} } })
-  await api.call('GET', '/x')
-  assert.equal(last(Z).url, 'https://sf.test/x')
+test('isLate só é verdadeiro quando o dia pedido é hoje', async () => {
+  for (const [day, expected] of [[DAY, true], [PAST, false], [FUTURE, false]]) {
+    const r = routes(day)
+    r[`/api/v2/cycle/overview?date=${day}`].late = { isLate: true, daysLate: 3 }
+    const { api } = await setup({ routes: r })
+    assert.equal((await api.fetchDay(day)).cycle.isLate, expected, day)
+  }
 })
 
-const sent = async (e, extra = {}) => {
-  const { Z, api } = await setup({ routes: { '/api/fasting/current': { id: 'f1', start_time: 'S' }, ...extra } })
+test('ciclo: null sem configuração; flow nulo sem registro do dia', async () => {
+  let r = routes(); r[`/api/v2/cycle/overview?date=${DAY}`] = { settings: null, phase: 'unknown', cycleDay: null }
+  let { api } = await setup({ routes: r })
+  assert.equal((await api.fetchDay(DAY)).cycle, null)
+  r = routes(); r[`/api/v2/cycle/overview?date=${DAY}`] = { settings: {}, phase: 'follicular', cycleDay: 3, log: null }
+  ;({ api } = await setup({ routes: r }))
+  assert.deepEqual((await api.fetchDay(DAY)).cycle, { phase: 'follicular', cycleDay: 3, flow: null, isLate: false })
+})
+
+test('humor: servidor 10-100 volta para 1-5; cabeçalho v2 na leitura', async () => {
+  for (const [server, app] of [[10, 1], [30, 2], [50, 3], [70, 4], [90, 5]]) {
+    const r = routes(); r[`/api/mood?startDate=${DAY}&endDate=${DAY}`] = [{ mood_value: server }]
+    const { Z, api } = await setup({ routes: r })
+    assert.equal((await api.fetchDay(DAY)).mood, app)
+    const mood = Z.fetched.find((f) => f.url.includes('/api/mood?'))
+    assert.equal(mood.headers['X-Mood-Model-Version'], '2')
+  }
+  const r = routes(); r[`/api/mood?startDate=${DAY}&endDate=${DAY}`] = []
+  const { api } = await setup({ routes: r })
+  assert.equal((await api.fetchDay(DAY)).mood, null)
+})
+
+test('sintomas: sem id, o nome identifica; sem duplicar', async () => {
+  const r = routes()
+  r[`/api/v2/symptoms/entries?fromDate=${DAY}&toDate=${DAY}`] = [
+    { id: 'a', symptom_id: null, symptom_name_snapshot: 'Tontura' }, { id: 'b', symptom_id: null, symptom_name_snapshot: 'Tontura' }]
+  const { api } = await setup({ routes: r })
+  assert.deepEqual((await api.fetchDay(DAY)).symptoms, [{ id: null, name: 'Tontura' }])
+})
+
+test('leituras opcionais falhando viram vazio; resumo falhando rejeita', async () => {
+  const { api } = await setup({ routes: without(/medications|cycle|fasting|mood|symptoms\/entries/) })
+  const d = await api.fetchDay(DAY)
+  assert.deepEqual([d.cycle, d.fasting, d.mood, d.symptoms, d.doses], [null, null, null, [], []])
+  for (const status of [500, 404]) {
+    const r = routes(); r[`/api/daily-summary?date=${DAY}`] = { status, body: '' }
+    const bad = await setup({ routes: r })
+    await assert.rejects(bad.api.fetchDay(DAY), new RegExp(`HTTP ${status}`))
+  }
+  const missing = await setup({ routes: without(/daily-summary/) })
+  await assert.rejects(missing.api.fetchDay(DAY), /HTTP 404/)
+})
+
+test('glicemia/peso/escovação: leituras opcionais ausentes viram null; unidade segue a preferência', async () => {
+  const { api } = await setup({ routes: without(/generic-health|user-preferences|measurements|oral-care/) })
+  const d = await api.fetchDay(DAY)
+  assert.deepEqual([d.glucose, d.weight, d.oral], [null, null, null])
+  // sem preferência de unidade o relógio mostra mmol/L, como o servidor guarda
+  const { api: semPrefs } = await setup({ routes: without(/user-preferences/) })
+  assert.deepEqual((await semPrefs.fetchDay(DAY)).glucose,
+    { value: 6.7, unit: 'mmol/L', at: `${DAY}T12:00:00Z`, trend: null })
+  // peso de outro dia: value nulo, último conhecido preservado
+  const r = { ...routes(), ...routes(PAST) }
+  r[`/api/measurements/check-in/latest-on-or-before-date?date=${PAST}`] = { entry_date: DAY, weight: 70 }
+  const { api: outroDia } = await setup({ routes: r })
+  assert.deepEqual((await outroDia.fetchDay(PAST)).weight, { value: null, date: DAY, last: 70 })
+})
+
+test('data inválida lança sem chamar a rede', async () => {
+  for (const bad of [undefined, '', '2026-1-5', '24/10/2026']) {
+    const { Z, api } = await setup({ routes: routes() })
+    await assert.rejects(api.fetchDay(bad), /data inválida/)
+    assert.equal(Z.fetched.length, 0)
+  }
+})
+
+// ---- alarmes ----
+
+test('alarmes: hoje e amanhã numa chamada só; o dia visto continua de um dia só', async () => {
+  const { Z, api } = await setup({ routes: routes() })
+  const alarms = await api.fetchAlarms()
+  assert.deepEqual(paths(Z).filter((u) => u.includes('/medications/entries')),
+    [`/api/v2/medications/entries?fromDate=${DAY}&toDate=${next(DAY)}`])
+  assert.deepEqual([...new Set(alarms.map((a) => localDay(a.scheduled_for)))], [DAY, next(DAY)])
+  assert.equal(alarms.length, 4)
+  assert.equal((await api.fetchDay(DAY)).doses.length, 2)
+})
+
+test('alarmes: falha na rede vira lista vazia', async () => {
+  const { api } = await setup({ routes: without(/medications/) })
+  assert.deepEqual(await api.fetchAlarms(), [])
+})
+
+// ---- envio ----
+
+const send = async (e, extra = {}) => {
+  const { Z, api } = await setup({ routes: { ...sendRoutes(e.date), ...extra } })
   await api.sendEntry(e)
   return Z.fetched.map((f) => [f.method, f.url.replace('https://sf.test', ''), f.body])
 }
-const ok = { '/api/v2/measurements/water-intake': {}, '/api/v2/medications/entries': {}, '/api/mood': {}, '/api/v2/symptoms/entries': {},
-  '/api/fasting/start': {}, '/api/fasting/end': {}, '/api/health-data': {}, '/api/v2/cycle/logs/2026-10-24': {}, '/api/food-entries/': {} }
+const item = (type, data, { date = DAY, today = true } = {}) => ({ id: '1', type, data, ts: '2026-10-24T12:00:00.000Z', date, time: '09:00', today })
+const omits = (body, keys) => keys.every((k) => !(k in body))
 
-test('água +1 e -1', async () => {
+test('envio: água +1 e -1 vai para o dia da fila', async () => {
   for (const change of [1, -1]) {
-    assert.deepEqual(await sent(entry('water', { container_id: 3, change }), ok),
-      [['POST', '/api/v2/measurements/water-intake', { entry_date: '2026-10-24', change_drinks: change, container_id: 3 }]])
+    assert.deepEqual(await send(item('water', { container_id: 3, change }, { date: PAST, today: false })),
+      [['POST', '/api/v2/measurements/water-intake', { entry_date: PAST, change_drinks: change, container_id: 3 }]])
   }
 })
 
-test('remédio agendado (taken/skipped/snoozed) leva schedule_id e scheduled_for', async () => {
+test('envio: remédio agendado leva schedule_id; taken_at: instante do toque em hoje, meio-dia nos outros dias', async () => {
   for (const status of ['taken', 'skipped', 'snoozed']) {
-    const [[m, u, b]] = await sent(entry('meds', { medication_id: 'm1', status, schedule_id: 's1', scheduled_for: '2026-10-24T11:00:00Z', dose_amount: 500, dose_unit: 'mg' }), ok)
+    const data = { medication_id: 'm1', status, schedule_id: 's1', scheduled_for: '2026-10-24T11:00:00Z', dose_amount: 500, dose_unit: 'mg' }
+    const [[m, u, b]] = await send(item('meds', data))
     assert.deepEqual([m, u], ['POST', '/api/v2/medications/entries'])
     assert.deepEqual(b, { medication_id: 'm1', status, schedule_id: 's1', scheduled_for: '2026-10-24T11:00:00Z', taken_at: '2026-10-24T12:00:00.000Z',
-      entry_date: '2026-10-24', dose_amount_snapshot: 500, dose_unit_snapshot: 'mg', source: 'zepp' })
+      entry_date: DAY, dose_amount_snapshot: 500, dose_unit_snapshot: 'mg', source: 'zepp' })
+    const [[, , past]] = await send(item('meds', data, { date: PAST, today: false }))
+    assert.equal(past.taken_at, new Date(2026, 9, 20, 12).toISOString()) // meio-dia do dia da fila
+    assert.equal(past.entry_date, PAST)
+    assert.equal(past.schedule_id, 's1')
   }
 })
 
-test('remédio avulso ou agendado incompleto vira prn_taken', async () => {
+test('envio: remédio avulso ou agendado incompleto vira prn_taken', async () => {
   for (const data of [{ medication_id: 'm1', status: 'prn_taken', schedule_id: 's1', scheduled_for: 'x' }, { medication_id: 'm1', status: 'taken', schedule_id: 's1' }, { medication_id: 'm1' }]) {
-    const [[, , b]] = await sent(entry('meds', data), ok)
+    const [[, , b]] = await send(item('meds', data))
     assert.deepEqual([b.status, b.schedule_id, b.scheduled_for, b.dose_amount_snapshot], ['prn_taken', null, null, null])
   }
 })
 
-test('ciclo, alimento, humor, sintoma', async () => {
-  assert.deepEqual(await sent(entry('cycle', { flow_level: 'light' }), ok), [['PUT', '/api/v2/cycle/logs/2026-10-24', { flow_level: 'light' }]])
+test('envio: alimento leva entry_time só no dia de hoje', async () => {
   const food = { food_id: 'f1', name: 'Arroz', variant_id: 'v1', quantity: 100, unit: 'g', meal_type_id: 'b' }
-  assert.deepEqual((await sent(entry('food', food), ok))[0][2],
-    { food_id: 'f1', variant_id: 'v1', quantity: 100, unit: 'g', meal_type_id: 'b', entry_date: '2026-10-24', entry_time: '09:00' })
-  assert.deepEqual(await sent(entry('mood', { mood_value: 4 }), ok), [['POST', '/api/mood', { mood_value: 4, entry_date: '2026-10-24' }]])
-  assert.deepEqual(await sent(entry('symptom', { symptom_id: 'sy1', name: 'Dor' }), ok),
-    [['POST', '/api/v2/symptoms/entries', { symptom_id: 'sy1', symptom_name_snapshot: 'Dor', entry_date: '2026-10-24', logged_at: '2026-10-24T12:00:00.000Z', source: 'zepp' }]])
-  assert.deepEqual(await sent(entry('symptom', { symptom_id: 'sy1', name: 'Dor', severity: 4 }), ok),
-    [['POST', '/api/v2/symptoms/entries', { symptom_id: 'sy1', symptom_name_snapshot: 'Dor', entry_date: '2026-10-24', logged_at: '2026-10-24T12:00:00.000Z', source: 'zepp', severity: 4 }]])
+  const [[, , hoje]] = await send(item('food', food))
+  assert.deepEqual(hoje, { food_id: 'f1', variant_id: 'v1', quantity: 100, unit: 'g', meal_type_id: 'b', entry_date: DAY, entry_time: '09:00' })
+  const [[, , outro]] = await send(item('food', food, { date: PAST, today: false }))
+  assert.equal(omits(outro, ['entry_time']), true)
+  assert.equal(outro.entry_date, PAST)
 })
 
-test('jejum: início e fim (fim busca o id do jejum ativo)', async () => {
-  assert.deepEqual(await sent(entry('fast_start', { fasting_type: '16:8', target_end_time: 'T' }), ok),
+test('envio: humor converte 1-5 para 10-90 e usa o dia da fila', async () => {
+  for (const v of [1, 2, 3, 4, 5]) {
+    const [[, , b]] = await send(item('mood', { mood_value: v }, { date: PAST, today: false }))
+    assert.deepEqual(b, { mood_value: v * 20 - 10, entry_date: PAST })
+  }
+})
+
+test('envio: sintoma: logged_at é o instante em hoje e meio-dia nos outros dias; ciclo usa o dia da fila', async () => {
+  const sym = { symptom_id: 'sy1', name: 'Dor' }
+  const [[, , hoje]] = await send(item('symptom', sym))
+  assert.deepEqual(hoje, { symptom_id: 'sy1', symptom_name_snapshot: 'Dor', entry_date: DAY, logged_at: '2026-10-24T12:00:00.000Z', source: 'zepp' })
+  const [[, , outro]] = await send(item('symptom', sym, { date: PAST, today: false }))
+  assert.equal(outro.logged_at, new Date(2026, 9, 20, 12).toISOString())
+  assert.equal(outro.entry_date, PAST)
+  assert.deepEqual(await send(item('cycle', { flow_level: 'light' }, { date: PAST, today: false })),
+    [['PUT', `/api/v2/cycle/logs/${PAST}`, { flow_level: 'light' }]])
+})
+
+test('envio: sintoma com severidade manda o campo', async () => {
+  const [[, , b]] = await send(item('symptom', { symptom_id: 'sy1', name: 'Dor', severity: 4 }))
+  assert.equal(b.severity, 4)
+})
+
+test('envio: peso e escovação vão para o dia da fila', async () => {
+  assert.deepEqual(await send(item('weight', { weight_kg: 68.4, unit: 'kg' }, { date: PAST, today: false })),
+    [['POST', '/api/measurements/check-in', { entry_date: PAST, weight: 68.4 }]])
+  const [[m, u, b]] = await send(item('oral', { kind: 'brushing', duration_seconds: 120, completed_at: 'C' }))
+  assert.deepEqual([m, u], ['POST', '/api/v2/oral-care/entries'])
+  assert.deepEqual(b, { entry_date: DAY, care_type: 'brushing', duration_seconds: 120, end_time: 'C' })
+  // duração presa em 1..3600 s e sem `completed_at` vira end_time nulo
+  const [[, , longa]] = await send(item('oral', { duration_seconds: 9999 }))
+  assert.deepEqual([longa.duration_seconds, longa.end_time], [3600, null])
+  const [[, , zero]] = await send(item('oral', {}))
+  assert.equal(zero.duration_seconds, 1)
+})
+
+test('envio: jejum: início e fim (fim busca o id do jejum ativo)', async () => {
+  assert.deepEqual(await send(item('fast_start', { fasting_type: '16:8', target_end_time: 'T' })),
     [['POST', '/api/fasting/start', { start_time: '2026-10-24T12:00:00.000Z', target_end_time: 'T', fasting_type: '16:8' }]])
-  assert.deepEqual(await sent(entry('fast_end', {}), ok), [['GET', '/api/fasting/current', undefined],
+  assert.deepEqual(await send(item('fast_end', {})), [['GET', '/api/fasting/current', undefined],
     ['POST', '/api/fasting/end', { id: 'f1', start_time: 'S', end_time: '2026-10-24T12:00:00.000Z' }]])
-  // sem jejum ativo: nada a encerrar
-  assert.equal((await sent(entry('fast_end', {}), { ...ok, '/api/fasting/current': { status: 200, body: 'null' } })).length, 1)
+  assert.equal((await send(item('fast_end', {}), { '/api/fasting/current': { status: 200, body: 'null' } })).length, 1)
 })
 
-test('health vai como array com source zepp; tipo desconhecido é ignorado', async () => {
-  assert.deepEqual(await sent(entry('health', { type: 'steps', value: 5000 }), ok),
-    [['POST', '/api/health-data', [{ type: 'steps', value: 5000, date: '2026-10-24', source: 'zepp' }]]])
-  assert.deepEqual(await sent(entry('nada', {}), ok), [])
+test('envio: health vai como array com source zepp; tipo desconhecido é ignorado', async () => {
+  assert.deepEqual(await send(item('health', { type: 'steps', value: 5000 })),
+    [['POST', '/api/health-data', [{ type: 'steps', value: 5000, date: DAY, source: 'zepp' }]]])
+  assert.deepEqual(await send(item('nada', {})), [])
 })
 
-test('erro HTTP no envio rejeita', async () => {
+test('envio: erro HTTP rejeita', async () => {
   const { api } = await setup({ routes: { '/api/mood': { status: 503, body: '' } } })
-  await assert.rejects(api.sendEntry(entry('mood', { mood_value: 3 })), /HTTP 503/)
+  await assert.rejects(api.sendEntry(item('mood', { mood_value: 3 })), /HTTP 503/)
 })
 
-// Cobertura numa instância só (ver test/fixtures/api-sweep.mjs).
-test('cobertura: fetchToday e envios percorrem os ramos numa instância', async () => {
-  const settings = { ...S }
-  const Z = reset({ settings, routes: routes() })
-  await sweepApi(await load('app-side/api.js'), Z, settings)
+// ---- HTTP e credenciais ----
+
+test('erro HTTP leva a mensagem do servidor e o cabeçalho x-api-key vai em toda chamada', async () => {
+  const { Z, api } = await setup({ routes: {
+    '/x': { status: 401, body: JSON.stringify({ message: 'Unauthorized' }) },
+    '/y': { status: 400, body: JSON.stringify({ error: 'bad' }) },
+    '/z': { status: 500, body: '{oops' }
+  } })
+  await assert.rejects(api.call('GET', '/x'), /HTTP 401 - Unauthorized/)
+  await assert.rejects(api.call('GET', '/y'), /HTTP 400 - bad/)
+  await assert.rejects(api.call('GET', '/z'), /HTTP 500$/)
+  assert.equal(Z.fetched.at(-1).headers['x-api-key'], 'K')
 })
 
-test('calcVolumeMl converte unidades e tolera volume/unidade ausentes', async () => {
-  const { calcVolumeMl } = await load('app-side/api.js')
-  assert.equal(calcVolumeMl(1, 'L'), 1000)
-  assert.equal(calcVolumeMl(8, 'oz'), 237)
-  assert.equal(calcVolumeMl(8, 'fl oz'), 237)
-  assert.equal(calcVolumeMl(1, 'cup'), 240)
-  assert.equal(calcVolumeMl(5, 'ml', 300), 300)
-  assert.equal(calcVolumeMl(5, 'ml'), 5)
-  assert.equal(calcVolumeMl(undefined, undefined), 0)
-})
-
-test('erro HTTP extrai message, error ou string e tolera corpo inválido', async () => {
-  const cases = [
-    [{ status: 400, body: JSON.stringify({ message: 'm' }) }, /HTTP 400 - m/],
-    [{ status: 400, body: JSON.stringify({ error: 'e' }) }, /HTTP 400 - e/],
-    [{ status: 400, body: JSON.stringify('txt') }, /HTTP 400 - txt/],
-    [{ status: 400, body: '{ruim' }, /HTTP 400$/],
-    [{ status: 400, body: null }, /HTTP 400$/]
-  ]
-  for (const [route, re] of cases) {
-    const { api } = await setup({ routes: { '/x': route } })
-    await assert.rejects(api.call('GET', '/x'), re)
-  }
-})
-
-test('preferências de jejum usam padrões quando os campos faltam', async () => {
-  const cases = [
-    [{}, { fasting_type: '16:8', hours: 16 }],
-    [{ default_protocol: '14-10' }, { fasting_type: '14:10', hours: 14 }],
-    [{ default_protocol: 'x' }, { fasting_type: 'x', hours: 16 }]
-  ]
-  for (const [prefs, expected] of cases) {
-    const r = routes()
-    r['/api/fasting/preferences'] = prefs
-    const { api } = await setup({ routes: r })
-    assert.deepEqual((await api.fetchToday(NOW)).fastingPrefs, expected)
-  }
+test('credencial ausente, 4xx, corpo vazio e barra final', async () => {
+  let { Z, api } = await setup({ settings: {} })
+  await assert.rejects(api.call('GET', '/x'), /configure servidor/)
+  ;({ api, Z } = await setup({ routes: { '/a': { status: 401, body: '' }, '/b': { status: 204, body: '' }, '/c': { status: 200, body: '' }, '/x': {} } }))
+  await assert.rejects(api.call('GET', '/a'), /HTTP 401/)
+  assert.equal(await api.call('GET', '/b'), '')
+  assert.equal(await api.call('GET', '/c'), '')
+  await api.call('GET', '/x')
+  assert.equal(last(Z).url, 'https://sf.test/x')
 })

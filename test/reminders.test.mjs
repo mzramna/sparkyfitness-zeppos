@@ -82,10 +82,12 @@ test('cobertura: med_reminder percorre os ramos numa instância', async () => {
   const Z = reset()
   await load('app-service/med_reminder.js')
   const d = dose()
-  Z.storage.setItem('today', JSON.stringify({ doses: [d] }))
+  // O cache agora é por dia: a dose pertence a 2026-10-24 (scheduled_for da fixture).
+  const dayKey = { '2026-10-24': { date: '2026-10-24', doses: [d] } }
+  Z.storage.setItem('days', JSON.stringify(dayKey))
   Z.service.onInit(JSON.stringify(d))
-  Z.service.onInit(Z.notified[0].actions[0].param) // Tomei atualiza done no cache
-  assert.equal(JSON.parse(Z.storage.getItem('today')).doses[0].done, true)
+  Z.service.onInit(Z.notified[0].actions[0].param) // Tomei atualiza done no cache do dia da dose
+  assert.equal(JSON.parse(Z.storage.getItem('days'))['2026-10-24'].doses[0].done, true)
   Z.service.onInit(Z.notified[0].actions[1].param) // Pular
   Z.service.onInit('{x')
   Z.service.onInit(JSON.stringify({ dose_unit: 'mg' })) // sem label, com unidade
@@ -179,10 +181,36 @@ test('serviço: Adiar não reagenda dose já respondida nem cache sem doses', as
   const Z = reset()
   await load('app-service/med_reminder.js')
   const d = dose()
-  Z.storage.setItem('today', JSON.stringify({ doses: [{ ...d, done: true }] }))
+  const days = (v) => JSON.stringify({ '2026-10-24': v })
+  Z.storage.setItem('days', days({ date: '2026-10-24', doses: [{ ...d, done: true }] }))
   Z.service.onInit(JSON.stringify({ dose: d, status: 'snooze' }))
   assert.equal(Z.alarm._map.size, 0)
-  Z.storage.setItem('today', JSON.stringify({})) // cache antigo sem `doses`
+  Z.storage.setItem('days', days({ date: '2026-10-24' })) // dia sem `doses`
   Z.service.onInit(JSON.stringify({ dose: d, status: 'snooze' }))
   assert.equal(Z.alarm._map.size, 1)
+})
+
+// Última carga de app-service/med_reminder.js: a cobertura lê esta instância, então cobre
+// notificar, adiar (dia livre e dose já feita), tomar, pular e param inválido numa só página.
+test('cobertura: med_reminder notifica, adia, toma, pula e ignora param inválido', async () => {
+  const Z = reset()
+  await load('app-service/med_reminder.js')
+  const d = dose()
+  Z.service.onInit(JSON.stringify(d)) // disparo: notifica com as três ações
+  Z.service.onInit(Z.notified[0].actions[2].param) // adiar sem dia em cache: reagenda
+  assert.equal(Z.alarm._map.size, 1)
+  Z.storage.setItem('days', JSON.stringify({ '2026-10-24': { date: '2026-10-24', doses: [{ ...d, done: true }] } }))
+  Z.service.onInit(JSON.stringify({ dose: { ...d, scheduled_for: at(13) }, status: 'snooze' })) // outra dose: adia
+  const antes = Z.alarm._map.size
+  Z.service.onInit(JSON.stringify({ dose: d, status: 'snooze' })) // dose feita: não adia
+  assert.equal(Z.alarm._map.size, antes)
+  Z.service.onInit(Z.notified[0].actions[0].param) // tomar
+  Z.service.onInit(Z.notified[0].actions[1].param) // pular
+  Z.service.onInit('{x') // param inválido
+  Z.service.onInit(JSON.stringify({ dose_unit: 'mg' })) // sem label e com unidade
+  Z.service.onInit(JSON.stringify({})) // sem dose nem label: títulos padrão
+  assert.equal(Z.notified.at(-1).title, 'dash.meds')
+  assert.equal(Z.notified.at(-1).content, 'list.dose')
+  assert.equal(Z.calls.filter((c) => c[0] === 'exit').length, 9)
+  assert.equal(JSON.parse(Z.storage.getItem('queue')).length, 2)
 })

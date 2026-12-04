@@ -1,130 +1,133 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { reset, load } from './helpers.mjs'
-import { routes } from './fixtures/full-routes.mjs'
-import { sweepApi } from './fixtures/api-sweep.mjs'
+import { routes, sendRoutes, DAY } from './fixtures/full-routes.mjs'
 
 const S = { server: 'https://sf.test', apiKey: 'K' }
-const e = (id, type, data) => ({ id, type, data, ts: '2026-10-24T12:00:00.000Z', date: '2026-10-24', time: '09:00' })
+const PAST = '2026-10-20'
+const item = (id, type, data, { date = DAY, today = true } = {}) => ({ id, type, data, ts: '2026-10-24T12:00:00.000Z', date, time: '09:00', today })
+const urls = (Z) => Z.fetched.map((f) => f.url)
+const base = (extra = {}, settings = S, day = DAY) => reset({ settings, routes: { ...routes(day), ...sendRoutes(day), ...extra } })
+// Um único load: o relatório de cobertura lê a última instância carregada, e os caminhos do service
+// (fetch, settings) são lidos ao vivo de globalThis.__zos, então o mesmo objeto serve a todo reset().
+const first = reset({ settings: S })
+await load('app-side/index.js')
+const side = first.side
 const run = async (Z, method, params) => {
-  await load('app-side/index.js')
   let out
-  await Z.side.onRequest({ method, params }, (err, r) => { out = r })
+  await side.onRequest({ method, params }, (err, r) => { out = r })
   return out
 }
-// fetchToday usa a data real do aparelho: mapeia as rotas datadas para hoje.
-const today = () => new Date().toLocaleDateString('sv')
-const withToday = () => Object.fromEntries(Object.entries(routes()).map(([k, v]) =>
-  [k.replace(/2026-10-24/g, today()).replace('toDate=2026-10-25', `toDate=${new Date(Date.now() + 864e5).toLocaleDateString('sv')}`), v]))
 
-test('sync ok: envia na ordem e devolve synced + today', async () => {
-  const Z = reset({ settings: S, routes: { ...withToday(), '/api/mood': {}, '/api/v2/measurements/water-intake': {} } })
-  const r = await run(Z, 'sync', { entries: [e('1', 'mood', { mood_value: 3 }), e('2', 'water', { container_id: 3, change: 1 })] })
+test('sync ok: envia na ordem e devolve catálogo, dia, alarmes e sensorMode', async () => {
+  const Z = base()
+  const r = await run(Z, 'sync', { date: DAY, entries: [item('1', 'mood', { mood_value: 3 }), item('2', 'water', { container_id: 3, change: 1 })] })
   assert.deepEqual(r.synced, ['1', '2'])
   assert.equal(r.error, undefined)
-  assert.equal(r.today.water.ml, 750)
-  assert.deepEqual(Z.fetched.slice(0, 2).map((f) => f.url), ['https://sf.test/api/mood', 'https://sf.test/api/v2/measurements/water-intake'])
+  assert.deepEqual(urls(Z).slice(0, 2), ['https://sf.test/api/mood', 'https://sf.test/api/v2/measurements/water-intake'])
+  assert.equal(r.day.date, DAY)
+  assert.equal(r.day.water.ml, 750)
+  assert.equal(r.catalog.containers.length, 1)
+  assert.equal(r.catalog.sensorMode, 'health-connect')
+  assert.equal(r.alarms.length, 4) // hoje e amanhã
+  assert.equal(r.sensorMode, 'health-connect')
+})
+
+test('sync sem date lê o dia de hoje; sem params só atualiza', async () => {
+  const Z = base()
+  const r = await run(Z, 'sync', undefined)
+  assert.deepEqual(r.synced, [])
+  assert.equal(r.day.date, DAY)
+})
+
+test('sync de outro dia: devolve o dia pedido e envia com a data da fila', async () => {
+  const Z = reset({ settings: S, routes: { ...routes(PAST), ...sendRoutes(PAST) } })
+  const r = await run(Z, 'sync', { date: PAST, entries: [item('1', 'water', { container_id: 3, change: -1 }, { date: PAST, today: false })] })
+  assert.equal(r.day.date, PAST)
+  assert.equal(Z.fetched[0].body.entry_date, PAST)
+  assert.equal(Z.fetched[0].body.change_drinks, -1)
+  assert.ok(urls(Z).some((u) => u.includes(`/api/fasting/history/range/${PAST}/${PAST}`)))
 })
 
 test('falha no meio: para no primeiro erro, sem ler o resto', async () => {
   const Z = reset({ settings: S, routes: { '/api/mood': {}, '/api/v2/measurements/water-intake': { status: 500, body: '' } } })
-  const r = await run(Z, 'sync', { entries: [e('1', 'mood', { mood_value: 3 }), e('2', 'water', { container_id: 3, change: 1 }), e('3', 'mood', { mood_value: 1 })] })
+  const r = await run(Z, 'sync', { entries: [item('1', 'mood', { mood_value: 3 }), item('2', 'water', { container_id: 3, change: 1 }), item('3', 'mood', { mood_value: 1 })] })
   assert.deepEqual(r.synced, ['1'])
   assert.match(r.error, /HTTP 500/)
-  assert.equal(r.today, undefined)
+  assert.equal(r.day, undefined)
   assert.equal(Z.fetched.length, 2)
 })
 
-test('sem entradas só atualiza o dia; falha na leitura mantém synced', async () => {
-  let Z = reset({ settings: S, routes: withToday() })
-  let r = await run(Z, 'sync', {})
-  assert.deepEqual(r.synced, [])
-  assert.ok(r.today)
-  Z = reset({ settings: S, routes: { '/api/mood': {} } })
-  r = await run(Z, 'sync', { entries: [e('1', 'mood', { mood_value: 3 })] })
+test('falha na leitura depois do envio mantém os ids confirmados', async () => {
+  const Z = reset({ settings: S, routes: { '/api/mood': {} } })
+  const r = await run(Z, 'sync', { entries: [item('1', 'mood', { mood_value: 3 })] })
   assert.deepEqual(r.synced, ['1'])
   assert.match(r.error, /HTTP 404/)
+  assert.equal(r.sensorMode, 'health-connect')
 })
 
-test('método inválido e credencial ausente', async () => {
+test('lembretes sem rede não derrubam a sincronização', async () => {
+  const r0 = routes()
+  for (const k of Object.keys(r0)) if (/medications/.test(k)) delete r0[k]
+  const Z = reset({ settings: S, routes: { ...r0, ...sendRoutes() } })
+  const r = await run(Z, 'sync', { entries: [] })
+  assert.equal(r.error, undefined)
+  assert.deepEqual(r.alarms, [])
+  assert.equal(r.day.date, DAY)
+})
+
+test('método inválido e sem credenciais', async () => {
   let Z = reset({ settings: S })
   assert.deepEqual(await run(Z, 'outro'), { error: 'método inválido' })
   Z = reset({ settings: {} })
-  const r = await run(Z, 'sync', { entries: [e('1', 'mood', { mood_value: 3 })] })
+  const r = await run(Z, 'sync', { entries: [item('1', 'mood', { mood_value: 3 })] })
   assert.deepEqual(r.synced, [])
   assert.match(r.error, /configure servidor/)
-})
-
-test('método config devolve as preferências do celular sem chamar a rede', async () => {
-  const Z = reset({ settings: { ...S, snoozeMinutes: '30', sensorMode: 'direct' } })
-  const r = await run(Z, 'config')
-  assert.deepEqual(r, { config: { server: 'https://sf.test', apiKey: 'K', sensorMode: 'direct', snoozeMinutes: 30 } })
-  assert.deepEqual(Z.fetched, [])
-})
-
-test('config devolve o tempo de adiamento escolhido no celular (padrão 10)', async () => {
-  let Z = reset({ settings: S, routes: withToday() })
-  let r = await run(Z, 'sync', {})
-  assert.equal(r.config.snoozeMinutes, 10) // sem preferência salva
-
-  Z = reset({ settings: { ...S, snoozeMinutes: '15' }, routes: withToday() })
-  r = await run(Z, 'sync', {})
-  assert.equal(r.config.snoozeMinutes, 15)
-
-  // Mesma faixa 1..60 do relógio (utils/snooze.js): fora dela volta ao padrão.
-  Z = reset({ settings: { ...S, snoozeMinutes: '999' }, routes: withToday() })
-  r = await run(Z, 'sync', {})
-  assert.equal(r.config.snoozeMinutes, 10)
-})
-
-test('sensorMode: padrão health-connect sem valor salvo, vai no today e na resposta', async () => {
-  const Z = reset({ settings: S, routes: withToday() })
-  const r = await run(Z, 'sync', {})
   assert.equal(r.sensorMode, 'health-connect')
-  assert.equal(r.today.sensorMode, 'health-connect')
+})
+
+test('day: devolve o dia pedido e erros como {error}', async () => {
+  let Z = reset({ settings: S, routes: routes(PAST) })
+  const r = await run(Z, 'day', { date: PAST })
+  assert.equal(r.day.date, PAST)
+  assert.deepEqual(Object.keys(r), ['day'])
+  assert.deepEqual(await run(reset({ settings: S, routes: routes() }), 'day', { date: 'amanhã' }), { error: 'data inválida' })
+  assert.deepEqual(await run(reset({ settings: S, routes: routes() }), 'day', undefined), { error: 'data inválida' })
+  Z = reset({ settings: S, routes: { ...routes(), [`/api/daily-summary?date=${DAY}`]: { status: 500, body: '' } } })
+  assert.match((await run(Z, 'day', { date: DAY })).error, /HTTP 500/)
+  Z = reset({ settings: {}, routes: routes() })
+  assert.match((await run(Z, 'day', { date: DAY })).error, /configure servidor/)
+})
+
+test('sensorMode: direct vem na resposta e no catálogo', async () => {
+  const Z = base({}, { ...S, sensorMode: 'direct' })
+  const r = await run(Z, 'sync', { entries: [] })
+  assert.equal(r.sensorMode, 'direct')
+  assert.equal(r.catalog.sensorMode, 'direct')
 })
 
 test('modo health-connect: health não é enviado, mas o id entra em synced; demais tipos passam', async () => {
-  const Z = reset({ settings: S, routes: { ...withToday(), '/api/mood': {}, '/api/v2/measurements/water-intake': {} } })
-  const r = await run(Z, 'sync', { entries: [e('1', 'mood', { mood_value: 3 }), e('2', 'health', { type: 'steps', value: 4200 }),
-    e('3', 'water', { container_id: 3, change: 1 }), e('4', 'health', { type: 'SleepSession', value: 420 })] })
+  const Z = base({ '/api/mood': {} })
+  const r = await run(Z, 'sync', { entries: [item('1', 'mood', { mood_value: 3 }), item('2', 'health', { type: 'steps', value: 4200 }),
+    item('3', 'water', { container_id: 3, change: 1 }), item('4', 'health', { type: 'SleepSession', value: 420 })] })
   assert.deepEqual(r.synced, ['1', '2', '3', '4'])
-  assert.equal(Z.fetched.filter((f) => f.url.includes('/api/health-data')).length, 0)
-  assert.deepEqual(Z.fetched.slice(0, 2).map((f) => f.url), ['https://sf.test/api/mood', 'https://sf.test/api/v2/measurements/water-intake'])
+  assert.equal(urls(Z).filter((u) => u.includes('/api/health-data')).length, 0)
+  assert.deepEqual(urls(Z).slice(0, 2), ['https://sf.test/api/mood', 'https://sf.test/api/v2/measurements/water-intake'])
   assert.equal(r.sensorMode, 'health-connect')
 })
 
-test('modo direct: health é enviado com source zepp e sensorMode volta direct', async () => {
-  const Z = reset({ settings: { ...S, sensorMode: 'direct' }, routes: { ...withToday(), '/api/health-data': {} } })
-  const r = await run(Z, 'sync', { entries: [e('1', 'health', { type: 'steps', value: 4200 })] })
+test('modo direct: health é enviado com source zepp', async () => {
+  const Z = base({}, { ...S, sensorMode: 'direct' })
+  const r = await run(Z, 'sync', { entries: [item('1', 'health', { type: 'steps', value: 4200 })] })
   assert.deepEqual(r.synced, ['1'])
-  assert.deepEqual(Z.fetched[0].body, [{ type: 'steps', value: 4200, date: '2026-10-24', source: 'zepp' }])
+  assert.deepEqual(Z.fetched[0].body, [{ type: 'steps', value: 4200, date: DAY, source: 'zepp' }])
   assert.equal(r.sensorMode, 'direct')
-  assert.equal(r.today.sensorMode, 'direct')
 })
 
 test('erro na sincronização também devolve sensorMode', async () => {
   const Z = reset({ settings: { ...S, sensorMode: 'direct' }, routes: { '/api/mood': {}, '/api/v2/measurements/water-intake': { status: 500, body: '' } } })
-  const r = await run(Z, 'sync', { entries: [e('1', 'mood', { mood_value: 3 }), e('2', 'water', { container_id: 3, change: 1 })] })
+  const r = await run(Z, 'sync', { entries: [item('1', 'mood', { mood_value: 3 }), item('2', 'water', { container_id: 3, change: 1 })] })
   assert.deepEqual(r.synced, ['1'])
   assert.match(r.error, /HTTP 500/)
   assert.equal(r.sensorMode, 'direct')
-})
-
-// Mesmo motivo do teste de cobertura em api.test.mjs: o relatório lê só a última instância carregada.
-test('cobertura: onRequest percorre os ramos numa instância', async () => {
-  const settings = { ...S }
-  const Z = reset({ settings, routes: { ...withToday(), '/api/mood': {}, '/api/v2/measurements/water-intake': {} } })
-  await load('app-side/index.js')
-  const req = async (method, params) => { let out; await Z.side.onRequest({ method, params }, (_, r) => { out = r }); return out }
-  assert.deepEqual((await req('sync', undefined)).synced, []) // sem params
-  assert.deepEqual((await req('sync', { entries: [e('1', 'mood', { mood_value: 3 })] })).synced, ['1'])
-  Z.routes = { '/api/mood': {}, '/api/v2/measurements/water-intake': { status: 500, body: '' } }
-  assert.match((await req('sync', { entries: [e('2', 'water', { container_id: 3, change: 1 })] })).error, /HTTP 500/)
-  assert.deepEqual(await req('outro'), { error: 'método inválido' })
-  settings.server = ''
-  assert.match((await req('sync', { entries: [] })).error, /configure servidor/)
-  // api.js/doses.js: a última instância carregada é a que o relatório mostra
-  settings.server = 'https://sf.test'
-  await sweepApi(await load('app-side/api.js'), Z, settings)
 })

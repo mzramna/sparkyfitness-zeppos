@@ -1,5 +1,6 @@
 import { BaseSideService, settingsLib } from '@zeppos/zml/base-side'
-import { fetchToday, sendEntry } from './api'
+import { fetchCatalog, fetchDay, fetchAlarms, sendEntry } from './api'
+import { dayStr } from './doses'
 import { clampSnooze } from '../utils/snooze'
 
 // Preferências da página de configurações do app no celular. No sync Wi-Fi o relógio não
@@ -15,19 +16,33 @@ const readConfig = () => ({
 AppSideService(BaseSideService({
   async onRequest(req, res) {
     const config = readConfig()
+    const params = req.params || {}
     if (req.method === 'config') return res(null, { config })
+    if (req.method === 'day') {
+      try {
+        res(null, { day: await fetchDay(params.date) })
+      } catch (err) {
+        res(null, { error: err.message })
+      }
+      return
+    }
     if (req.method !== 'sync') return res(null, { error: 'método inválido' })
     const sensorMode = config.sensorMode
     const synced = []
     try {
-      for (const e of (req.params && req.params.entries) || []) {
+      for (const e of params.entries || []) {
         // Fora do modo direto, 'health' fica no Health Connect: não envia, mas confirma o id para o relógio descartar.
         if (e.type !== 'health' || sensorMode === 'direct') await sendEntry(e)
         synced.push(e.id)
       }
-      const today = await fetchToday()
-      today.sensorMode = sensorMode
-      res(null, { synced, today, sensorMode, config })
+      res(null, {
+        synced,
+        catalog: await fetchCatalog(),
+        day: await fetchDay(params.date || dayStr(new Date())),
+        alarms: await fetchAlarms(),
+        sensorMode,
+        config
+      })
     } catch (err) {
       res(null, { synced, error: err.message, sensorMode, config })
     }

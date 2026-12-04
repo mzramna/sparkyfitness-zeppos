@@ -1,0 +1,10 @@
+{
+  "containers": [{ "id": 3, "name": "Copo", "volume": 250, "unit": "ml", "volume_ml": 250, "is_primary": true }],
+  "medications": [{ "id": "m3", "name": "Ibuprofeno", "dose_amount": 400, "dose_unit": "mg" }],
+  "mealTypes": [{ "id": "b", "name": "Café" }],
+  "foods": [{ "food_id": "f1", "name": "Arroz", "variant_id": "v1", "quantity": 100, "unit": "g" }],
+  "symptoms": [{ "id": "y1", "name": "Dor de cabeça" }],
+  "flowLevels": ["none", "spotting", "light", "medium", "heavy"],
+  "fastingPrefs": { "fasting_type": "16:8", "hours": 16 },
+  "sensorMode": "health-connect"
+}

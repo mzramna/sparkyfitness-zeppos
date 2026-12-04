@@ -206,10 +206,88 @@ msgid "oral.done"
 msgstr "Concluir"
 
 msgid "oral.none"
-msgstr "Nenhuma escovação hoje"
+msgstr "Sem escovação neste dia"
 
 msgid "oral.count"
 msgstr "Hoje"
 
 msgid "oral.hint"
 msgstr "Escove por 2 minutos; o registro só é enviado ao concluir."
+
+msgid "dash.loading"
+msgstr "Carregando..."
+
+msgid "dash.noDay"
+msgstr "sem dados deste dia, sincronize"
+
+msgid "day.fri"
+msgstr "Sex"
+
+msgid "day.mon"
+msgstr "Seg"
+
+msgid "day.sat"
+msgstr "Sáb"
+
+msgid "day.sun"
+msgstr "Dom"
+
+msgid "day.thu"
+msgstr "Qui"
+
+msgid "day.today"
+msgstr "Hoje"
+
+msgid "day.tomorrow"
+msgstr "Amanhã"
+
+msgid "day.tue"
+msgstr "Ter"
+
+msgid "day.wed"
+msgstr "Qua"
+
+msgid "day.yesterday"
+msgstr "Ontem"
+
+msgid "fast.none"
+msgstr "Sem jejum neste dia"
+
+msgid "month.apr"
+msgstr "abr"
+
+msgid "month.aug"
+msgstr "ago"
+
+msgid "month.dec"
+msgstr "dez"
+
+msgid "month.feb"
+msgstr "fev"
+
+msgid "month.jan"
+msgstr "jan"
+
+msgid "month.jul"
+msgstr "jul"
+
+msgid "month.jun"
+msgstr "jun"
+
+msgid "month.mar"
+msgstr "mar"
+
+msgid "month.may"
+msgstr "mai"
+
+msgid "month.nov"
+msgstr "nov"
+
+msgid "month.oct"
+msgstr "out"
+
+msgid "month.sep"
+msgstr "set"
+
+msgid "oral.onlyToday"
+msgstr "A escovação só é registrada hoje"

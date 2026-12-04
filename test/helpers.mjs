@@ -16,37 +16,30 @@ export function load(entry, stubs = {}) {
   const url = pathToFileURL(abs(entry)).href
   const hasStubs = Object.keys(stubs).length > 0
   if (!hasStubs && !REGISTERS.test(readFileSync(abs(entry), 'utf8'))) return import(url)
-  if (!hasStubs) return loadOnce(url)
   const dir = mkdtempSync(join(tmpdir(), 'zos-stubs-'))
   for (const [name, src] of Object.entries(stubs)) writeFileSync(join(dir, `${name}.js`), src)
   const q = new URLSearchParams({ r: String(++n), stubs: hasStubs ? pathToFileURL(dir).href.replace('file://', '') : '' })
   return import(`${url}?${q}`)
 }
 
-// Sem stubs: importa o módulo uma única vez (sem ?r=N) e re-registra uma cópia da definição
-// a cada load — evita que a cobertura do Node some várias instâncias do mesmo arquivo.
-const KEYS = ['page', 'app', 'side', 'service', 'setting']
-const cache = new Map()
-async function loadOnce(url) {
-  const Z = globalThis.__zos
-  if (!cache.has(url)) {
-    const before = Object.fromEntries(KEYS.map((k) => [k, Z[k]]))
-    const mod = await import(url)
-    const key = KEYS.find((k) => Z[k] !== before[k])
-    cache.set(url, { mod, key, def: key ? Z[key] : undefined })
-  }
-  const { mod, key, def } = cache.get(url)
-  if (key) Z[key] = { ...def }
-  return mod
-}
-
 // Estado fake novo a cada teste. Páginas/serviços registram-se via Page()/AppSideService()/AppService().
-export function reset({ settings = {}, routes = {}, sensors = {} } = {}) {
+// Relógio falso: `new Date()` e `Date.now()` devolvem Z.clock.ms. Nenhum teste lê o relógio real.
+// Padrão fixo (24/10/2026 10:00 local) para as fixtures de data continuarem válidas; passe `now` para outro instante.
+const RealDate = Date
+const DEFAULT_NOW = new RealDate(2026, 9, 24, 10, 0)
+
+export function reset({ settings = {}, routes = {}, sensors = {}, now = DEFAULT_NOW } = {}) {
+  const clock = { ms: new RealDate(now).getTime(), advance(ms) { clock.ms += ms }, set(d) { clock.ms = new RealDate(d).getTime() } }
+  globalThis.Date = class extends RealDate {
+    constructor(...a) { if (a.length === 0) super(clock.ms); else super(...a) }
+    static now() { return clock.ms }
+  }
   const store = new Map()
   const widgets = []
   const alarms = new Map()
   let nextAlarm = 1
   const Z = {
+    clock,
     calls: [],
     storage: { getItem: (k, d) => (store.has(k) ? store.get(k) : d), setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k), _map: store },
     ui: {
@@ -61,7 +54,7 @@ export function reset({ settings = {}, routes = {}, sensors = {} } = {}) {
       deleteWidget(w) { const i = widgets.indexOf(w); if (i >= 0) widgets.splice(i, 1) }
     },
     widgets,
-    sensors: Object.fromEntries(['Step', 'Calorie', 'HeartRate', 'Sleep', 'Distance', 'BloodOxygen', 'Stress'].map((n) => [n, class {
+    sensors: Object.fromEntries(['Step', 'Calorie', 'HeartRate', 'Sleep'].map((n) => [n, class {
       constructor() { if (!(n in sensors)) throw new Error(`${n} indisponível`); Object.assign(this, sensors[n]) }
     }])),
     alarm: { set: (o) => { const id = nextAlarm++; alarms.set(id, o); return id }, cancel: (id) => alarms.delete(id), _map: alarms },
@@ -90,10 +83,7 @@ export function reset({ settings = {}, routes = {}, sensors = {} } = {}) {
 
 // Encontra widget por texto e dispara o clique.
 export function tap(Z, text) {
-  const w = Z.widgets.find((x) =>
-    text instanceof RegExp ? text.test(x.props.text) :
-    (x.props.text === text || String(x.props.text).startsWith(text) || String(x.props.text).includes(text))
-  )
+  const w = Z.widgets.find((x) => x.props.text === text || String(x.props.text).startsWith(text))
   if (!w) throw new Error(`widget "${text}" não encontrado: ${Z.widgets.map((x) => x.props.text).filter(Boolean).join(' | ')}`)
   ;(w.props.click_func || w.props.on_CLICK_UP)(w)
   return w

@@ -1,14 +1,22 @@
+// Sync direto por Wi-Fi: o relógio fala com o servidor sem passar pelo app-side.
+// Mesmas rotas e mesmo formato de resposta do app-side/api.js (Catalog + Day + alarmes);
+// a duplicação é por design: aqui usa globalThis.fetch, lá o fetch/settingsLib do celular.
 import { localStorage } from '@zos/storage'
 import { dueDoses } from '../app-side/doses'
+import { todayStr } from './queue'
 
+const SOURCE = 'zepp'
 const FLOW_LEVELS = ['none', 'spotting', 'light', 'medium', 'heavy']
+const MAX_FOODS = 30
+const DAY = /^\d{4}-\d{2}-\d{2}$/
+const MEDS_PATH = '/api/v2/medications?activeOnly=true'
+const MOOD_V2 = { 'X-Mood-Model-Version': '2' } // sem o header o servidor devolve só um humor por dia
 
 const hhmmOf = (iso) => {
   const d = new Date(iso)
   return Number.isNaN(d.getTime()) ? null
     : `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
-const MAX_FOODS = 30
 
 // GET /generic-health/samples devolve uma linha por dia/fonte com `samples`; a
 // última leitura é a de maior `t`. O servidor guarda em mmol/L e a unidade
@@ -55,20 +63,140 @@ function calcVolumeMl(volume, unit, volume_ml) {
   return Math.round(Number(volume_ml ?? volume) || 0)
 }
 
-export async function directSync(entries = []) {
+const macro = (entries, k) => Math.round((entries || []).reduce((s, e) => s + (e[k] || 0) * e.quantity / (e.serving_size || 1), 0))
+const opt = (p, fallback) => p.catch(() => fallback)
+const fastingOf = (f) => (f ? { start_time: f.start_time, target_end_time: f.target_end_time, fasting_type: f.fasting_type, status: f.status } : null)
+
+async function fetchCatalog(call, sensorMode) {
+  const [containers, meds, mealTypes, favs, foods, symptoms, prefs] = await Promise.all([
+    call('GET', '/api/water-containers'),
+    opt(call('GET', MEDS_PATH), []),
+    opt(call('GET', '/api/meal-types'), []),
+    opt(call('GET', '/api/favorites'), {}),
+    opt(call('GET', '/api/foods'), {}),
+    opt(call('GET', '/api/v2/symptoms/custom'), []),
+    opt(call('GET', '/api/fasting/preferences'), null)
+  ])
+  const seen = new Set()
+  const foodList = [...((favs || {}).favoriteFoods || []), ...((foods || {}).recentFoods || []), ...((foods || {}).topFoods || [])]
+    .filter((f) => f.default_variant && !seen.has(f.id) && seen.add(f.id)).slice(0, MAX_FOODS)
+    .map((f) => ({ food_id: f.id, name: f.name, variant_id: f.default_variant.id,
+      quantity: f.default_variant.serving_size, unit: f.default_variant.serving_unit }))
+  return {
+    containers: (containers || []).map((c) => ({
+      id: c.id, name: c.name, volume: Number(c.volume), unit: c.unit,
+      volume_ml: calcVolumeMl(c.volume, c.unit, c.volume_ml), is_primary: c.is_primary
+    })),
+    medications: (meds || []).map((m) => ({
+      id: m.id, name: m.name,
+      dose_amount: m.dose_amount ?? m.strength_value ?? null, dose_unit: m.dose_unit ?? m.strength_unit ?? null
+    })),
+    mealTypes: (mealTypes || []).filter((m) => m.is_visible !== false).map(({ id, name }) => ({ id, name })),
+    foods: foodList,
+    symptoms: (symptoms || []).filter((s) => !s.is_archived).map((s) => ({ id: s.id, name: s.display_name || s.name })),
+    flowLevels: FLOW_LEVELS,
+    fastingPrefs: prefs ? {
+      fasting_type: (prefs.default_protocol || '16:8').replace('-', ':'),
+      hours: Number(prefs.target_fasting_hours) || Number(String(prefs.default_protocol || '').split(/[-:]/)[0]) || 16
+    } : null,
+    sensorMode
+  }
+}
+
+async function fetchDay(call, date) {
+  if (!DAY.test(date)) throw new Error('data inválida')
+  const isToday = date === todayStr()
+  const [summary, meds, entries, cycle, mood, symptoms, fast, glucose, userPrefs, weight, oral] = await Promise.all([
+    call('GET', `/api/daily-summary?date=${date}`),
+    opt(call('GET', MEDS_PATH), []),
+    opt(call('GET', `/api/v2/medications/entries?fromDate=${date}&toDate=${date}`), []),
+    opt(call('GET', `/api/v2/cycle/overview?date=${date}`), null),
+    opt(call('GET', `/api/mood?startDate=${date}&endDate=${date}`, undefined, MOOD_V2), []),
+    opt(call('GET', `/api/v2/symptoms/entries?fromDate=${date}&toDate=${date}`), []),
+    isToday
+      ? opt(call('GET', '/api/fasting/current'), null)
+      : opt(call('GET', `/api/fasting/history/range/${date}/${date}`), []).then((logs) => logs[0] || null),
+    opt(call('GET', `/api/generic-health/samples?metric=blood_glucose&startDate=${date}&endDate=${date}`), null),
+    opt(call('GET', '/api/user-preferences'), null),
+    opt(call('GET', `/api/measurements/check-in/latest-on-or-before-date?date=${date}`), null),
+    opt(call('GET', `/api/v2/oral-care/day-summary?date=${date}`), null)
+  ])
+  const goals = (summary && summary.goals) || {}
+  const adj = (summary && summary.adjustedGoals) || {}
+  const cb = (summary && summary.calorieBalance) || {}
+  const fe = (summary && summary.foodEntries) || []
+  const cur = (Array.isArray(mood) ? mood : []).find((m) => m.mood_value != null)
+  const symMap = new Map()
+  for (const s of (Array.isArray(symptoms) ? symptoms : [])) symMap.set(s.symptom_id ?? s.symptom_name_snapshot, { id: s.symptom_id, name: s.symptom_name_snapshot })
+  const w = Array.isArray(weight) ? weight[0] : weight
+  return {
+    date,
+    fetched_at: new Date().toISOString(),
+    calories: {
+      eaten: Math.round(Number(cb.eaten) || 0),
+      burned: Math.round(Number(cb.burned) || 0),
+      goal: Math.round(Number(adj.calories ?? goals.calories) || 0),
+      remaining: adj.calories != null
+        ? Math.round(Number(adj.calories) - ((Number(cb.eaten) || 0) - (Number(cb.burned) || 0)))
+        : Math.round(Number(cb.remaining) || 0)
+    },
+    macros: {
+      protein: { value: macro(fe, 'protein'), goal: Math.round(Number(adj.protein ?? goals.protein) || 0) },
+      carbs: { value: macro(fe, 'carbs'), goal: Math.round(Number(adj.carbs ?? goals.carbs) || 0) },
+      fat: { value: macro(fe, 'fat'), goal: Math.round(Number(adj.fat ?? goals.fat) || 0) },
+      fiber: { value: macro(fe, 'dietary_fiber'), goal: Math.round(Number(goals.dietary_fiber) || 0) }
+    },
+    water: { ml: Math.round(Number(summary.waterIntake) || 0), goal_ml: Math.round(Number(adj.water_goal_ml ?? goals.water_goal_ml) || 0) },
+    doses: dueDoses(meds || [], entries || [], date),
+    cycle: cycle && cycle.settings ? { phase: cycle.phase, cycleDay: cycle.cycleDay,
+      flow: (cycle.log && cycle.log.flow_level) || null, isLate: isToday && !!(cycle.late && cycle.late.isLate) } : null,
+    mood: cur ? Math.min(5, Math.max(1, Math.round((Number(cur.mood_value) + 10) / 20))) : null,
+    symptoms: [...symMap.values()],
+    fasting: fastingOf(fast),
+    glucose: lastGlucose(glucose, userPrefs && userPrefs.default_glucose_unit),
+    weight: !w || w.weight == null ? null : (() => {
+      const value = Number(w.weight)
+      return { value: w.entry_date === date ? value : null, date: w.entry_date || null, last: value }
+    })(),
+    oral: oral && oral.settings ? {
+      count: Number(oral.brushing_count) || 0,
+      last_at: oral.sessions && oral.sessions.length
+        ? hhmmOf(oral.sessions[oral.sessions.length - 1].end_time || oral.sessions[oral.sessions.length - 1].start_time)
+        : null
+    } : null
+  }
+}
+
+async function fetchAlarms(call, now) {
+  const pad = (n) => String(n).padStart(2, '0')
+  const str = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+  const today = str(now)
+  const tomorrow = str(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1))
+  const [meds, entries] = await Promise.all([
+    opt(call('GET', MEDS_PATH), []),
+    opt(call('GET', `/api/v2/medications/entries?fromDate=${today}&toDate=${tomorrow}`), [])
+  ])
+  return [...dueDoses(meds, entries, today), ...dueDoses(meds, entries, tomorrow)]
+}
+
+// Em outro dia o servidor carimbaria o instante do envio; meio-dia do dia escolhido mantém o registro no dia certo.
+const noon = (day) => new Date(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)), 12).toISOString()
+
+export async function directSync(entries = [], date = todayStr()) {
   const cfg = loadConfig()
   const server = (cfg.server || '').replace(/\/+$/, '')
   const key = cfg.apiKey || ''
   if (!server || !key) throw new Error('config ausente')
 
-  const call = async (method, path, body) => {
+  const call = async (method, path, body, headers = {}) => {
     const res = await globalThis.fetch({
       url: server + path,
       method,
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${key}`,
-        'x-api-key': key
+        'x-api-key': key,
+        ...headers
       },
       body: body ? JSON.stringify(body) : undefined
     })
@@ -90,9 +218,7 @@ export async function directSync(entries = []) {
     if (e.type !== 'health' || sensorMode === 'direct') {
       if (e.type === 'water') {
         await call('POST', '/api/v2/measurements/water-intake', {
-          entry_date: e.date,
-          change_drinks: e.data.change,
-          container_id: e.data.container_id
+          entry_date: e.date, change_drinks: e.data.change, container_id: e.data.container_id
         })
       } else if (e.type === 'meds') {
         const d = e.data
@@ -102,19 +228,19 @@ export async function directSync(entries = []) {
           status: scheduled ? d.status : 'prn_taken',
           schedule_id: scheduled ? d.schedule_id : null,
           scheduled_for: scheduled ? d.scheduled_for : null,
-          taken_at: e.ts,
+          taken_at: e.today ? e.ts : noon(e.date),
           entry_date: e.date,
           dose_amount_snapshot: d.dose_amount ?? null,
           dose_unit_snapshot: d.dose_unit ?? null,
-          source: 'zepp'
+          source: SOURCE
         })
       } else if (e.type === 'cycle') {
         await call('PUT', `/api/v2/cycle/logs/${e.date}`, { flow_level: e.data.flow_level })
       } else if (e.type === 'food') {
         const { name, ...d } = e.data
-        await call('POST', '/api/food-entries/', { ...d, entry_date: e.date, entry_time: e.time })
+        await call('POST', '/api/food-entries/', { ...d, entry_date: e.date, entry_time: e.today ? e.time : undefined })
       } else if (e.type === 'mood') {
-        await call('POST', '/api/mood', { mood_value: e.data.mood_value, entry_date: e.date })
+        await call('POST', '/api/mood', { mood_value: e.data.mood_value * 20 - 10, entry_date: e.date })
       } else if (e.type === 'weight') {
         await call('POST', '/api/measurements/check-in', { entry_date: e.date, weight: e.data.weight_kg })
       } else if (e.type === 'oral') {
@@ -129,127 +255,30 @@ export async function directSync(entries = []) {
           symptom_id: e.data.symptom_id,
           symptom_name_snapshot: e.data.name,
           entry_date: e.date,
-          logged_at: e.ts,
-          source: 'zepp',
+          logged_at: e.today ? e.ts : noon(e.date),
+          source: SOURCE,
           ...(e.data.severity != null ? { severity: e.data.severity } : {})
         })
       } else if (e.type === 'fast_start') {
         await call('POST', '/api/fasting/start', {
-          start_time: e.ts,
-          target_end_time: e.data.target_end_time,
-          fasting_type: e.data.fasting_type
+          start_time: e.ts, target_end_time: e.data.target_end_time, fasting_type: e.data.fasting_type
         })
       } else if (e.type === 'fast_end') {
         const cur = await call('GET', '/api/fasting/current').catch(() => null)
         if (cur) await call('POST', '/api/fasting/end', { id: cur.id, start_time: cur.start_time, end_time: e.ts })
       } else if (e.type === 'health') {
-        await call('POST', '/api/health-data', [{ ...e.data, date: e.date, source: 'zepp' }])
+        await call('POST', '/api/health-data', [{ ...e.data, date: e.date, source: SOURCE }])
       }
     }
     synced.push(e.id)
   }
 
   const now = new Date()
-  const pad = (n) => String(n).padStart(2, '0')
-  const date = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
-  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
-  const nextDate = `${next.getFullYear()}-${pad(next.getMonth() + 1)}-${pad(next.getDate())}`
-
-  const opt = (p, fallback) => p.catch(() => fallback)
-
-  // Mesmos endpoints do app-side (app-side/api.js): o cache gravado pelo sync Wi-Fi
-  // precisa da mesma resposta, senão doses/ciclo/alimentos somem e os alarmes são cancelados.
-  const [summary, containers, meds, medEntries, cycle, fastingCurrent, fastingPrefs, symptoms, favs, foods, mealTypes, glucose, userPrefs, weight, oral] = await Promise.all([
-    call('GET', `/api/daily-summary?date=${date}`),
-    call('GET', '/api/water-containers'),
-    opt(call('GET', '/api/v2/medications?activeOnly=true'), []),
-    opt(call('GET', `/api/v2/medications/entries?fromDate=${date}&toDate=${nextDate}`), []),
-    opt(call('GET', `/api/v2/cycle/overview?date=${date}`), null),
-    opt(call('GET', '/api/fasting/current'), null),
-    opt(call('GET', '/api/fasting/preferences'), null),
-    opt(call('GET', '/api/v2/symptoms/custom'), []),
-    opt(call('GET', '/api/favorites'), {}),
-    opt(call('GET', '/api/foods'), {}),
-    opt(call('GET', '/api/meal-types'), []),
-    opt(call('GET', `/api/generic-health/samples?metric=blood_glucose&startDate=${date}&endDate=${date}`), null),
-    opt(call('GET', '/api/user-preferences'), null),
-    opt(call('GET', `/api/measurements/check-in/latest-on-or-before-date?date=${date}`), null),
-    opt(call('GET', `/api/v2/oral-care/day-summary?date=${date}`), null)
+  const [catalog, day, alarms] = await Promise.all([
+    fetchCatalog(call, sensorMode),
+    fetchDay(call, date),
+    fetchAlarms(call, now)
   ])
 
-  const goals = summary.goals || {}
-  const cb = summary.calorieBalance || {}
-  const fe = summary.foodEntries || []
-  const macro = (k) => Math.round(fe.reduce((s, x) => s + (x[k] || 0) * x.quantity / (x.serving_size || 1), 0))
-  const seen = new Set()
-  const foodList = [...((favs || {}).favoriteFoods || []), ...((foods || {}).recentFoods || []), ...((foods || {}).topFoods || [])]
-    .filter((f) => f.default_variant && !seen.has(f.id) && seen.add(f.id)).slice(0, MAX_FOODS)
-    .map((f) => ({ food_id: f.id, name: f.name, variant_id: f.default_variant.id,
-      quantity: f.default_variant.serving_size, unit: f.default_variant.serving_unit }))
-
-  const today = {
-    date,
-    sensorMode,
-    calories: {
-      eaten: Math.round(Number(cb.eaten) || 0),
-      burned: Math.round(Number(cb.burned) || 0),
-      remaining: Math.round(Number(cb.remaining) || 0),
-      goal: Math.round(Number(cb.goal ?? goals.calories) || 0)
-    },
-    macros: {
-      protein: { value: macro('protein'), goal: Math.round(Number(goals.protein) || 0) },
-      carbs: { value: macro('carbs'), goal: Math.round(Number(goals.carbs) || 0) },
-      fat: { value: macro('fat'), goal: Math.round(Number(goals.fat) || 0) },
-      fiber: { value: macro('dietary_fiber'), goal: Math.round(Number(goals.dietary_fiber) || 0) }
-    },
-    water: {
-      ml: Math.round(Number(summary.waterIntake) || 0),
-      goal_ml: Math.round(Number(goals.water_goal_ml) || 0)
-    },
-    containers: (containers || []).map((c) => ({
-      id: c.id,
-      name: c.name,
-      volume: Number(c.volume),
-      unit: c.unit,
-      volume_ml: calcVolumeMl(c.volume, c.unit, c.volume_ml),
-      is_primary: c.is_primary
-    })),
-    doses: dueDoses(meds || [], medEntries || [], now),
-    medications: (meds || []).map((m) => ({
-      id: m.id,
-      name: m.name,
-      dose_amount: m.dose_amount ?? m.strength_value ?? null,
-      dose_unit: m.dose_unit ?? m.strength_unit ?? null
-    })),
-    cycle: cycle && cycle.settings ? { phase: cycle.phase, cycleDay: cycle.cycleDay, isLate: !!(cycle.late && cycle.late.isLate) } : null,
-    flowLevels: FLOW_LEVELS,
-    fasting: fastingCurrent ? {
-      start_time: fastingCurrent.start_time,
-      target_end_time: fastingCurrent.target_end_time,
-      fasting_type: fastingCurrent.fasting_type,
-      status: fastingCurrent.status
-    } : null,
-    fastingPrefs: fastingPrefs ? {
-      fasting_type: (fastingPrefs.default_protocol || '16:8').replace('-', ':'),
-      hours: Number(fastingPrefs.target_fasting_hours) || Number(String(fastingPrefs.default_protocol || '').split(/[-:]/)[0]) || 16
-    } : null,
-    symptoms: (symptoms || []).filter((s) => !s.is_archived).map((s) => ({ id: s.id, name: s.display_name || s.name })),
-    foods: foodList,
-    mealTypes: (mealTypes || []).filter((m) => m.is_visible !== false).map(({ id, name }) => ({ id, name })),
-    weight: (() => {
-      const w = Array.isArray(weight) ? weight[0] : weight
-      if (!w || w.weight == null) return null
-      const value = Number(w.weight)
-      return { value: w.entry_date === date ? value : null, date: w.entry_date || null, last: value }
-    })(),
-    glucose: lastGlucose(glucose, userPrefs && userPrefs.default_glucose_unit),
-    oral: oral && oral.settings ? {
-      count: Number(oral.brushing_count) || 0,
-      last_at: oral.sessions && oral.sessions.length
-        ? hhmmOf(oral.sessions[oral.sessions.length - 1].end_time || oral.sessions[oral.sessions.length - 1].start_time)
-        : null
-    } : null
-  }
-
-  return { synced, today, sensorMode, config: cfg }
+  return { synced, catalog, day, alarms, sensorMode, config: cfg }
 }

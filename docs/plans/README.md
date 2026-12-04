@@ -31,6 +31,7 @@ tabela abaixo cita o arquivo pelo nome — os planos ainda não abertos não exi
 | `oral-care-brushing.md` | Timer de escovação + registro de cuidado bucal | v1.12.1 — `feat(oral-care): oral care tracking, brushing timer, reports, and sync` (#3474) | `feat/oral-care-brushing` | implementado |
 | `weight-checkin.md` | Peso do dia no relógio | v1.10 — `feat(goals): support weekly weight change targets` (#3067) / check-in de medidas | `feat/weight-checkin` | implementado |
 | `glucose-tile.md` | Última glicemia (CGM) no dashboard | v1.12.1 — `feat: add glucose timelines and saved display units +glucos CGM` (#3427) | `feat/glucose-tile` | implementado |
+| `day-selection.md` | Um dia por vez no relógio: catálogo + `days[date]`, `fetchDay` | PR #5 (dia selecionado), reaplicado sobre a `main` | `feat/day-selection` | implementado |
 | `watch-health-metrics.md` | Todos os dados automáticos do relógio no botão Sincronizar (distância, FC, SpO₂, estresse) | `POST /api/health-data` | `feat/watch-health-metrics` | implementado |
 
 ## Análise: planejado × implementado × novidades do SparkyFitness

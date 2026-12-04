@@ -1,7 +1,7 @@
-// Lê os sensores do relógio e enfileira 'health' (um item pendente por data+tipo; o servidor faz upsert por dia).
+// Lê os sensores do relógio e enfileira 'health' de hoje (um item pendente por data+tipo; o servidor faz upsert por dia).
 // Só os tipos que o POST /api/health-data do SparkyFitness aceita (ver docs/plans/watch-health-metrics.md).
 import { Step, Calorie, HeartRate, Sleep, Distance, BloodOxygen, Stress } from '@zos/sensor'
-import { load, loadToday, push, remove } from './queue'
+import { load, loadCatalog, push, remove, todayStr } from './queue'
 
 // Sensor indisponível ou sem leitura vira undefined e é ignorado.
 const read = (fn) => { try { return fn() } catch (e) { return undefined } }
@@ -42,15 +42,15 @@ const readings = (now) => [
 
 export function collectHealth(now = new Date()) {
   // Padrão (Health Connect): não coleta; descarta o que ficou pendente de antes da troca de modo.
-  if ((loadToday()?.sensorMode ?? 'health-connect') !== 'direct') {
+  if ((loadCatalog()?.sensorMode ?? 'health-connect') !== 'direct') {
     remove(load().filter((e) => e.type === 'health').map((e) => e.id))
     return
   }
-  const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  const date = todayStr(now)
   for (const [type, get] of readings(now)) {
     const r = read(get)
     if (!r || !(r.value > 0)) continue
     remove(load().filter((e) => e.type === 'health' && e.date === date && e.data.type === type).map((e) => e.id))
-    push('health', { type, ...r }, now)
+    push('health', { type, ...r }, date, now)
   }
 }

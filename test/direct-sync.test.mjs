@@ -130,22 +130,23 @@ test('directSync envia entradas por Wi-Fi e monta o today do servidor', async ()
 
   const res = await directSync(entries)
   assert.deepEqual(res.synced, ['e1', 'e2', 'e3', 'e4', 'e5', 'e6', 'e7', 'e8', 'e9', 'e10'])
-  assert.equal(res.today.calories.eaten, 1500)
-  assert.equal(res.today.water.ml, 1800)
-  assert.equal(res.today.fastingPrefs.fasting_type, '18:6')
-  assert.equal(res.today.containers[0].volume_ml, 1000)
-  assert.equal(res.today.containers[1].volume_ml, 237)
-  assert.equal(res.today.containers[2].volume_ml, 240)
-  assert.equal(res.today.containers[3].volume_ml, 200)
-  assert.equal(res.today.medications[1].dose_amount, 10)
-  // paridade com app-side/api.js: doses, ciclo, sintomas, alimentos e refeições no cache
-  assert.equal(res.today.doses.length, 2) // hoje + amanhã
-  assert.equal(res.today.doses[0].done, true)
-  assert.deepEqual(res.today.cycle, { phase: 'luteal', cycleDay: 12, isLate: true })
-  assert.deepEqual(res.today.symptoms, [{ id: 'y1', name: 'Dor de cabeça' }, { id: 'y3', name: 'Só nome' }])
-  assert.deepEqual(res.today.foods.map((f) => f.food_id), ['f1', 'f3'])
-  assert.deepEqual(res.today.mealTypes, [{ id: 'b', name: 'Café' }])
-  assert.deepEqual(res.today.flowLevels, ['none', 'spotting', 'light', 'medium', 'heavy'])
+  assert.equal(res.day.calories.eaten, 1500)
+  assert.equal(res.day.water.ml, 1800)
+  assert.equal(res.catalog.fastingPrefs.fasting_type, '18:6')
+  assert.equal(res.catalog.containers[0].volume_ml, 1000)
+  assert.equal(res.catalog.containers[1].volume_ml, 237)
+  assert.equal(res.catalog.containers[2].volume_ml, 240)
+  assert.equal(res.catalog.containers[3].volume_ml, 200)
+  assert.equal(res.catalog.medications[1].dose_amount, 10)
+  // paridade com app-side/api.js: catálogo no sync, doses/ciclo só do dia pedido
+  assert.equal(res.day.doses.length, 1) // só o dia (a fixture traz a dose de hoje)
+  assert.equal(res.day.doses[0].done, true)
+  assert.deepEqual(res.day.cycle, { phase: 'luteal', cycleDay: 12, flow: null, isLate: true })
+  assert.deepEqual(res.day.symptoms, []) // nenhum registro de sintoma nesse dia
+  assert.deepEqual(res.catalog.symptoms, [{ id: 'y1', name: 'Dor de cabeça' }, { id: 'y3', name: 'Só nome' }])
+  assert.deepEqual(res.catalog.foods.map((f) => f.food_id), ['f1', 'f3'])
+  assert.deepEqual(res.catalog.mealTypes, [{ id: 'b', name: 'Café' }])
+  assert.deepEqual(res.catalog.flowLevels, ['none', 'spotting', 'light', 'medium', 'heavy'])
 })
 
 test('regressão: o today do sync Wi-Fi mantém os alarmes de remédio agendados', async () => {
@@ -165,10 +166,10 @@ test('regressão: o today do sync Wi-Fi mantém os alarmes de remédio agendados
     return { status: 200, body: 'null' }
   }
 
-  // mesma ordem do page/index.js: sync Wi-Fi, depois reagendar com o today resultante
+  // mesma ordem do page/index.js: sync Wi-Fi, depois reagendar com os alarmes resultantes
   const res = await directSync([])
   assert.equal(Z.alarm._map.size, 0)
-  const ids = scheduleReminders(res.today.doses)
+  const ids = scheduleReminders(res.alarms)
 
   // antes da correção today.doses era [] e este trecho não criava alarme nenhum
   assert.ok(ids.length > 0)
@@ -189,7 +190,7 @@ test('regressão: o today do sync Wi-Fi mantém os alarmes de remédio agendados
   // ids guardados: o sync seguinte cancela os antigos e agenda os novos, sem ficar sem alarme
   assert.deepEqual(JSON.parse(Z.storage.getItem('alarms', '')), ids)
   const depois = await directSync([])
-  const ids2 = scheduleReminders(depois.today.doses)
+  const ids2 = scheduleReminders(depois.alarms)
   assert.ok(ids2.length > 0)
   assert.deepEqual([...Z.alarm._map.keys()], ids2)
 })
@@ -278,11 +279,11 @@ test('directSync tolera catálogos nulos, recipiente sem volume e dose sem unida
     return { status: 200, body: 'null' } // symptoms, favorites, foods, meal-types, fasting: catálogo nulo
   }
   const res = await directSync([])
-  assert.deepEqual([res.today.medications[0].dose_amount, res.today.medications[0].dose_unit], [null, null])
-  assert.deepEqual(res.today.symptoms, [])
-  assert.equal(res.today.cycle, null)
-  assert.deepEqual([res.today.foods, res.today.mealTypes, res.today.doses], [[], [], []])
-  assert.deepEqual(res.today.containers.map((c) => c.volume_ml), [0, 0])
+  assert.deepEqual([res.catalog.medications[0].dose_amount, res.catalog.medications[0].dose_unit], [null, null])
+  assert.deepEqual(res.catalog.symptoms, [])
+  assert.equal(res.day.cycle, null)
+  assert.deepEqual([res.catalog.foods, res.catalog.mealTypes, res.day.doses], [[], [], []])
+  assert.deepEqual(res.catalog.containers.map((c) => c.volume_ml), [0, 0])
 })
 
 test('saveConfig ignora falha de storage e loadConfig aceita JSON null', async () => {
@@ -315,7 +316,7 @@ test('glicemia: pega a amostra mais recente e converte para a unidade salva', as
     return { status: 200, body: method === 'GET' ? '[]' : '{}' }
   }
   const res = await directSync([])
-  assert.deepEqual(res.today.glucose, { value: 121, unit: 'mg/dL', at: '2026-10-25T12:00:00Z', trend: null })
+  assert.deepEqual(res.day.glucose, { value: 121, unit: 'mg/dL', at: '2026-10-25T12:00:00Z', trend: null })
 })
 
 test('peso: envia o check-in e lê o último peso do servidor', async () => {
@@ -336,7 +337,7 @@ test('peso: envia o check-in e lê o último peso do servidor', async () => {
   const res = await directSync([{ id: 'e1', type: 'weight', date: today, data: { weight_kg: 68.4, unit: 'kg' } }])
   const post = calls.find((c) => c.method === 'POST')
   assert.deepEqual(JSON.parse(post.body), { entry_date: today, weight: 68.4 })
-  assert.deepEqual(res.today.weight, { value: 68.4, date: today, last: 68.4 })
+  assert.deepEqual(res.day.weight, { value: 68.4, date: today, last: 68.4 })
 })
 
 test('sintoma com severidade envia o campo no sync Wi-Fi', async () => {
@@ -348,7 +349,7 @@ test('sintoma com severidade envia o campo no sync Wi-Fi', async () => {
     calls.push({ url, method, body })
     return { status: 200, body: method === 'GET' ? '[]' : '{}' }
   }
-  await directSync([{ id: 'e1', type: 'symptom', date: '2026-10-25', ts: '2026-10-25T14:00:00Z',
+  await directSync([{ id: 'e1', type: 'symptom', date: '2026-10-25', today: true, ts: '2026-10-25T14:00:00Z',
     data: { symptom_id: 'y1', name: 'Cansaço', severity: 4 } }])
   const post = calls.find((c) => c.method === 'POST')
   assert.deepEqual(JSON.parse(post.body), { symptom_id: 'y1', symptom_name_snapshot: 'Cansaço',
@@ -373,6 +374,6 @@ test('cuidado bucal: envia a sessão e lê o resumo do dia no sync Wi-Fi', async
   const post = calls.find((c) => c.method === 'POST')
   assert.deepEqual(JSON.parse(post.body), { entry_date: '2026-10-25', care_type: 'brushing',
     duration_seconds: 120, end_time: '2026-10-25T07:32:00Z' })
-  assert.equal(res.today.oral.count, 2)
-  assert.match(res.today.oral.last_at, /^\d{2}:\d{2}$/)
+  assert.equal(res.day.oral.count, 2)
+  assert.match(res.day.oral.last_at, /^\d{2}:\d{2}$/)
 })
