@@ -1,0 +1,100 @@
+// Paridade com o modern: o legacy (API 1.0) usa globais hmUI/hmApp/hmFS, então o teste monta
+// esses fakes em cima do estado de test/helpers.mjs.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { load, reset, tap } from './helpers.mjs'
+
+const fixture = () => JSON.parse(readFileSync(new URL('./fixtures/today.json', import.meta.url)))
+const FUTURE = { medication_id: 'm4', schedule_id: 's4', scheduled_for: '2099-01-01T08:00:00.000Z',
+  label: 'Omega', dose_amount: 1, dose_unit: 'cp', done: false }
+
+const files = new Map()
+globalThis.DeviceRuntimeCore = {
+  HmLogger: { getLogger: () => ({ log() {} }) },
+  HmUtils: { getLanguage: () => 'pt-BR' }
+}
+
+// hmFS em memória suficiente para shared/fs.js (strings em Uint16Array, como no runtime).
+function legacyGlobals(Z) {
+  files.clear()
+  globalThis.hmFS = {
+    O_CREAT: 1, O_RDWR: 2, O_TRUNC: 4, O_RDONLY: 8, SEEK_SET: 0,
+    stat(f) { return files.has(f) ? [{ size: files.get(f).length * 2 }, 0] : [null, -1] },
+    open(f) { return f },
+    seek() {},
+    close() {},
+    read(f, buf, off, len) {
+      const s = files.get(f) || ''
+      const n = len >> 1 // len vem em bytes (2 por caractere)
+      const u = new Uint16Array(buf, off, n)
+      for (let i = 0; i < n && i < s.length; i++) u[i] = s.charCodeAt(i)
+    },
+    write(f, buf, off, len) { files.set(f, String.fromCharCode(...new Uint16Array(buf, off, len >> 1))) },
+    SysProGetChars(k) { return files.get(`sp:${k}`) },
+    SysProSetChars(k, v) { files.set(`sp:${k}`, v) }
+  }
+  globalThis.hmUI = {
+    createWidget: (t, p) => Z.ui.createWidget(t, p), widget: Z.ui.widget, prop: Z.ui.prop,
+    align: Z.ui.align, text_style: Z.ui.text_style, event: Z.ui.event,
+    setLayerScrolling() {}, showToast: ({ text }) => Z.calls.push(['toast', text])
+  }
+  globalThis.hmApp = {
+    gotoPage: (o) => Z.calls.push(['push', o]),
+    reloadPage: (o) => Z.calls.push(['reloadPage', o]),
+    gesture: { LEFT: 3, RIGHT: 4 },
+    registerGestureEvent(fn) { Z.gesture = fn },
+    unregisterGestureEvent() { Z.gesture = null },
+    registerSpinEvent(fn) { Z.crown = fn },
+    unregisterSpinEvent() { Z.crown = null },
+    alarmNew: (o) => Z.alarm.set(o),
+    alarmCancel: (id) => Z.alarm.cancel(id)
+  }
+}
+
+test('legacy: build do dashboard não reagenda alarmes nem soma água pela coroa', async () => {
+  const Z = reset()
+  legacyGlobals(Z)
+  files.set('today.json', JSON.stringify({ ...fixture(), doses: [...fixture().doses, FUTURE] }))
+  await load('legacy/page/index.js')
+  Z.page.build()
+  assert.equal(Z.alarm._map.size, 0, 'nenhum alarme deve ser criado durante o build')
+  assert.equal(Z.crown, undefined, 'a coroa não deve registrar soma de água')
+  tap(Z, '+')
+  assert.equal(JSON.parse(files.get('queue.json')).length, 1)
+  assert.equal(JSON.parse(files.get('today.json')).water.ml, 750)
+  Z.page.onDestroy()
+  assert.equal(Z.gesture, null)
+})
+
+test('legacy: deslize à direita na 1ª página volta pelo sistema; coroa tem trava', async () => {
+  const Z = reset()
+  legacyGlobals(Z)
+  const T = fixture()
+  T.symptoms = Array.from({ length: 6 }, (_, i) => ({ id: `s${i}`, name: `S${i}` }))
+  files.set('today.json', JSON.stringify(T))
+  await load('legacy/page/list.js')
+  Z.page.onInit(JSON.stringify({ key: 'symptom', page: 0 }))
+  Z.page.build()
+  const reloads = () => Z.calls.filter((c) => c[0] === 'reloadPage')
+
+  assert.equal(Z.gesture(4), false)
+  assert.equal(reloads().length, 0)
+  assert.equal(Z.gesture(3), true)
+  assert.equal(reloads().length, 1)
+
+  Z.calls.length = 0 // zera o log: reloads() devolve um array novo a cada chamada
+  Z.crown(0, 1) // page 0 -> 1
+  Z.crown(0, -1) // trava: ignora o resto do mesmo giro
+  assert.equal(reloads().length, 1)
+  assert.deepEqual(reloads()[0][1], { url: 'page/list', param: JSON.stringify({ key: 'symptom', page: 1 }) })
+
+  Z.page.onInit(JSON.stringify({ key: 'symptom', page: 1 }))
+  Z.page.build()
+  assert.equal(Z.gesture(4), true, 'dentro da aba o deslize à direita volta uma página')
+  Z.calls.length = 0
+  Z.crown(0, -1) // onInit libera a trava: a coroa volta a navegar na página nova
+  assert.equal(reloads().length, 1)
+  Z.page.onDestroy()
+  assert.equal(Z.crown, null)
+})
