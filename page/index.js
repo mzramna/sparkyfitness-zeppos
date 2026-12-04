@@ -102,6 +102,7 @@ Page(BasePage({
         ...(T.glucose ? [[`${t('dash.glucose')}: ${T.glucose.value} ${T.glucose.unit}`, 'icons/water.png', () => {}]] : []),
         [t('dash.mood'), 'icons/happy-outline.png', go('mood')],
         [t('dash.symptom'), 'icons/medkit-outline.png', go('symptom')],
+        [`${t('dash.oral')}: ${T.oral ? `${T.oral.count}×${T.oral.last_at ? ` ${T.oral.last_at}` : ''}` : '-'}`, 'icons/timer-outline.png', () => navigate({ url: 'page/oral-care' })],
         [t('dash.food'), 'icons/restaurant.png', go('food')],
         [`${t('dash.fasting')}: ${T.fasting ? t('dash.active') : '-'}`, 'icons/timer-outline.png', () => navigate({ url: 'page/fasting' })]
       ]
@@ -129,9 +130,15 @@ Page(BasePage({
         })
     }
 
+    // O tempo de adiamento é escolhido no app do celular; no Wi-Fi o sync não passa pelo
+    // app-side, então buscamos só a configuração em segundo plano (não bloqueia o envio).
+    const refreshConfig = () => this.request({ method: 'config' }, { timeout: 5000 })
+      .then((r) => { if (r && r.config) saveConfig(r.config) })
+      .catch(() => {})
+
     const doSync = () => {
       if (canDirectSync()) {
-        return directSync(load()).catch(() => doBleSync())
+        return directSync(load()).then((res) => { refreshConfig(); return res }).catch(() => doBleSync())
       }
       return doBleSync()
     }

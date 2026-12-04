@@ -20,5 +20,8 @@ export const routes = () => ({
     data: [{ entry_date: '2026-10-24', source_provider: 'manual', samples: [
       { t: '2026-10-24T09:00:00Z', mmol_l: 6.2 }, { t: '2026-10-24T11:00:00Z', mmol_l: 7.04 }] }]
   },
-  '/api/user-preferences': { default_glucose_unit: 'mmol/L' }
+  '/api/user-preferences': { default_glucose_unit: 'mmol/L' },
+  // 2ª sessão só com start_time: exercita o fallback do horário no cartão
+  '/api/v2/oral-care/day-summary?date=2026-10-24': { settings: { id: 1 }, brushing_count: 2,
+    sessions: [{ id: 'o1', end_time: '2026-10-24T07:30:00Z' }, { id: 'o2', start_time: '2026-10-24T21:00:00Z' }] }
 })
