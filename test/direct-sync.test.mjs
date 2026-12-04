@@ -200,16 +200,15 @@ test('directSync trata erros de HTTP e ausência de config', async () => {
   await assert.rejects(() => directSync([]), /config ausente/)
 
   saveConfig({ server: 'https://sparky.test', apiKey: 'key-abc' })
+  const water = { id: '1', type: 'water', date: '2026-10-25', data: { change: 1, container_id: 1 } }
   globalThis.fetch = async () => ({ status: 401, body: JSON.stringify({ message: 'Unauthorized' }) })
-  let res = await directSync([{ id: '1', type: 'water', date: '2026-10-25', data: { change: 1, container_id: 1 } }])
-  assert.deepEqual(res.synced, [])
-  assert.deepEqual(res.unsent, ['1'])
+  let res = await directSync([water])
+  assert.deepEqual(res.synced, []) // nada confirmado: a página manda a fila toda pelo BLE
   assert.match(res.error, /HTTP 401 - Unauthorized/)
 
   globalThis.fetch = async () => ({ status: 500, body: 'Internal Error' })
-  res = await directSync([{ id: '1', type: 'water', date: '2026-10-25', data: { change: 1, container_id: 1 } }])
+  res = await directSync([water])
   assert.match(res.error, /HTTP 500/)
-  assert.deepEqual(res.unsent, ['1'])
 })
 
 test('directSync em modo health-connect não envia health mas inclui no synced', async () => {
@@ -302,7 +301,7 @@ test('saveConfig ignora falha de storage e loadConfig aceita JSON null', async (
   assert.deepEqual(loadConfig(), {})
 })
 
-test('falha no meio da fila devolve as confirmações e só o resto para o BLE', async () => {
+test('falha no meio da fila confirma só o que foi gravado', async () => {
   reset()
   const { saveConfig, directSync } = await load('utils/direct-sync.js')
   saveConfig({ server: 'https://sparky.test', apiKey: 'k' })
@@ -323,8 +322,7 @@ test('falha no meio da fila devolve as confirmações e só o resto para o BLE',
   ])
 
   // antes da correção a exceção levava junto os ids já gravados e a página reenviava a fila inteira
-  assert.deepEqual(res.synced, ['w1'])
-  assert.deepEqual(res.unsent, ['f1', 'm1'])
+  assert.deepEqual(res.synced, ['w1']) // f1 e m1 ficam na fila: só o que está aqui não volta
   assert.match(res.error, /HTTP 500 - db down/)
   assert.equal(res.today, undefined)
   assert.equal(sent.some((u) => u.includes('/api/daily-summary')), false)
@@ -347,6 +345,5 @@ test('falha ao baixar o today depois de gravar não pede reenvio da fila', async
   // tudo foi gravado: a falha é só do cache do dia, então nada pode voltar para a fila
   assert.deepEqual(res.synced, ['w1', 'm1'])
   assert.equal(res.today, null)
-  assert.equal(res.unsent, undefined)
   assert.match(res.error, /HTTP 500/)
 })
