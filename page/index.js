@@ -97,6 +97,7 @@ Page(BasePage({
       // Ícones e cores como no app Android (Icon.tsx); ciclo usa folha, não gota, como no app.
       const cards = [
         [`${t('dash.meds')}: ${next ? `${hhmm(next.scheduled_for)} ${next.label}` : t('dash.noDoses')}`, 'icons/medkit-outline.png', go('meds')],
+        [`${t('dash.weight')}: ${T.weight && T.weight.value != null ? `${T.weight.value} kg` : '-'}`, 'icons/medkit-outline.png', go('weight')],
         [`${t('dash.cycle')}: ${T.cycle ? `${T.cycle.phase} ${T.cycle.cycleDay}` : '-'}`, 'icons/leaf-outline.png', go('cycle')],
         // Somente leitura: a glicemia é medida pelo CGM, não digitada no relógio.
         ...(T.glucose ? [[`${t('dash.glucose')}: ${T.glucose.value} ${T.glucose.unit}`, 'icons/water.png', () => {}]] : []),

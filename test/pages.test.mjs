@@ -678,7 +678,7 @@ test('dashboard: logo no topo e um ícone por cartão, água e sincronizar', asy
   const { Z } = await open('page/index.js', { today: fixture() })
   assert.ok(imgs(Z).some((w) => w.props.src === 'logo.png' && w.props.x === 216 && w.props.y === 8))
   assert.deepEqual(srcs(Z).filter((s) => s !== 'logo.png'), [
-    'icons/happy-outline.png', 'icons/leaf-outline.png', 'icons/medkit-outline.png', 'icons/medkit-outline.png',
+    'icons/happy-outline.png', 'icons/leaf-outline.png', 'icons/medkit-outline.png', 'icons/medkit-outline.png', 'icons/medkit-outline.png',
     'icons/restaurant.png', 'icons/sync.png', 'icons/timer-outline.png', 'icons/timer-outline.png', 'icons/water.png'
   ].sort())
   // o ícone fica à esquerda do botão do cartão, na mesma linha
@@ -910,6 +910,38 @@ test('dashboard mostra a glicemia quando há leitura e omite o cartão sem CGM',
   assert.ok(texts(Z).includes('dash.glucose: 7.1 mmol/L'))
   const none = await open('page/index.js', { today: fixture() })
   assert.ok(!texts(none.Z).some((x) => x.startsWith('dash.glucose')))
+})
+
+test('peso: parte do último peso, ajusta, salva no cache e no dashboard', async () => {
+  const T = fixture(); T.weight = { value: null, date: '2026-10-23', last: 80 }
+  let r = await open('page/list.js', { today: T, params: { key: 'weight' } })
+  assert.ok(texts(r.Z).includes('80 kg'))
+  tap(r.Z, '+ 0,1')
+  assert.deepEqual(r.Z.calls.find((c) => c[0] === 'replace')[1],
+    { url: 'page/list', params: JSON.stringify({ key: 'weight', draft: 80.1 }) })
+  r = await open('page/list.js', { today: T, params: { key: 'weight', draft: 80.1 } })
+  assert.ok(texts(r.Z).includes('80.1 kg'))
+  tap(r.Z, 'weight.save')
+  assert.deepEqual(queue(r.Z)[0].data, { weight_kg: 80.1, unit: 'kg' })
+  assert.equal(JSON.parse(r.Z.storage.getItem('today')).weight.value, 80.1)
+  assert.ok(toasts(r.Z).includes('list.registered (1)'))
+
+  const W = fixture(); W.weight = { value: 72.5, date: W.date, last: 72.5 }
+  const d = await open('page/index.js', { today: W })
+  assert.ok(texts(d.Z).includes('dash.weight: 72.5 kg'))
+  tap(d.Z, 'dash.weight')
+  assert.deepEqual(d.Z.calls.find((c) => c[0] === 'push')[1], { url: 'page/list', params: '{"key":"weight"}' })
+})
+
+test('peso: sem check-in anterior não inventa 70 kg nem salva sem ajuste', async () => {
+  const T = fixture(); T.weight = { value: null, date: null, last: null }
+  const r = await open('page/list.js', { today: T, params: { key: 'weight' } })
+  assert.ok(texts(r.Z).includes('weight.none'))
+  tap(r.Z, 'weight.save')
+  assert.equal(JSON.parse(r.Z.storage.getItem('queue') || '[]').length, 0)
+  tap(r.Z, '+ 0,1')
+  assert.deepEqual(r.Z.calls.find((c) => c[0] === 'replace')[1],
+    { url: 'page/list', params: JSON.stringify({ key: 'weight', draft: 70.1 }) })
 })
 
 test('dashboard mostra o cuidado bucal do dia e abre o timer', async () => {

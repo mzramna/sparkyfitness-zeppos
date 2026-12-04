@@ -54,7 +54,7 @@ const macro = (entries, k) => Math.round((entries || []).reduce((s, e) => s + (e
 export async function fetchToday(now = new Date()) {
   const date = dayStr(now)
   const next = dayStr(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1))
-  const [summary, containers, meds, entries, cycle, fast, prefs, symptoms, favs, foods, mealTypes] = await Promise.all([
+  const [summary, containers, meds, entries, cycle, fast, prefs, symptoms, favs, foods, mealTypes, weight] = await Promise.all([
     call('GET', `/api/daily-summary?date=${date}`),
     call('GET', '/api/water-containers'),
     opt(call('GET', '/api/v2/medications?activeOnly=true'), []),
@@ -65,7 +65,8 @@ export async function fetchToday(now = new Date()) {
     opt(call('GET', '/api/v2/symptoms/custom'), []),
     opt(call('GET', '/api/favorites'), {}),
     opt(call('GET', '/api/foods'), {}),
-    opt(call('GET', '/api/meal-types'), [])
+    opt(call('GET', '/api/meal-types'), []),
+    opt(call('GET', `/api/measurements/check-in/latest-on-or-before-date?date=${date}`), null)
   ])
   const goals = summary.goals || {}
   const cb = summary.calorieBalance || {}
@@ -114,7 +115,13 @@ export async function fetchToday(now = new Date()) {
     } : null,
     symptoms: symptoms.filter((s) => !s.is_archived).map((s) => ({ id: s.id, name: s.display_name || s.name })),
     foods: foodList,
-    mealTypes: mealTypes.filter((m) => m.is_visible !== false).map(({ id, name }) => ({ id, name }))
+    mealTypes: mealTypes.filter((m) => m.is_visible !== false).map(({ id, name }) => ({ id, name })),
+    weight: (() => {
+      const w = Array.isArray(weight) ? weight[0] : weight
+      if (!w || w.weight == null) return null
+      const value = Number(w.weight)
+      return { value: w.entry_date === date ? value : null, date: w.entry_date || null, last: value }
+    })()
   }
 }
 
@@ -136,6 +143,7 @@ const SENDERS = {
     return call('POST', '/api/food-entries/', { ...d, entry_date: e.date, entry_time: e.time })
   },
   mood: (e) => call('POST', '/api/mood', { mood_value: e.data.mood_value, entry_date: e.date }),
+  weight: (e) => call('POST', '/api/measurements/check-in', { entry_date: e.date, weight: e.data.weight_kg }),
   symptom: (e) => call('POST', '/api/v2/symptoms/entries', { symptom_id: e.data.symptom_id,
     symptom_name_snapshot: e.data.name, entry_date: e.date, logged_at: e.ts, source: SOURCE }),
   fast_start: (e) => call('POST', '/api/fasting/start',

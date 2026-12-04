@@ -115,6 +115,8 @@ export async function directSync(entries = []) {
         await call('POST', '/api/food-entries/', { ...d, entry_date: e.date, entry_time: e.time })
       } else if (e.type === 'mood') {
         await call('POST', '/api/mood', { mood_value: e.data.mood_value, entry_date: e.date })
+      } else if (e.type === 'weight') {
+        await call('POST', '/api/measurements/check-in', { entry_date: e.date, weight: e.data.weight_kg })
       } else if (e.type === 'oral') {
         await call('POST', '/api/v2/oral-care/entries', {
           entry_date: e.date,
@@ -156,7 +158,7 @@ export async function directSync(entries = []) {
 
   // Mesmos endpoints do app-side (app-side/api.js): o cache gravado pelo sync Wi-Fi
   // precisa da mesma resposta, senão doses/ciclo/alimentos somem e os alarmes são cancelados.
-  const [summary, containers, meds, medEntries, cycle, fastingCurrent, fastingPrefs, symptoms, favs, foods, mealTypes, glucose, userPrefs, oral] = await Promise.all([
+  const [summary, containers, meds, medEntries, cycle, fastingCurrent, fastingPrefs, symptoms, favs, foods, mealTypes, glucose, userPrefs, weight, oral] = await Promise.all([
     call('GET', `/api/daily-summary?date=${date}`),
     call('GET', '/api/water-containers'),
     opt(call('GET', '/api/v2/medications?activeOnly=true'), []),
@@ -170,6 +172,7 @@ export async function directSync(entries = []) {
     opt(call('GET', '/api/meal-types'), []),
     opt(call('GET', `/api/generic-health/samples?metric=blood_glucose&startDate=${date}&endDate=${date}`), null),
     opt(call('GET', '/api/user-preferences'), null),
+    opt(call('GET', `/api/measurements/check-in/latest-on-or-before-date?date=${date}`), null),
     opt(call('GET', `/api/v2/oral-care/day-summary?date=${date}`), null)
   ])
 
@@ -232,6 +235,12 @@ export async function directSync(entries = []) {
     symptoms: (symptoms || []).filter((s) => !s.is_archived).map((s) => ({ id: s.id, name: s.display_name || s.name })),
     foods: foodList,
     mealTypes: (mealTypes || []).filter((m) => m.is_visible !== false).map(({ id, name }) => ({ id, name })),
+    weight: (() => {
+      const w = Array.isArray(weight) ? weight[0] : weight
+      if (!w || w.weight == null) return null
+      const value = Number(w.weight)
+      return { value: w.entry_date === date ? value : null, date: w.entry_date || null, last: value }
+    })(),
     glucose: lastGlucose(glucose, userPrefs && userPrefs.default_glucose_unit),
     oral: oral && oral.settings ? {
       count: Number(oral.brushing_count) || 0,

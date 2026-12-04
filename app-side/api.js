@@ -64,7 +64,7 @@ const lastGlucose = (res, displayUnit) => {
 export async function fetchToday(now = new Date()) {
   const date = dayStr(now)
   const next = dayStr(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1))
-  const [summary, containers, meds, entries, cycle, fast, prefs, symptoms, favs, foods, mealTypes, glucose, userPrefs, oral] = await Promise.all([
+  const [summary, containers, meds, entries, cycle, fast, prefs, symptoms, favs, foods, mealTypes, glucose, userPrefs, weight, oral] = await Promise.all([
     call('GET', `/api/daily-summary?date=${date}`),
     call('GET', '/api/water-containers'),
     opt(call('GET', '/api/v2/medications?activeOnly=true'), []),
@@ -78,6 +78,7 @@ export async function fetchToday(now = new Date()) {
     opt(call('GET', '/api/meal-types'), []),
     opt(call('GET', `/api/generic-health/samples?metric=blood_glucose&startDate=${date}&endDate=${date}`), null),
     opt(call('GET', '/api/user-preferences'), null),
+    opt(call('GET', `/api/measurements/check-in/latest-on-or-before-date?date=${date}`), null),
     opt(call('GET', `/api/v2/oral-care/day-summary?date=${date}`), null)
   ])
   const goals = summary.goals || {}
@@ -128,6 +129,12 @@ export async function fetchToday(now = new Date()) {
     symptoms: symptoms.filter((s) => !s.is_archived).map((s) => ({ id: s.id, name: s.display_name || s.name })),
     foods: foodList,
     mealTypes: mealTypes.filter((m) => m.is_visible !== false).map(({ id, name }) => ({ id, name })),
+    weight: (() => {
+      const w = Array.isArray(weight) ? weight[0] : weight
+      if (!w || w.weight == null) return null
+      const value = Number(w.weight)
+      return { value: w.entry_date === date ? value : null, date: w.entry_date || null, last: value }
+    })(),
     glucose: lastGlucose(glucose, userPrefs && userPrefs.default_glucose_unit),
     oral: oral && oral.settings ? {
       count: Number(oral.brushing_count) || 0,
@@ -156,6 +163,7 @@ const SENDERS = {
     return call('POST', '/api/food-entries/', { ...d, entry_date: e.date, entry_time: e.time })
   },
   mood: (e) => call('POST', '/api/mood', { mood_value: e.data.mood_value, entry_date: e.date }),
+  weight: (e) => call('POST', '/api/measurements/check-in', { entry_date: e.date, weight: e.data.weight_kg }),
   oral: (e) => call('POST', '/api/v2/oral-care/entries', {
     entry_date: e.date,
     care_type: 'brushing',

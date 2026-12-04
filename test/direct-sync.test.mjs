@@ -318,6 +318,27 @@ test('glicemia: pega a amostra mais recente e converte para a unidade salva', as
   assert.deepEqual(res.today.glucose, { value: 121, unit: 'mg/dL', at: '2026-10-25T12:00:00Z', trend: null })
 })
 
+test('peso: envia o check-in e lê o último peso do servidor', async () => {
+  reset()
+  const { saveConfig, directSync } = await load('utils/direct-sync.js')
+  saveConfig({ server: 'https://sparky.test', apiKey: 'k' })
+  const now = new Date()
+  const pad = (n) => String(n).padStart(2, '0')
+  const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+  const calls = []
+  globalThis.fetch = async ({ url, method, body }) => {
+    calls.push({ url, method, body })
+    if (url.includes('/api/measurements/check-in/latest-on-or-before-date')) {
+      return { status: 200, body: JSON.stringify({ entry_date: today, weight: 68.4 }) }
+    }
+    return { status: 200, body: method === 'GET' ? '[]' : '{}' }
+  }
+  const res = await directSync([{ id: 'e1', type: 'weight', date: today, data: { weight_kg: 68.4, unit: 'kg' } }])
+  const post = calls.find((c) => c.method === 'POST')
+  assert.deepEqual(JSON.parse(post.body), { entry_date: today, weight: 68.4 })
+  assert.deepEqual(res.today.weight, { value: 68.4, date: today, last: 68.4 })
+})
+
 test('cuidado bucal: envia a sessão e lê o resumo do dia no sync Wi-Fi', async () => {
   reset()
   const { saveConfig, directSync } = await load('utils/direct-sync.js')
