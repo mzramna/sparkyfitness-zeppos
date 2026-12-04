@@ -30,6 +30,7 @@ tabela abaixo cita o arquivo pelo nome — os planos ainda não abertos não exi
 | `oral-care-brushing.md` | Timer de escovação + registro de cuidado bucal | v1.12.1 — `feat(oral-care): oral care tracking, brushing timer, reports, and sync` (#3474) | `feat/oral-care-brushing` | plano |
 | `weight-checkin.md` | Peso do dia no relógio | v1.10 — `feat(goals): support weekly weight change targets` (#3067) / check-in de medidas | `feat/weight-checkin` | plano |
 | `glucose-tile.md` | Última glicemia (CGM) no dashboard | v1.12.1 — `feat: add glucose timelines and saved display units +glucos CGM` (#3427) | `feat/glucose-tile` | plano |
+| `watch-health-metrics.md` | Todos os dados automáticos do relógio no botão Sincronizar (distância, FC, SpO₂, estresse) | `POST /api/health-data` | `feat/watch-health-metrics` | implementado |
 
 ## Análise: planejado × implementado × novidades do SparkyFitness
 
@@ -37,7 +38,7 @@ tabela abaixo cita o arquivo pelo nome — os planos ainda não abertos não exi
 Vem de `HANDOFF.md`, `docs/architecture.md`, `README.md` e `CONTRACT.md`, e **está implementado**:
 água com recipientes, remédios (doses de hoje+amanhã, alarme com Tomado/Pular, PRN), ciclo,
 humor, sintomas, alimentação com tipos de refeição, jejum com protocolos, sync offline
-(BLE → `app-side` e Wi-Fi → `utils/direct-sync.js`), saúde (passos/FC/sono/calorias),
+(BLE → `app-side` e Wi-Fi → `utils/direct-sync.js`), saúde (passos/calorias/distância/FC/FC de repouso/SpO2/estresse/sono),
 coroa digital, deslize entre abas, i18n PT-BR/EN-US e o app `legacy/` para API 1.0.
 
 **Planejado e ainda pendente** (não é feature nova, é fechamento do que já foi pedido):

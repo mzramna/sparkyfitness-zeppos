@@ -96,12 +96,14 @@ test('sync: coleta saúde, envia fila, remove confirmados, salva cache e agenda 
 
 test('sync coleta saúde dos sensores e enfileira antes de enviar', async () => {
   const sent = []
-  const sensors = { Step: { getCurrent: () => 4321 }, Calorie: { getCurrent: () => 0 }, HeartRate: { getResting: () => 60 },
-    Sleep: { updateInfo() {}, getInfo: () => ({ totalTime: 0 }) } }
+  // todos os sensores automáticos aceitos pelo SparkyFitness entram na fila no toque em Sincronizar
+  const sensors = { Step: { getCurrent: () => 4321 }, Calorie: { getCurrent: () => 0 }, Distance: { getCurrent: () => 1234 },
+    HeartRate: { getResting: () => 60, getLast: () => 72 }, BloodOxygen: { getCurrent: () => ({ value: 97, retCode: 2 }) },
+    Stress: { getCurrent: () => ({ value: 25 }) }, Sleep: { updateInfo() {}, getInfo: () => ({ totalTime: 0 }) } }
   const { Z } = await open('page/index.js', { today: { ...fixture(), sensorMode: 'direct' }, sensors, request: async (m) => { sent.push(m); return { synced: [] } } })
   tap(Z, 'dash.sync'); await tick(); await tick()
   assert.deepEqual(sent[0].params.entries.filter((e) => e.type === 'health').map((e) => [e.data.type, e.data.value]),
-    [['steps', 4321], ['resting_heart_rate', 60]])
+    [['steps', 4321], ['distance', 1234], ['heart_rate', 72], ['resting_heart_rate', 60], ['oxygen_saturation', 97], ['Stress', 25]])
 })
 
 test('sync no modo padrão (Health Connect) não coleta nem envia dados de saúde do relógio', async () => {

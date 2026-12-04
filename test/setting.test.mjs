@@ -54,7 +54,7 @@ test('seção de sensores: padrão Health Connect, escolha grava sensorMode e a 
   await load('setting/index.js')
   const getSection = () => findDescendants(Z.setting.build({ settingsStorage }), (n) => n.type === 'Section')[0]
   let sec = getSection()
-  assert.equal(sec.props.title, 'Dados medidos pelo relógio (passos, FC, sono, calorias)')
+  assert.equal(sec.props.title, 'Dados medidos pelo relógio (passos, calorias, distância, FC, SpO₂, estresse, sono)')
 
   const select = findDescendants(sec, (n) => n.type === 'Select')[0].props
   assert.deepEqual(select.options, [
