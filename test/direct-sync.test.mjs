@@ -339,6 +339,22 @@ test('peso: envia o check-in e lê o último peso do servidor', async () => {
   assert.deepEqual(res.today.weight, { value: 68.4, date: today, last: 68.4 })
 })
 
+test('sintoma com severidade envia o campo no sync Wi-Fi', async () => {
+  reset()
+  const { saveConfig, directSync } = await load('utils/direct-sync.js')
+  saveConfig({ server: 'https://sparky.test', apiKey: 'k' })
+  const calls = []
+  globalThis.fetch = async ({ url, method, body }) => {
+    calls.push({ url, method, body })
+    return { status: 200, body: method === 'GET' ? '[]' : '{}' }
+  }
+  await directSync([{ id: 'e1', type: 'symptom', date: '2026-10-25', ts: '2026-10-25T14:00:00Z',
+    data: { symptom_id: 'y1', name: 'Cansaço', severity: 4 } }])
+  const post = calls.find((c) => c.method === 'POST')
+  assert.deepEqual(JSON.parse(post.body), { symptom_id: 'y1', symptom_name_snapshot: 'Cansaço',
+    entry_date: '2026-10-25', logged_at: '2026-10-25T14:00:00Z', source: 'zepp', severity: 4 })
+})
+
 test('cuidado bucal: envia a sessão e lê o resumo do dia no sync Wi-Fi', async () => {
   reset()
   const { saveConfig, directSync } = await load('utils/direct-sync.js')

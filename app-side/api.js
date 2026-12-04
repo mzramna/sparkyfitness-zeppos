@@ -171,7 +171,8 @@ const SENDERS = {
     end_time: e.data.completed_at || null
   }),
   symptom: (e) => call('POST', '/api/v2/symptoms/entries', { symptom_id: e.data.symptom_id,
-    symptom_name_snapshot: e.data.name, entry_date: e.date, logged_at: e.ts, source: SOURCE }),
+    symptom_name_snapshot: e.data.name, entry_date: e.date, logged_at: e.ts, source: SOURCE,
+    ...(e.data.severity != null ? { severity: e.data.severity } : {}) }),
   fast_start: (e) => call('POST', '/api/fasting/start',
     { start_time: e.ts, target_end_time: e.data.target_end_time, fasting_type: e.data.fasting_type }),
   // O servidor exige o id do jejum; sem jejum ativo ele já terminou (ex.: encerrado no app).
