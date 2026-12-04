@@ -188,9 +188,10 @@ AppSettingsPage({
     // Padrão: Health Connect. A ajuda muda com a escolha (build roda de novo a cada mudança no storage).
     const mode = s.getItem('sensorMode') || 'health-connect'
     const isDirect = mode === 'direct'
+    const snooze = s.getItem('snoozeMinutes') || '10'
     const help = isDirect
-      ? 'Não ative também essas métricas na sincronização do Health Connect do app SparkyFitness, ou os dados aparecem em dobro.'
-      : '1) App Zepp: permitir passos, FC, sono e calorias no Health Connect. 2) Health Connect: pôr o Zepp à frente nas prioridades. 3) SparkyFitness Android: ativar essas métricas em Sync. Veja docs/health-connect.md.'
+      ? 'Envia a cada Sincronizar: passos, calorias ativas, distância, FC, FC de repouso, SpO₂, estresse e sono. Não ative também essas métricas no Health Connect do app SparkyFitness, ou os dados aparecem em dobro.'
+      : '1) App Zepp: permitir passos, FC, sono, calorias e distância no Health Connect. 2) Health Connect: pôr o Zepp à frente nas prioridades. 3) SparkyFitness Android: ativar essas métricas em Sync. Veja docs/health-connect.md.'
 
     return View({ style: styles.page }, [
       // 1. Header Hero Card
@@ -212,7 +213,7 @@ AppSettingsPage({
 
       // 3. Sensor Sync Section
       Section({
-        title: 'Dados medidos pelo relógio (passos, FC, sono, calorias)',
+        title: 'Dados medidos pelo relógio (passos, calorias, distância, FC, SpO₂, estresse, sono)',
         style: styles.card,
       }, [
         View({ style: styles.fieldGroup }, [
@@ -245,7 +246,29 @@ AppSettingsPage({
         ]),
       ]),
 
-      // 4. Quick Tips & Footer Card
+      // 4. Medication Reminders Card (configurado no celular; o relógio só lê)
+      View({ style: styles.card }, [
+        Text({ style: styles.cardTitle, bold: true }, 'Lembretes de remédio'),
+        Text({ style: styles.cardSubtitle }, 'Quanto tempo o botão Adiar da notificação espera antes de avisar de novo. A escolha é feita aqui, no app do celular — não há tela de adiamento no relógio.'),
+        View({ style: styles.fieldGroup }, [
+          Select({
+            label: 'Adiar lembrete por',
+            value: snooze,
+            options: [
+              { name: '5 minutos', value: '5' },
+              { name: '10 minutos (padrão)', value: '10' },
+              { name: '15 minutos', value: '15' },
+              { name: '30 minutos', value: '30' },
+            ],
+            subStyle: styles.select,
+            style: styles.select,
+            onChange: (v) => s.setItem('snoozeMinutes', String(v)),
+          }),
+        ]),
+        Text({ style: styles.fieldHint }, 'O relógio aplica o novo tempo no próximo lembrete adiado, depois de sincronizar.'),
+      ]),
+
+      // 5. Quick Tips & Footer Card
       View({ style: styles.tipsCard }, [
         Text({ style: styles.cardTitle, bold: true }, 'Dicas de Sincronização'),
         Text({ style: styles.fieldHint }, '• Água, remédios e jejum são sincronizados em segundo plano ou manualmente no relógio.'),

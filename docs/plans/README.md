@@ -1,0 +1,76 @@
+# Planos — uma feature por branch
+
+Cada trabalho novo deste repositório segue a regra: **um plano, uma feature, uma branch**.
+Nenhuma branch acumula duas features, e a próxima só começa quando a anterior está fechada
+(CI verde e merge feito). O plano é escrito antes do código e mora na própria branch, em
+`docs/plans/<slug>.md`, com o mesmo `<slug>` da branch `feat/<slug>`.
+
+## Como funciona
+
+1. Escolha **um** item da tabela de lacunas abaixo (ou abra um item novo).
+2. Crie a branch `feat/<slug>` a partir da base indicada no plano e escreva
+   `docs/plans/<slug>.md` com: problema, contrato de dados, passos, testes e o que só pode
+   ser validado no relógio.
+3. Implemente **somente** aquela feature. Se aparecer outra ideia no caminho, ela vira um
+   plano novo em outra branch — não entra nesta.
+4. Rode `npm test` e `node scripts/build.js --api all --verify`, abra o PR e espere o CI.
+5. Só então comece o próximo plano.
+
+Um plano pode ser **cancelado**: marque `Status: cancelado` e o motivo, sem implementar.
+
+Cada plano existe apenas na branch da sua feature (`docs/plans/<slug>.md`), por isso a
+tabela abaixo cita o arquivo pelo nome — os planos ainda não abertos não existem na `main`.
+
+## Estado
+
+| Plano | Feature | Origem no SparkyFitness | Branch | Status |
+|---|---|---|---|---|
+| `med-reminder-snooze.md` | Adiar o lembrete de remédio no relógio | v1.11 — `feat(mobile): add configurable "Remind in" medication snooze` (#3005) | `feat/med-reminder-snooze` | implementado |
+| `configurable-snooze.md` | Tempo do adiamento configurável (5/10/15/30 min) | v1.11 — follow-up do "Remind in" (#3005) | `feat/configurable-snooze` | implementado |
+| `symptom-severity.md` | Severidade do sintoma (1–5) | v1.11 — `feat(symptoms): track impact over time next to severity` (#3031) | `feat/symptom-severity` | plano |
+| `oral-care-brushing.md` | Timer de escovação + registro de cuidado bucal | v1.12.1 — `feat(oral-care): oral care tracking, brushing timer, reports, and sync` (#3474) | `feat/oral-care-brushing` | implementado |
+| `weight-checkin.md` | Peso do dia no relógio | v1.10 — `feat(goals): support weekly weight change targets` (#3067) / check-in de medidas | `feat/weight-checkin` | plano |
+| `glucose-tile.md` | Última glicemia (CGM) no dashboard | v1.12.1 — `feat: add glucose timelines and saved display units +glucos CGM` (#3427) | `feat/glucose-tile` | implementado |
+| `watch-health-metrics.md` | Todos os dados automáticos do relógio no botão Sincronizar (distância, FC, SpO₂, estresse) | `POST /api/health-data` | `feat/watch-health-metrics` | implementado |
+
+## Análise: planejado × implementado × novidades do SparkyFitness
+
+### O que já foi planejado para este app
+Vem de `HANDOFF.md`, `docs/architecture.md`, `README.md` e `CONTRACT.md`, e **está implementado**:
+água com recipientes, remédios (doses de hoje+amanhã, alarme com Tomado/Pular, PRN), ciclo,
+humor, sintomas, alimentação com tipos de refeição, jejum com protocolos, sync offline
+(BLE → `app-side` e Wi-Fi → `utils/direct-sync.js`), saúde (passos/calorias/distância/FC/FC de repouso/SpO2/estresse/sono),
+coroa digital, deslize entre abas, i18n PT-BR/EN-US e o app `legacy/` para API 1.0.
+
+**Planejado e ainda pendente** (não é feature nova, é fechamento do que já foi pedido):
+confirmar no relógio que o travamento de abertura/navegação sumiu; validar o gesto de voltar
+(página anterior só pelo botão ◀); `appId` definitivo no Zepp Developer Console; teste em
+hardware real (BLE, alarme e notificação não são cobertos pela suíte).
+
+### Novidades do SparkyFitness que ainda não estão no app
+Comparado com as releases v1.10 → v1.12.1 (out/nov 2026). Só entram aqui as que fazem sentido
+**no pulso** — o relógio tem 480×480, pouca RAM e IPC caro.
+
+| Novidade | Situação no app | Decisão |
+|---|---|---|
+| Adiar lembrete de remédio | não existe | **plano** `med-reminder-snooze`; tempo configurável em `configurable-snooze` |
+| Sintomas com severidade/impacto | registra só o sintoma, sem intensidade | **plano** `symptom-severity` |
+| Cuidado bucal (escovação) | não existe | **plano** `oral-care-brushing` |
+| Check-in de medidas (peso) | não existe | **plano** `weight-checkin` |
+| Glicemia / CGM | não existe | **plano** `glucose-tile` |
+| Suplementos (catálogo separado, código de barras) | o relógio só tem remédios | candidato — depende do catálogo e do endpoint de suplementos; abrir plano próprio quando o sync de remédios estabilizar |
+| Múltiplos check-ins de humor por dia | um humor por toque, sem histórico do dia | candidato — o servidor aceita vários; falta decidir a UI da lista |
+| Unidade kJ e calorie cycling | dashboard lê `daily-summary` como kcal | candidato — precisa confirmar se a preferência chega no `daily-summary` |
+| Etiquetas NFC para água/comida | — | **fora de escopo**: o relógio não lê NFC de terceiros |
+| Resultados de exames (lab results) | — | **fora de escopo**: tabela e séries, não cabem na tela |
+| Treinos, rotas, câmera/foto, chat com IA, MCP, comparar métricas, relatórios | — | **fora de escopo**: telas de celular/web; o relógio não tem tela nem teclado para isso |
+| Wear OS / Apple Watch | — | **fora de escopo**: plataformas de outros fornecedores |
+
+## Regras que valem para todo plano
+
+- Feature vale para o **modern** e, quando possível, para o `legacy/` (API 1.0). Se não der,
+  o plano diz por que (ex.: o `legacy` não tem `app-service`, logo não tem alarme).
+- Segredo (API key) nunca aparece inteiro na UI.
+- Nada pesado em `build()`; nada de reagendar alarmes a cada render.
+- Toda função nova tem teste; a cobertura por arquivo continua ≥90% linhas / ≥80% branches.
+- O que só pode ser validado no relógio fica explícito no plano e no PR.

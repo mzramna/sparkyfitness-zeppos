@@ -5,8 +5,16 @@ Leia também `HANDOFF.md` (estado atual), `CONTRACT.md` (contrato relógio↔cel
 ## Regras gerais
 - Responder ao usuário em **português (PT-BR)**.
 - **Nunca** commitar em `main`: branch `feat/...` + PR; pipeline `ci/test` e `ci/build` precisa passar.
+- **Uma feature por branch**: cada branch `feat/<slug>` tem o plano `docs/plans/<slug>.md` e **só** aquela feature. Antes de começar a próxima, feche a atual (CI verde + merge). Ver `docs/plans/README.md`.
 - Features valem para **modern e `legacy/`** (API 1.0); se não der, dizer.
 - Segredos (API key) sempre mascarados na UI (`maskSecret`: só últimos 4).
+
+## Planos (obrigatório)
+1. Escolha **um** item de `docs/plans/README.md` (lacunas) ou crie um plano novo.
+2. Escreva `docs/plans/<slug>.md` **antes** do código: problema, contrato de dados, passos, testes e o que só pode ser validado no relógio.
+3. Implemente apenas essa feature na branch `feat/<slug>`; ideia extra vira outro plano, não entra no diff.
+4. Atualize o status na tabela de `docs/plans/README.md` quando o plano for implementado ou cancelado.
+5. `legacy/` (API 1.0) entra no mesmo plano sempre que possível; se não der, o plano diz por quê.
 
 ## Estrutura
 | Caminho | Papel |

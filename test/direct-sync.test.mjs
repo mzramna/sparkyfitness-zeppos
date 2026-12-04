@@ -295,3 +295,47 @@ test('saveConfig ignora falha de storage e loadConfig aceita JSON null', async (
   Z.storage.setItem('config', 'null')
   assert.deepEqual(loadConfig(), {})
 })
+
+test('glicemia: pega a amostra mais recente e converte para a unidade salva', async () => {
+  reset()
+  const { saveConfig, directSync } = await load('utils/direct-sync.js')
+  saveConfig({ server: 'https://sparky.test', apiKey: 'k' })
+  globalThis.fetch = async ({ url, method }) => {
+    if (url.includes('/api/user-preferences')) {
+      return { status: 200, body: JSON.stringify({ default_glucose_unit: 'mg/dL' }) }
+    }
+    if (url.includes('/api/generic-health/samples')) {
+      // linhas por dia/fonte, amostras fora de ordem: a última é a de maior `t`
+      return { status: 200, body: JSON.stringify({ data: [
+        { entry_date: '2026-10-25', source_provider: 'garmin', samples: [
+          { t: '2026-10-25T12:00:00Z', mmol_l: 6.7 }, { t: '2026-10-25T09:00:00Z', mmol_l: 5.5 }] },
+        { entry_date: '2026-10-25', source_provider: 'manual', samples: [
+          { t: '2026-10-25T10:00:00Z', mmol_l: 6.1 }] }] }) }
+    }
+    return { status: 200, body: method === 'GET' ? '[]' : '{}' }
+  }
+  const res = await directSync([])
+  assert.deepEqual(res.today.glucose, { value: 121, unit: 'mg/dL', at: '2026-10-25T12:00:00Z', trend: null })
+})
+
+test('cuidado bucal: envia a sessão e lê o resumo do dia no sync Wi-Fi', async () => {
+  reset()
+  const { saveConfig, directSync } = await load('utils/direct-sync.js')
+  saveConfig({ server: 'https://sparky.test', apiKey: 'k' })
+  const calls = []
+  globalThis.fetch = async ({ url, method, body }) => {
+    calls.push({ url, method, body })
+    if (url.includes('/api/v2/oral-care/day-summary')) {
+      return { status: 200, body: JSON.stringify({ settings: { id: 1 }, brushing_count: 2,
+        sessions: [{ end_time: '2026-10-25T07:30:00Z' }, { start_time: '2026-10-25T21:00:00Z' }] }) }
+    }
+    return { status: 200, body: method === 'GET' ? '[]' : '{}' }
+  }
+  const res = await directSync([{ id: 'e1', type: 'oral', date: '2026-10-25',
+    data: { kind: 'brushing', duration_seconds: 120, completed_at: '2026-10-25T07:32:00Z' } }])
+  const post = calls.find((c) => c.method === 'POST')
+  assert.deepEqual(JSON.parse(post.body), { entry_date: '2026-10-25', care_type: 'brushing',
+    duration_seconds: 120, end_time: '2026-10-25T07:32:00Z' })
+  assert.equal(res.today.oral.count, 2)
+  assert.match(res.today.oral.last_at, /^\d{2}:\d{2}$/)
+})

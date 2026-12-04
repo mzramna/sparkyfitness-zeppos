@@ -189,7 +189,7 @@ AppSettingsPage({
     const mode = s.getItem('sensorMode') || 'health-connect'
     const isDirect = mode === 'direct'
     const help = isDirect
-      ? 'Não ative também essas métricas na sincronização do Health Connect do app SparkyFitness, ou os dados aparecem em dobro.'
+      ? 'Envia a cada Sincronizar: passos, calorias ativas, distância, FC e FC de repouso. Não ative também essas métricas no Health Connect do app SparkyFitness, ou os dados aparecem em dobro.'
       : '1) App Zepp: permitir passos, FC, sono e calorias no Health Connect. 2) Health Connect: pôr o Zepp à frente nas prioridades. 3) SparkyFitness Android: ativar essas métricas em Sync. Veja docs/health-connect.md.'
 
     return View({ style: styles.page }, [
@@ -212,7 +212,7 @@ AppSettingsPage({
 
       // 3. Sensor Sync Section
       Section({
-        title: 'Dados medidos pelo relógio (passos, FC, sono, calorias)',
+        title: 'Dados medidos pelo relógio (passos, calorias, distância, FC, sono)',
         style: styles.card,
       }, [
         View({ style: styles.fieldGroup }, [
