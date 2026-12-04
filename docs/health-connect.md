@@ -1,4 +1,4 @@
-# Health Connect: passos, FC, sono e calorias do relógio
+# Health Connect: dados automáticos do relógio
 
 O app Android do SparkyFitness não aceita chamadas de outros apps, mas lê o **Health Connect** (HC). O app Zepp do celular grava no HC os dados medidos pelo relógio. O caminho é:
 
@@ -6,7 +6,7 @@ O app Android do SparkyFitness não aceita chamadas de outros apps, mas lê o **
 
 Por isso o modo padrão do SparkyFitness Zepp é **Via Health Connect**: o relógio não envia esses dados, e o servidor recebe tudo pelo app Android.
 
-Para quem não usa Health Connect, existe a opção **Direto pela API**: o relógio envia passos, FC, sono e calorias ao servidor. Escolha no app Zepp, em **App Settings → SparkyFitness → Dados medidos pelo relógio**.
+Para quem não usa Health Connect, existe a opção **Direto pela API**: a cada toque em **Sincronizar**, o relógio envia ao servidor tudo o que mede sozinho e o SparkyFitness aceita — passos, calorias ativas, distância, FC da última medição, FC de repouso, SpO₂, estresse e sono. Sensores que o modelo não tem são simplesmente ignorados. Escolha no app Zepp, em **App Settings → SparkyFitness → Dados medidos pelo relógio**.
 
 **Não use os dois caminhos ao mesmo tempo.** Veja a tabela abaixo.
 
@@ -21,7 +21,7 @@ Para quem não usa Health Connect, existe a opção **Direto pela API**: o reló
 ## Ativação (modo Direto pela API)
 
 1. No app Zepp, escolha **Direto pela API**.
-2. No SparkyFitness Android, **não** ative passos, FC, sono e calorias na sincronização do Health Connect. Senão os dados aparecem em dobro.
+2. No SparkyFitness Android, **não** ative passos, calorias, FC, sono e distância na sincronização do Health Connect. Senão os dados aparecem em dobro.
 
 ## O que duplica se os dois caminhos estiverem ligados
 

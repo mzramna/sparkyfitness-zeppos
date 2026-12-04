@@ -17,7 +17,7 @@ O mesmo `config` é devolvido pelo método `config` (relógio → celular): `{ c
 | oral | `{ kind: 'brushing', duration_seconds, completed_at }` |
 | fast_start | `{ fasting_type, target_end_time }` |
 | fast_end | `{}` |
-| health | `{ type: 'steps'\|'active_calories'\|'resting_heart_rate'\|'SleepSession', value, ...extra }`. Só é enfileirado com `today.sensorMode === 'direct'`; fora dele o celular não envia, mas confirma o id |
+| health | `{ type: 'steps'\|'active_calories'\|'distance'\|'heart_rate'\|'resting_heart_rate'\|'oxygen_saturation'\|'Stress'\|'SleepSession', value, ...extra }` — tipos aceitos por `POST /api/health-data` (distância em metros, FC/FC de repouso em bpm, SpO2 em %, estresse 1–100 e sono com `duration_in_seconds`). Só é enfileirado com `today.sensorMode === 'direct'`; fora dele o celular não envia, mas confirma o id |
 
 ## Today (cache `today` no relógio)
 ```

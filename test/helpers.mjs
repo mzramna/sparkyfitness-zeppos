@@ -61,7 +61,7 @@ export function reset({ settings = {}, routes = {}, sensors = {} } = {}) {
       deleteWidget(w) { const i = widgets.indexOf(w); if (i >= 0) widgets.splice(i, 1) }
     },
     widgets,
-    sensors: Object.fromEntries(['Step', 'Calorie', 'HeartRate', 'Sleep'].map((n) => [n, class {
+    sensors: Object.fromEntries(['Step', 'Calorie', 'HeartRate', 'Sleep', 'Distance', 'BloodOxygen', 'Stress'].map((n) => [n, class {
       constructor() { if (!(n in sensors)) throw new Error(`${n} indisponível`); Object.assign(this, sensors[n]) }
     }])),
     alarm: { set: (o) => { const id = nextAlarm++; alarms.set(id, o); return id }, cancel: (id) => alarms.delete(id), _map: alarms },
