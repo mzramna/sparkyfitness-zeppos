@@ -2,6 +2,12 @@ import { localStorage } from '@zos/storage'
 import { dueDoses } from '../app-side/doses'
 
 const FLOW_LEVELS = ['none', 'spotting', 'light', 'medium', 'heavy']
+
+const hhmmOf = (iso) => {
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? null
+    : `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
 const MAX_FOODS = 30
 
 export function saveConfig(cfg) {
@@ -94,6 +100,13 @@ export async function directSync(entries = []) {
         await call('POST', '/api/food-entries/', { ...d, entry_date: e.date, entry_time: e.time })
       } else if (e.type === 'mood') {
         await call('POST', '/api/mood', { mood_value: e.data.mood_value, entry_date: e.date })
+      } else if (e.type === 'oral') {
+        await call('POST', '/api/v2/oral-care/entries', {
+          entry_date: e.date,
+          care_type: 'brushing',
+          duration_seconds: Math.min(3600, Math.max(1, Math.round(Number(e.data.duration_seconds) || 0))),
+          end_time: e.data.completed_at || null
+        })
       } else if (e.type === 'symptom') {
         await call('POST', '/api/v2/symptoms/entries', {
           symptom_id: e.data.symptom_id,
@@ -129,7 +142,7 @@ export async function directSync(entries = []) {
 
   // Mesmos endpoints do app-side (app-side/api.js): o cache gravado pelo sync Wi-Fi
   // precisa da mesma resposta, senão doses/ciclo/alimentos somem e os alarmes são cancelados.
-  const [summary, containers, meds, medEntries, cycle, fastingCurrent, fastingPrefs, symptoms, favs, foods, mealTypes] = await Promise.all([
+  const [summary, containers, meds, medEntries, cycle, fastingCurrent, fastingPrefs, symptoms, favs, foods, mealTypes, oral] = await Promise.all([
     call('GET', `/api/daily-summary?date=${date}`),
     call('GET', '/api/water-containers'),
     opt(call('GET', '/api/v2/medications?activeOnly=true'), []),
@@ -140,7 +153,8 @@ export async function directSync(entries = []) {
     opt(call('GET', '/api/v2/symptoms/custom'), []),
     opt(call('GET', '/api/favorites'), {}),
     opt(call('GET', '/api/foods'), {}),
-    opt(call('GET', '/api/meal-types'), [])
+    opt(call('GET', '/api/meal-types'), []),
+    opt(call('GET', `/api/v2/oral-care/day-summary?date=${date}`), null)
   ])
 
   const goals = summary.goals || {}
@@ -201,7 +215,13 @@ export async function directSync(entries = []) {
     } : null,
     symptoms: (symptoms || []).filter((s) => !s.is_archived).map((s) => ({ id: s.id, name: s.display_name || s.name })),
     foods: foodList,
-    mealTypes: (mealTypes || []).filter((m) => m.is_visible !== false).map(({ id, name }) => ({ id, name }))
+    mealTypes: (mealTypes || []).filter((m) => m.is_visible !== false).map(({ id, name }) => ({ id, name })),
+    oral: oral && oral.settings ? {
+      count: Number(oral.brushing_count) || 0,
+      last_at: oral.sessions && oral.sessions.length
+        ? hhmmOf(oral.sessions[oral.sessions.length - 1].end_time || oral.sessions[oral.sessions.length - 1].start_time)
+        : null
+    } : null
   }
 
   return { synced, today, sensorMode, config: cfg }

@@ -16,6 +16,8 @@ const texts = (Z) => Z.widgets.map((w) => w.props.text).filter(Boolean)
 const queue = (Z) => JSON.parse(Z.storage.getItem('queue', '[]'))
 const toasts = (Z) => Z.calls.filter((c) => c[0] === 'toast').map((c) => c[1])
 const tick = () => new Promise((r) => setTimeout(r, 0))
+// O sync direto encadeia várias promessas (fetch + refresh do config); espera até assentar.
+const settle = async (n = 20) => { for (let i = 0; i < n; i++) await tick() }
 // Timers falsos: a página de jejum agenda setInterval; o teste dispara e confere o clear.
 const timers = new Map()
 let nextTimer = 1
@@ -96,12 +98,14 @@ test('sync: coleta saúde, envia fila, remove confirmados, salva cache e agenda 
 
 test('sync coleta saúde dos sensores e enfileira antes de enviar', async () => {
   const sent = []
-  const sensors = { Step: { getCurrent: () => 4321 }, Calorie: { getCurrent: () => 0 }, HeartRate: { getResting: () => 60 },
-    Sleep: { updateInfo() {}, getInfo: () => ({ totalTime: 0 }) } }
+  // todos os sensores automáticos aceitos pelo SparkyFitness entram na fila no toque em Sincronizar
+  const sensors = { Step: { getCurrent: () => 4321 }, Calorie: { getCurrent: () => 0 }, Distance: { getCurrent: () => 1234 },
+    HeartRate: { getResting: () => 60, getLast: () => 72 }, BloodOxygen: { getCurrent: () => ({ value: 97, retCode: 2 }) },
+    Stress: { getCurrent: () => ({ value: 25 }) }, Sleep: { updateInfo() {}, getInfo: () => ({ totalTime: 0 }) } }
   const { Z } = await open('page/index.js', { today: { ...fixture(), sensorMode: 'direct' }, sensors, request: async (m) => { sent.push(m); return { synced: [] } } })
   tap(Z, 'dash.sync'); await tick(); await tick()
   assert.deepEqual(sent[0].params.entries.filter((e) => e.type === 'health').map((e) => [e.data.type, e.data.value]),
-    [['steps', 4321], ['resting_heart_rate', 60]])
+    [['steps', 4321], ['distance', 1234], ['heart_rate', 72], ['resting_heart_rate', 60], ['oxygen_saturation', 97], ['Stress', 25]])
 })
 
 test('sync no modo padrão (Health Connect) não coleta nem envia dados de saúde do relógio', async () => {
@@ -132,10 +136,14 @@ test('sync: erro do servidor, falha do lembrete e celular desconectado', async (
 test('sync direto via Wi-Fi no relógio quando configurado, sem passar pelo BLE', async () => {
   const T = fixture()
   const wifiCalls = []
-  let bleCalled = false
+  let bleSync = false
   const { Z } = await open('page/index.js', {
     today: T,
-    request: async () => { bleCalled = true; return { synced: [] } }
+    // Só o sync passa pelo BLE; o config-only é permitido (é assim que o Wi-Fi busca a preferência).
+    request: async (m) => {
+      if (m.method === 'sync') { bleSync = true; return { synced: [] } }
+      return { config: { server: 'https://sparky.direct', apiKey: 'key-direct', snoozeMinutes: 30 } }
+    }
   })
   globalThis.fetch = async ({ url, method, body }) => {
     wifiCalls.push({ url, method, body })
@@ -150,10 +158,35 @@ test('sync direto via Wi-Fi no relógio quando configurado, sem passar pelo BLE'
   }
   Z.storage.setItem('config', JSON.stringify({ server: 'https://sparky.direct', apiKey: 'key-direct' }))
   tap(Z, '+')
-  tap(Z, 'dash.sync (1)'); await tick(); await tick()
-  assert.equal(bleCalled, false, 'não deve chamar BLE quando Wi-Fi direto tiver sucesso')
+  tap(Z, 'dash.sync (1)'); await settle()
+  assert.equal(bleSync, false, 'não deve sincronizar por BLE quando Wi-Fi direto tiver sucesso')
   assert.ok(wifiCalls.length > 0)
   assert.ok(toasts(Z).includes('1 dash.sent'))
+  // Sem passar pelo app-side no envio, o config é buscado à parte: é o que aplica a escolha do celular.
+  assert.equal(JSON.parse(Z.storage.getItem('config')).snoozeMinutes, 30)
+})
+
+test('sync direto por Wi-Fi sem o celular: mantém o valor salvo, envia e não falha', async () => {
+  const T = fixture()
+  const { Z } = await open('page/index.js', {
+    today: T,
+    request: async () => { throw new Error('sem celular') }
+  })
+  globalThis.fetch = async ({ url }) => {
+    if (url.includes('/api/daily-summary')) return { status: 200, body: JSON.stringify(fixture()) }
+    if (url.includes('/api/water-containers')) return { status: 200, body: JSON.stringify(fixture().containers) }
+    if (url.includes('/api/v2/medications') || url.includes('/api/v2/symptoms') || url.includes('/api/meal-types')) {
+      return { status: 200, body: JSON.stringify([]) }
+    }
+    if (url.includes('/api/favorites') || url.includes('/api/foods')) return { status: 200, body: '{}' }
+    return { status: 200, body: 'null' }
+  }
+  Z.storage.setItem('config', JSON.stringify({ server: 'https://sparky.direct', apiKey: 'key-direct', snoozeMinutes: 15 }))
+  tap(Z, '+')
+  tap(Z, 'dash.sync (1)'); await settle()
+  assert.ok(toasts(Z).includes('1 dash.sent'))
+  assert.equal(queue(Z).length, 0)
+  assert.equal(JSON.parse(Z.storage.getItem('config')).snoozeMinutes, 15)
 })
 
 test('sync direto via Wi-Fi com falha faz fallback automático para BLE', async () => {
@@ -163,7 +196,7 @@ test('sync direto via Wi-Fi com falha faz fallback automático para BLE', async 
     today: T,
     request: async (m) => {
       bleCalled = true
-      return { synced: [queue(Z)[0].id], today: T, config: { server: 'https://sparky.saved', apiKey: 'key-saved' } }
+      return { synced: [queue(Z)[0].id], today: T, config: { server: 'https://sparky.saved', apiKey: 'key-saved', snoozeMinutes: 15 } }
     }
   })
   globalThis.fetch = async () => { throw new Error('wifi offline') }
@@ -172,7 +205,7 @@ test('sync direto via Wi-Fi com falha faz fallback automático para BLE', async 
   tap(Z, 'dash.sync (1)'); await tick(); await tick()
   assert.equal(bleCalled, true, 'deve chamar BLE quando Wi-Fi direto falhar')
   assert.ok(toasts(Z).includes('1 dash.sent'))
-  assert.deepEqual(JSON.parse(Z.storage.getItem('config')), { server: 'https://sparky.saved', apiKey: 'key-saved' })
+  assert.deepEqual(JSON.parse(Z.storage.getItem('config')), { server: 'https://sparky.saved', apiKey: 'key-saved', snoozeMinutes: 15 })
 })
 
 test('lista sem cache e lista vazia', async () => {
@@ -652,7 +685,7 @@ test('dashboard: logo no topo e um ícone por cartão, água e sincronizar', asy
   assert.ok(imgs(Z).some((w) => w.props.src === 'logo.png' && w.props.x === 216 && w.props.y === 8))
   assert.deepEqual(srcs(Z).filter((s) => s !== 'logo.png'), [
     'icons/happy-outline.png', 'icons/leaf-outline.png', 'icons/medkit-outline.png', 'icons/medkit-outline.png',
-    'icons/restaurant.png', 'icons/sync.png', 'icons/timer-outline.png', 'icons/water.png'
+    'icons/restaurant.png', 'icons/sync.png', 'icons/timer-outline.png', 'icons/timer-outline.png', 'icons/water.png'
   ].sort())
   // o ícone fica à esquerda do botão do cartão, na mesma linha
   const meds = Z.widgets.find((w) => String(w.props.text).startsWith('dash.meds'))
@@ -876,4 +909,12 @@ test('jejum numa mesma carga: sem cache, sem prefs, iniciar, timer, encerrar e a
   page.onDestroy()
   assert.equal(timers.size, 0)
   void noPrefsActive
+})
+
+test('dashboard mostra o cuidado bucal do dia e abre o timer', async () => {
+  const T = fixture(); T.oral = { count: 1, last_at: '07:30' }
+  const { Z } = await open('page/index.js', { today: T })
+  assert.ok(texts(Z).includes('dash.oral: 1× 07:30'))
+  tap(Z, 'dash.oral')
+  assert.deepEqual(Z.calls.find((c) => c[0] === 'push')[1], { url: 'page/oral-care' })
 })

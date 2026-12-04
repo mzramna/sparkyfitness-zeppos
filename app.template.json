@@ -24,7 +24,8 @@
           "pages": [
             "page/index",
             "page/list",
-            "page/fasting"
+            "page/fasting",
+            "page/oral-care"
           ]
         },
         "app-service": {
