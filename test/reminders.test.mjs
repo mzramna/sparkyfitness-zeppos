@@ -45,7 +45,7 @@ test('serviço: disparo notifica com ações; ação enfileira taken/skipped', a
   const d = dose()
   Z.service.onInit(JSON.stringify(d))
   const n = Z.notified[0]
-  assert.deepEqual([n.title, n.content, n.actions.map((a) => a.text)], ['Med 12:00', '5 mg', ['taken', 'skip']])
+  assert.deepEqual([n.title, n.content, n.actions.map((a) => a.text)], ['Med 12:00', '5 mg', ['taken', 'skip', 'snooze']])
   assert.equal(Z.calls.at(-1)[0], 'exit')
   for (const [i, status] of [[0, 'taken'], [1, 'skipped']]) {
     Z.service.onInit(n.actions[i].param)
@@ -92,4 +92,61 @@ test('cobertura: med_reminder percorre os ramos numa instância', async () => {
   Z.service.onInit(JSON.stringify({})) // sem dose nem label: fallback para títulos padrão
   assert.equal(Z.storage.getItem('queue').length > 0, true)
   assert.equal(Z.calls.filter((c) => c[0] === 'exit').length, 6)
+})
+
+test('snoozeReminder cria alarme novo e o sync seguinte o cancela', async () => {
+  const Z = reset()
+  Z.storage.setItem('alarms', JSON.stringify([7]))
+  Z.alarm._map.set(7, {})
+  const { snoozeReminder, scheduleReminders, SNOOZE_MINUTES } = await load('utils/reminders.js')
+  const d = dose()
+  assert.equal(SNOOZE_MINUTES, 10)
+  const id = snoozeReminder(d, 10, NOW)
+  const a = Z.alarm._map.get(id)
+  assert.deepEqual([a.url, a.store, a.time], ['app-service/med_reminder', true, Math.floor(NOW.getTime() / 1000) + 600])
+  assert.deepEqual(JSON.parse(a.param), d)
+  assert.deepEqual(JSON.parse(Z.storage.getItem('alarms')), [7, id]) // id antigo preservado
+  const ids = scheduleReminders([d], NOW)
+  assert.equal(Z.alarm._map.has(id), false) // adiado cancelado pelo sync
+  assert.equal(ids.length, 1)
+})
+
+test('snoozeReminder ignora dose feita, dose ausente e alarme que falha', async () => {
+  const Z = reset()
+  const { snoozeReminder } = await load('utils/reminders.js')
+  assert.equal(snoozeReminder(dose({ done: true }), 10, NOW), 0)
+  assert.equal(snoozeReminder(null, 10, NOW), 0)
+  Z.storage.setItem('alarms', '{ruim')
+  const id = snoozeReminder(dose(), 10, NOW)
+  assert.deepEqual(JSON.parse(Z.storage.getItem('alarms')), [id]) // cache corrompido vira lista nova
+  Z.alarm.set = () => 0
+  assert.equal(snoozeReminder(dose(), 10, NOW), 0)
+})
+
+test('serviço: ação Adiar cria alarme, não enfileira e não marca a dose', async () => {
+  const Z = reset()
+  await load('app-service/med_reminder.js')
+  const d = dose()
+  Z.service.onInit(JSON.stringify(d))
+  const snooze = Z.notified[0].actions[2]
+  assert.equal(snooze.text, 'snooze')
+  Z.service.onInit(snooze.param)
+  const a = [...Z.alarm._map.values()][0]
+  assert.equal(a.url, 'app-service/med_reminder')
+  assert.deepEqual(JSON.parse(a.param), d)
+  assert.equal(Z.storage.getItem('queue'), undefined) // nada vai para o servidor
+  assert.equal(JSON.parse(Z.storage.getItem('alarms')).length, 1)
+  assert.equal(Z.calls.filter((c) => c[0] === 'exit').length, 2)
+})
+
+test('serviço: Adiar não reagenda dose já respondida nem cache sem doses', async () => {
+  const Z = reset()
+  await load('app-service/med_reminder.js')
+  const d = dose()
+  Z.storage.setItem('today', JSON.stringify({ doses: [{ ...d, done: true }] }))
+  Z.service.onInit(JSON.stringify({ dose: d, status: 'snooze' }))
+  assert.equal(Z.alarm._map.size, 0)
+  Z.storage.setItem('today', JSON.stringify({})) // cache antigo sem `doses`
+  Z.service.onInit(JSON.stringify({ dose: d, status: 'snooze' }))
+  assert.equal(Z.alarm._map.size, 1)
 })
