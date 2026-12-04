@@ -91,6 +91,25 @@ test('seção de sensores: padrão Health Connect, escolha grava sensorMode e a 
   assert.match(hcTitle.children, /Recomendado/)
 })
 
+test('adiamento configurável no app do celular: 5/10/15/30, padrão 10 e grava snoozeMinutes', async () => {
+  const Z = reset()
+  const m = new Map([['server', 'https://a.b']])
+  const settingsStorage = { getItem: (k) => m.get(k), setItem: (k, v) => m.set(k, v) }
+  await load('setting/index.js')
+  const snoozeSelect = () => findDescendants(Z.setting.build({ settingsStorage }), (n) => n.type === 'Select')
+    .map((n) => n.props).find((p) => p.label === 'Adiar lembrete por')
+
+  let select = snoozeSelect()
+  assert.equal(select.value, '10') // padrão sem valor salvo (comportamento do PR #8)
+  assert.deepEqual(select.options.map((o) => o.value), ['5', '10', '15', '30'])
+  select.onChange('15')
+  assert.equal(m.get('snoozeMinutes'), '15')
+  select = snoozeSelect()
+  assert.equal(select.value, '15')
+  // Sem campo no relógio: a página é a mesma do app no celular e só grava a preferência.
+  assert.equal(findDescendants(Z.setting.build({ settingsStorage }), (n) => n.type === 'TextInput').length, 2)
+})
+
 test('estética do tema escuro: cartões estilizados, cabeçalho e dicas', async () => {
   const Z = reset()
   const m = new Map([['server', 'https://sparky.io'], ['apiKey', 'sec-123'], ['sensorMode', 'direct']])
@@ -109,7 +128,7 @@ test('estética do tema escuro: cartões estilizados, cabeçalho e dicas', async
   // Página raiz com fundo escuro e padding confortável
   assert.equal(root.props.style.backgroundColor, '#0f172a')
   assert.ok(Array.isArray(root.children))
-  assert.equal(root.children.length, 4)
+  assert.equal(root.children.length, 5)
 
   // 1. Header Card
   const headerCard = root.children[0]
@@ -129,8 +148,15 @@ test('estética do tema escuro: cartões estilizados, cabeçalho e dicas', async
   const sensorSection = root.children[2]
   assert.equal(sensorSection.props.style.backgroundColor, '#1e293b')
 
-  // 4. Tips Card
-  const tipsCard = root.children[3]
+  // 4. Reminders Card (o tempo é escolhido no celular, não no relógio)
+  const remindersCard = root.children[3]
+  assert.equal(remindersCard.props.style.backgroundColor, '#1e293b')
+  assert.equal(remindersCard.props.style.borderRadius, '14px')
+  const remindersTexts = findDescendants(remindersCard, (n) => n.type === 'Text')
+  assert.ok(remindersTexts.some((t) => typeof t.children === 'string' && t.children.includes('app do celular')))
+
+  // 5. Tips Card
+  const tipsCard = root.children[4]
   assert.equal(tipsCard.props.style.backgroundColor, '#1e293b')
   const tipsTexts = findDescendants(tipsCard, (n) => n.type === 'Text')
   assert.ok(tipsTexts.some((t) => typeof t.children === 'string' && t.children.includes('Configurações Móveis')))

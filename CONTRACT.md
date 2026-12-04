@@ -1,7 +1,9 @@
 # Contrato relógio ⇄ side service
 
 Mensagem `sync` (relógio → celular): `{ entries: QueueItem[] }`
-Resposta: `{ synced: string[], today?: Today, sensorMode: 'health-connect' | 'direct', error?: string }` — `synced` só contém ids confirmados pelo servidor, mais os ids de `health` descartados fora do modo `direct` (o relógio os tira da fila). `sensorMode` vem também na resposta de erro.
+Resposta: `{ synced: string[], today?: Today, sensorMode: 'health-connect' | 'direct', config: Config, error?: string }` — `synced` só contém ids confirmados pelo servidor, mais os ids de `health` descartados fora do modo `direct` (o relógio os tira da fila). `sensorMode` e `config` vêm também na resposta de erro.
+
+O mesmo `config` é devolvido pelo método `config` (relógio → celular): `{ config: Config }`, que apenas lê as preferências, sem chamar a API. É o que o sync direto por Wi‑Fi usa para buscar a preferência, já que o envio não passa pelo `app-side`.
 
 ## QueueItem.data por `type`
 | type | data |
@@ -36,3 +38,15 @@ Resposta: `{ synced: string[], today?: Today, sensorMode: 'health-connect' | 'di
   sensorMode: 'health-connect' | 'direct'  // configuração do app Zepp; ausente no cache antigo = 'health-connect'
 }
 ```
+
+## Config (preferências do app no celular)
+Devolvido em toda resposta de `sync` (sucesso ou erro) e gravado pelo relógio em `localStorage['config']`:
+
+| Campo | Tipo | Significado |
+|---|---|---|
+| `server` | string | URL da instância SparkyFitness, com `http://` ou `https://` |
+| `apiKey` | string | Chave pessoal de autenticação; a UI nunca a mostra inteira |
+| `sensorMode` | `'health-connect' \| 'direct'` | De onde vêm passos/FC/sono/calorias: Health Connect do celular ou envio direto do relógio |
+| `snoozeMinutes` | inteiro `1..60` | Tempo do botão **Adiar** da notificação de remédio |
+
+`snoozeMinutes` é a única preferência do `config` que muda comportamento no relógio: `utils/reminders.js` a lê ao criar o alarme adiado. É escolhida na página de configurações do app no celular (5, 10, 15 ou 30 min; padrão **10**). Ausente, inválida ou fora de `1..60` → **10**, o mesmo comportamento de antes da configuração existir. A regra fica em `utils/snooze.js`, compartilhada pelo `app-side` e pelo relógio.

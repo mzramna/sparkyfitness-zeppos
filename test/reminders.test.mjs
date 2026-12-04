@@ -123,6 +123,42 @@ test('snoozeReminder ignora dose feita, dose ausente e alarme que falha', async 
   assert.equal(snoozeReminder(dose(), 10, NOW), 0)
 })
 
+test('adiamento usa o tempo salvo pelo app do celular e o padrão continua 10', async () => {
+  const Z = reset()
+  const { snoozeReminder, configuredSnoozeMinutes } = await load('utils/reminders.js')
+  assert.equal(configuredSnoozeMinutes(), 10) // sem config: comportamento do PR #8
+  const d = dose()
+
+  Z.storage.setItem('config', JSON.stringify({ server: 'https://sf.test', snoozeMinutes: 5 }))
+  assert.equal(configuredSnoozeMinutes(), 5)
+  assert.equal(Z.alarm._map.get(snoozeReminder(d, undefined, NOW)).time, Math.floor(NOW.getTime() / 1000) + 300)
+
+  Z.storage.setItem('config', JSON.stringify({ snoozeMinutes: 30 }))
+  assert.equal(configuredSnoozeMinutes(), 30)
+  assert.equal(Z.alarm._map.get(snoozeReminder(d, undefined, NOW)).time, Math.floor(NOW.getTime() / 1000) + 1800)
+
+  // Parâmetro explícito continua vencendo a configuração.
+  assert.equal(Z.alarm._map.get(snoozeReminder(d, 7, NOW)).time, Math.floor(NOW.getTime() / 1000) + 420)
+  assert.equal(JSON.parse(Z.storage.getItem('alarms')).length, 3)
+})
+
+test('configuredSnoozeMinutes: valor ausente, fora de 1..60 ou corrompido cai em 10', async () => {
+  const Z = reset()
+  const { configuredSnoozeMinutes } = await load('utils/reminders.js')
+  for (const cfg of ['{ruim', 'null', '"5"', '{}', JSON.stringify({ snoozeMinutes: 0 }),
+    JSON.stringify({ snoozeMinutes: -1 }), JSON.stringify({ snoozeMinutes: 999 }), JSON.stringify({ snoozeMinutes: 'abc' })]) {
+    Z.storage.setItem('config', cfg)
+    assert.equal(configuredSnoozeMinutes(), 10, cfg)
+  }
+  // Extremos aceitos e arredondamento de valor fracionário.
+  Z.storage.setItem('config', JSON.stringify({ snoozeMinutes: 1 }))
+  assert.equal(configuredSnoozeMinutes(), 1)
+  Z.storage.setItem('config', JSON.stringify({ snoozeMinutes: 60 }))
+  assert.equal(configuredSnoozeMinutes(), 60)
+  Z.storage.setItem('config', JSON.stringify({ snoozeMinutes: '20' }))
+  assert.equal(configuredSnoozeMinutes(), 20)
+})
+
 test('serviço: ação Adiar cria alarme, não enfileira e não marca a dose', async () => {
   const Z = reset()
   await load('app-service/med_reminder.js')
