@@ -3,7 +3,7 @@ import { push as navigate, replace } from '@zos/router'
 import { showToast, onDigitalCrown, offDigitalCrown, onGesture, offGesture, GESTURE_LEFT, GESTURE_RIGHT } from '@zos/interaction'
 import { getText as t } from '@zos/i18n'
 import { BasePage } from '@zeppos/zml/base-page'
-import { loadToday, saveToday, push, addWater } from '../utils/queue'
+import { loadToday, saveToday, push, addWater, addWeight } from '../utils/queue'
 import { scheduleReminders } from '../utils/reminders'
 import { hhmm } from '../utils/time'
 import { theme } from '../utils/theme'
@@ -19,8 +19,22 @@ const markDone = (d) => {
   try { scheduleReminders(T.doses) } catch (e) {}
 }
 
-const TABS = ['water', 'meds', 'cycle', 'mood', 'symptom', 'food']
+const TABS = ['water', 'meds', 'weight', 'cycle', 'mood', 'symptom', 'food']
 const PAGE_SIZE = 5
+
+const round1 = (n) => Math.round(n * 10) / 10
+// Último peso conhecido; null quando ainda não há check-in (não inventar um valor).
+const lastWeight = (p) => {
+  const draft = Number(p && p.params && p.params.draft)
+  if (Number.isFinite(draft) && draft > 0) return round1(draft)
+  const T = loadToday()
+  const w = T && T.weight
+  const n = Number(w && (w.last != null ? w.last : w.value))
+  return Number.isFinite(n) && n > 0 ? round1(n) : null
+}
+// Só ponto de partida ao ajustar; salvar sem ajuste continua bloqueado abaixo.
+const WEIGHT_SEED = 70
+const weightNext = (p, delta) => round1((lastWeight(p) ?? WEIGHT_SEED) + delta)
 
 // rows(T, page) -> [{ text, color?, pick? }]; pick devolve o tamanho da fila quando registra algo.
 // leaf: depois de registrar, recarrega a lista pai (key) com o cache atualizado.
@@ -34,6 +48,23 @@ const SCREENS = {
     ...T.medications.map((m) => ({ text: `${m.name} ${dose(m)}`.trim(),
       pick: () => push('meds', { medication_id: m.id, status: 'prn_taken', dose_amount: m.dose_amount, dose_unit: m.dose_unit }) }))
   ] },
+  // Sem teclado no relógio: parte do último peso e ajusta por toque (0,1 e 1 kg).
+  weight: { icon: 'icons/medkit-outline.png', head: (p) => {
+    const w = lastWeight(p)
+    return w == null ? t('weight.none') : `${w} kg`
+  }, rows: (T, p) => {
+    const set = (delta) => () => replace({ url: 'page/list', params: JSON.stringify({ key: 'weight', draft: weightNext(p, delta) }) })
+    return [
+      { text: '− 1', pick: set(-1) },
+      { text: '− 0,1', pick: set(-0.1) },
+      { text: '+ 0,1', pick: set(0.1) },
+      { text: '+ 1', pick: set(1) },
+      { text: t('weight.save'), pick: () => {
+        const w = lastWeight(p)
+        return w == null ? undefined : addWeight(w)
+      } }
+    ]
+  } },
   dose: { icon: 'icons/medkit-outline.png', leaf: 'meds', rows: (T, p) => ['taken', 'skipped'].map((status) => ({ text: t(`list.${status}`),
     pick: () => {
       const d = p.params.dose
@@ -81,7 +112,7 @@ Page(BasePage({
     const pagedRows = allRows.slice(this.page * PAGE_SIZE, (this.page + 1) * PAGE_SIZE)
 
     let y = 100
-    if (s.head) { this.head = text(y, { text: s.head(), color: theme.water }); y += 50 }
+    if (s.head) { this.head = text(y, { text: s.head(this), color: theme.water }); y += 50 }
 
     if (totalPages > 1 || TABS.includes(this.params.key)) {
       const tabIdx = TABS.indexOf(this.params.key)
@@ -103,7 +134,7 @@ Page(BasePage({
           const n = r.pick && r.pick()
           if (typeof n !== 'number') return
           showToast({ content: `${t('list.registered')} (${n})` })
-          if (this.head) this.head.setProperty(hmUI.prop.TEXT, s.head())
+          if (this.head) this.head.setProperty(hmUI.prop.TEXT, s.head(this))
           if (s.leaf) replace({ url: 'page/list', params: JSON.stringify({ key: s.leaf }) })
         } })
       y += 72

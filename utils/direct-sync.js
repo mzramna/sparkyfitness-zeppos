@@ -10,6 +10,21 @@ const hhmmOf = (iso) => {
 }
 const MAX_FOODS = 30
 
+// GET /generic-health/samples devolve uma linha por dia/fonte com `samples`; a
+// última leitura é a de maior `t`. O servidor guarda em mmol/L e a unidade
+// exibida vem de `default_glucose_unit` (GET /api/user-preferences).
+const lastGlucose = (res, displayUnit) => {
+  const rows = res && Array.isArray(res.data) ? res.data : []
+  const samples = rows.flatMap((r) => (r && Array.isArray(r.samples) ? r.samples : r && r.mmol_l != null ? [r] : []))
+    .filter((s) => s && Number(s.mmol_l) > 0)
+  if (!samples.length) return null
+  const last = samples.reduce((a, b) => (Date.parse(b.t) > Date.parse(a.t) ? b : a))
+  const mmol = Number(last.mmol_l)
+  const unit = displayUnit === 'mg/dL' ? 'mg/dL' : 'mmol/L'
+  return { value: unit === 'mg/dL' ? Math.round(mmol * 18.0182) : Math.round(mmol * 10) / 10,
+    unit, at: last.t || null, trend: null }
+}
+
 export function saveConfig(cfg) {
   if (!cfg) return
   try {
@@ -100,6 +115,8 @@ export async function directSync(entries = []) {
         await call('POST', '/api/food-entries/', { ...d, entry_date: e.date, entry_time: e.time })
       } else if (e.type === 'mood') {
         await call('POST', '/api/mood', { mood_value: e.data.mood_value, entry_date: e.date })
+      } else if (e.type === 'weight') {
+        await call('POST', '/api/measurements/check-in', { entry_date: e.date, weight: e.data.weight_kg })
       } else if (e.type === 'oral') {
         await call('POST', '/api/v2/oral-care/entries', {
           entry_date: e.date,
@@ -142,7 +159,7 @@ export async function directSync(entries = []) {
 
   // Mesmos endpoints do app-side (app-side/api.js): o cache gravado pelo sync Wi-Fi
   // precisa da mesma resposta, senão doses/ciclo/alimentos somem e os alarmes são cancelados.
-  const [summary, containers, meds, medEntries, cycle, fastingCurrent, fastingPrefs, symptoms, favs, foods, mealTypes, oral] = await Promise.all([
+  const [summary, containers, meds, medEntries, cycle, fastingCurrent, fastingPrefs, symptoms, favs, foods, mealTypes, glucose, userPrefs, weight, oral] = await Promise.all([
     call('GET', `/api/daily-summary?date=${date}`),
     call('GET', '/api/water-containers'),
     opt(call('GET', '/api/v2/medications?activeOnly=true'), []),
@@ -154,6 +171,9 @@ export async function directSync(entries = []) {
     opt(call('GET', '/api/favorites'), {}),
     opt(call('GET', '/api/foods'), {}),
     opt(call('GET', '/api/meal-types'), []),
+    opt(call('GET', `/api/generic-health/samples?metric=blood_glucose&startDate=${date}&endDate=${date}`), null),
+    opt(call('GET', '/api/user-preferences'), null),
+    opt(call('GET', `/api/measurements/check-in/latest-on-or-before-date?date=${date}`), null),
     opt(call('GET', `/api/v2/oral-care/day-summary?date=${date}`), null)
   ])
 
@@ -216,6 +236,13 @@ export async function directSync(entries = []) {
     symptoms: (symptoms || []).filter((s) => !s.is_archived).map((s) => ({ id: s.id, name: s.display_name || s.name })),
     foods: foodList,
     mealTypes: (mealTypes || []).filter((m) => m.is_visible !== false).map(({ id, name }) => ({ id, name })),
+    weight: (() => {
+      const w = Array.isArray(weight) ? weight[0] : weight
+      if (!w || w.weight == null) return null
+      const value = Number(w.weight)
+      return { value: w.entry_date === date ? value : null, date: w.entry_date || null, last: value }
+    })(),
+    glucose: lastGlucose(glucose, userPrefs && userPrefs.default_glucose_unit),
     oral: oral && oral.settings ? {
       count: Number(oral.brushing_count) || 0,
       last_at: oral.sessions && oral.sessions.length

@@ -14,7 +14,7 @@ O mesmo `config` é devolvido pelo método `config` (relógio → celular): `{ c
 | food | `{ food_id, variant_id, quantity, unit, meal_type_id, name }` |
 | mood | `{ mood_value: 1..5 }` |
 | symptom | `{ symptom_id, name, severity?: 1..5 }` |
-| oral | `{ kind: 'brushing', duration_seconds, completed_at }` |
+| weight | `{ weight_kg, unit: 'kg' }` || oral | `{ kind: 'brushing', duration_seconds, completed_at }` |
 | fast_start | `{ fasting_type, target_end_time }` |
 | fast_end | `{}` |
 | health | `{ type: 'steps'\|'active_calories'\|'distance'\|'heart_rate'\|'resting_heart_rate'\|'oxygen_saturation'\|'Stress'\|'SleepSession', value, ...extra }` — tipos aceitos por `POST /api/health-data` (distância em metros, FC/FC de repouso em bpm, SpO2 em %, estresse 1–100 e sono com `duration_in_seconds`). Só é enfileirado com `today.sensorMode === 'direct'`; fora dele o celular não envia, mas confirma o id |
@@ -36,6 +36,8 @@ O mesmo `config` é devolvido pelo método `config` (relógio → celular): `{ c
   symptoms: [{ id, name }],
   foods: [{ food_id, name, variant_id, quantity, unit }],  // favoritos, recentes, mais usados (sem duplicar)
   mealTypes: [{ id, name }],
+  glucose: { value, unit: 'mg/dL' | 'mmol/L', at, trend: 'up'|'down'|'flat'|null } | null,
+  weight: { value, date, last } | null,   // valor de hoje (ou null) e último peso conhecido
   oral: { count, last_at } | null,   // escovações do dia e horário local (HH:mm) da última
   sensorMode: 'health-connect' | 'direct'  // configuração do app Zepp; ausente no cache antigo = 'health-connect'
 }

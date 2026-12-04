@@ -160,6 +160,21 @@ msgstr "Adiar"
 msgid "taken"
 msgstr "Tomei"
 
+msgid "dash.glucose"
+msgstr "Glicemia"
+
+msgid "list.weight"
+msgstr "Peso"
+
+msgid "dash.weight"
+msgstr "Peso"
+
+msgid "weight.save"
+msgstr "Salvar peso"
+
+msgid "weight.none"
+msgstr "Sem peso ainda"
+
 msgid "list.symptom_severity"
 msgstr "Intensidade"
 

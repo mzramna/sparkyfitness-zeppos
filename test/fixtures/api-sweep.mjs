@@ -8,6 +8,7 @@ const entry = (type, data) => ({ id: '1', type, data, ts: '2026-10-24T12:00:00.0
 const D = '2026-10-24'
 const OK = { '/api/v2/measurements/water-intake': {}, '/api/v2/medications/entries': {}, '/api/mood': {}, '/api/v2/symptoms/entries': {},
   '/api/fasting/start': {}, '/api/fasting/end': {}, '/api/health-data': {}, '/api/v2/cycle/logs/2026-10-24': {}, '/api/food-entries/': {},
+  '/api/measurements/check-in': {},
   '/api/v2/oral-care/entries': {} }
 
 export async function sweepApi(api, Z, settings) {
@@ -28,6 +29,11 @@ export async function sweepApi(api, Z, settings) {
   set((r) => { r['/api/fasting/preferences'] = { status: 200, body: 'null' }; r['/api/fasting/current'] = { status: 200, body: 'null' } })
   const t2 = await api.fetchToday(NOW)
   assert.deepEqual([t2.fasting, t2.fastingPrefs], [null, null])
+  // glicemia: série vazia e instância sem CGM viram null
+  set((r) => { r['/api/generic-health/samples?metric=blood_glucose&startDate=2026-10-24&endDate=2026-10-24'] = { data: [] } })
+  assert.equal((await api.fetchToday(NOW)).glucose, null)
+  set((r) => { delete r['/api/generic-health/samples?metric=blood_glucose&startDate=2026-10-24&endDate=2026-10-24'] })
+  assert.equal((await api.fetchToday(NOW)).glucose, null)
   // doses: todos os tipos de agenda e ramos de data
   const sch = (o) => ({ id: 'x', schedule_type_id: 'daily', time_of_day: '08:00:00', ...o })
   set((r) => { r['/api/v2/medications?activeOnly=true'] = [
@@ -61,6 +67,7 @@ export async function sweepApi(api, Z, settings) {
     entry('food', { food_id: 'f1', name: 'A', variant_id: 'v1', quantity: 1, unit: 'g', meal_type_id: 'b' }),
     entry('mood', { mood_value: 4 }),
     entry('symptom', { symptom_id: 'sy1', name: 'Dor' }),
+    entry('weight', { weight_kg: 70.5, unit: 'kg' }),
     entry('oral', { kind: 'brushing', duration_seconds: 120, completed_at: '2026-10-24T07:32:00.000Z' }),
     entry('fast_start', { fasting_type: '16:8', target_end_time: 'T' }),
     entry('fast_end', {}),
