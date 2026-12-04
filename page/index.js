@@ -118,8 +118,7 @@ Page(BasePage({
     // Falha de sensor não pode impedir o envio do que já está na fila.
     try { await collectHealth() } catch (e) {}
 
-    const doBleSync = () => {
-      const entries = load()
+    const doBleSync = (entries = load()) => {
       return this.request({ method: 'sync', params: { entries } }, { timeout: 60000 })
         .then((res) => {
           if (res && res.config) saveConfig(res.config)
@@ -127,11 +126,26 @@ Page(BasePage({
         })
     }
 
-    const doSync = () => {
-      if (canDirectSync()) {
-        return directSync(load()).catch(() => doBleSync())
+    const doSync = async () => {
+      if (!canDirectSync()) return doBleSync()
+      const entries = load()
+      const res = await directSync(entries)
+      // Só o que ficou para trás (id fora de `synced`, o envio para no primeiro erro) vai pelo
+      // BLE: reenviar a fila inteira gravava de novo a água, a refeição e o humor que o Wi-Fi
+      // já aceitou, e esses POSTs não são idempotentes.
+      const rest = entries.filter((e) => !res.synced.includes(e.id))
+      if (!rest.length) return res
+      try {
+        const ble = await doBleSync(rest)
+        const bleSynced = (ble && ble.synced) || []
+        // BLE confirmou o que faltava: a falha do Wi-Fi não interessa mais, nada ficou para trás.
+        const delivered = ble && !ble.error && rest.every((e) => bleSynced.includes(e.id))
+        return { ...res, synced: [...res.synced, ...bleSynced], today: ble ? ble.today : null,
+          error: (ble && ble.error) || (delivered ? undefined : res.error) }
+      } catch (err) {
+        // Celular fora de alcance: as confirmações do Wi-Fi ainda têm de sair da fila.
+        return { ...res, error: res.error || (err && err.message) }
       }
-      return doBleSync()
     }
 
     doSync()

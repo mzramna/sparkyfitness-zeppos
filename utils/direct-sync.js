@@ -34,90 +34,9 @@ function calcVolumeMl(volume, unit, volume_ml) {
   return Math.round(Number(volume_ml ?? volume) || 0)
 }
 
-export async function directSync(entries = []) {
-  const cfg = loadConfig()
-  const server = (cfg.server || '').replace(/\/+$/, '')
-  const key = cfg.apiKey || ''
-  if (!server || !key) throw new Error('config ausente')
-
-  const call = async (method, path, body) => {
-    const res = await globalThis.fetch({
-      url: server + path,
-      method,
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${key}`,
-        'x-api-key': key
-      },
-      body: body ? JSON.stringify(body) : undefined
-    })
-    if (res.status < 200 || res.status >= 300) {
-      let msg = ''
-      try {
-        const b = typeof res.body === 'string' && res.body ? JSON.parse(res.body) : res.body
-        msg = (b && (b.message || b.error || (typeof b === 'string' ? b : ''))) || ''
-      } catch {}
-      throw new Error(`HTTP ${res.status}${msg ? ` - ${msg}` : ''}`)
-    }
-    return typeof res.body === 'string' && res.body ? JSON.parse(res.body) : res.body
-  }
-
-  const synced = []
-  const sensorMode = cfg.sensorMode || 'health-connect'
-
-  for (const e of entries) {
-    if (e.type !== 'health' || sensorMode === 'direct') {
-      if (e.type === 'water') {
-        await call('POST', '/api/v2/measurements/water-intake', {
-          entry_date: e.date,
-          change_drinks: e.data.change,
-          container_id: e.data.container_id
-        })
-      } else if (e.type === 'meds') {
-        const d = e.data
-        const scheduled = d.schedule_id && d.scheduled_for && d.status !== 'prn_taken'
-        await call('POST', '/api/v2/medications/entries', {
-          medication_id: d.medication_id,
-          status: scheduled ? d.status : 'prn_taken',
-          schedule_id: scheduled ? d.schedule_id : null,
-          scheduled_for: scheduled ? d.scheduled_for : null,
-          taken_at: e.ts,
-          entry_date: e.date,
-          dose_amount_snapshot: d.dose_amount ?? null,
-          dose_unit_snapshot: d.dose_unit ?? null,
-          source: 'zepp'
-        })
-      } else if (e.type === 'cycle') {
-        await call('PUT', `/api/v2/cycle/logs/${e.date}`, { flow_level: e.data.flow_level })
-      } else if (e.type === 'food') {
-        const { name, ...d } = e.data
-        await call('POST', '/api/food-entries/', { ...d, entry_date: e.date, entry_time: e.time })
-      } else if (e.type === 'mood') {
-        await call('POST', '/api/mood', { mood_value: e.data.mood_value, entry_date: e.date })
-      } else if (e.type === 'symptom') {
-        await call('POST', '/api/v2/symptoms/entries', {
-          symptom_id: e.data.symptom_id,
-          symptom_name_snapshot: e.data.name,
-          entry_date: e.date,
-          logged_at: e.ts,
-          source: 'zepp'
-        })
-      } else if (e.type === 'fast_start') {
-        await call('POST', '/api/fasting/start', {
-          start_time: e.ts,
-          target_end_time: e.data.target_end_time,
-          fasting_type: e.data.fasting_type
-        })
-      } else if (e.type === 'fast_end') {
-        const cur = await call('GET', '/api/fasting/current').catch(() => null)
-        if (cur) await call('POST', '/api/fasting/end', { id: cur.id, start_time: cur.start_time, end_time: e.ts })
-      } else if (e.type === 'health') {
-        await call('POST', '/api/health-data', [{ ...e.data, date: e.date, source: 'zepp' }])
-      }
-    }
-    synced.push(e.id)
-  }
-
+// Cache do dia. Mesmos endpoints do app-side (app-side/api.js): o cache gravado pelo sync
+// Wi-Fi precisa da mesma resposta, senão doses/ciclo/alimentos somem e os alarmes são cancelados.
+async function fetchToday(call, sensorMode) {
   const now = new Date()
   const pad = (n) => String(n).padStart(2, '0')
   const date = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
@@ -126,8 +45,6 @@ export async function directSync(entries = []) {
 
   const opt = (p, fallback) => p.catch(() => fallback)
 
-  // Mesmos endpoints do app-side (app-side/api.js): o cache gravado pelo sync Wi-Fi
-  // precisa da mesma resposta, senão doses/ciclo/alimentos somem e os alarmes são cancelados.
   const [summary, containers, meds, medEntries, cycle, fastingCurrent, fastingPrefs, symptoms, favs, foods, mealTypes] = await Promise.all([
     call('GET', `/api/daily-summary?date=${date}`),
     call('GET', '/api/water-containers'),
@@ -152,7 +69,7 @@ export async function directSync(entries = []) {
     .map((f) => ({ food_id: f.id, name: f.name, variant_id: f.default_variant.id,
       quantity: f.default_variant.serving_size, unit: f.default_variant.serving_unit }))
 
-  const today = {
+  return {
     date,
     sensorMode,
     calories: {
@@ -202,6 +119,103 @@ export async function directSync(entries = []) {
     foods: foodList,
     mealTypes: (mealTypes || []).filter((m) => m.is_visible !== false).map(({ id, name }) => ({ id, name }))
   }
+}
 
-  return { synced, today, sensorMode, config: cfg }
+export async function directSync(entries = []) {
+  const cfg = loadConfig()
+  const server = (cfg.server || '').replace(/\/+$/, '')
+  const key = cfg.apiKey || ''
+  if (!server || !key) throw new Error('config ausente')
+
+  const call = async (method, path, body) => {
+    const res = await globalThis.fetch({
+      url: server + path,
+      method,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${key}`,
+        'x-api-key': key
+      },
+      body: body ? JSON.stringify(body) : undefined
+    })
+    if (res.status < 200 || res.status >= 300) {
+      let msg = ''
+      try {
+        const b = typeof res.body === 'string' && res.body ? JSON.parse(res.body) : res.body
+        msg = (b && (b.message || b.error || (typeof b === 'string' ? b : ''))) || ''
+      } catch {}
+      throw new Error(`HTTP ${res.status}${msg ? ` - ${msg}` : ''}`)
+    }
+    return typeof res.body === 'string' && res.body ? JSON.parse(res.body) : res.body
+  }
+
+  const synced = []
+  const sensorMode = cfg.sensorMode || 'health-connect'
+
+  for (const e of entries) {
+    try {
+      if (e.type !== 'health' || sensorMode === 'direct') {
+        if (e.type === 'water') {
+          await call('POST', '/api/v2/measurements/water-intake', {
+            entry_date: e.date,
+            change_drinks: e.data.change,
+            container_id: e.data.container_id
+          })
+        } else if (e.type === 'meds') {
+          const d = e.data
+          const scheduled = d.schedule_id && d.scheduled_for && d.status !== 'prn_taken'
+          await call('POST', '/api/v2/medications/entries', {
+            medication_id: d.medication_id,
+            status: scheduled ? d.status : 'prn_taken',
+            schedule_id: scheduled ? d.schedule_id : null,
+            scheduled_for: scheduled ? d.scheduled_for : null,
+            taken_at: e.ts,
+            entry_date: e.date,
+            dose_amount_snapshot: d.dose_amount ?? null,
+            dose_unit_snapshot: d.dose_unit ?? null,
+            source: 'zepp'
+          })
+        } else if (e.type === 'cycle') {
+          await call('PUT', `/api/v2/cycle/logs/${e.date}`, { flow_level: e.data.flow_level })
+        } else if (e.type === 'food') {
+          const { name, ...d } = e.data
+          await call('POST', '/api/food-entries/', { ...d, entry_date: e.date, entry_time: e.time })
+        } else if (e.type === 'mood') {
+          await call('POST', '/api/mood', { mood_value: e.data.mood_value, entry_date: e.date })
+        } else if (e.type === 'symptom') {
+          await call('POST', '/api/v2/symptoms/entries', {
+            symptom_id: e.data.symptom_id,
+            symptom_name_snapshot: e.data.name,
+            entry_date: e.date,
+            logged_at: e.ts,
+            source: 'zepp'
+          })
+        } else if (e.type === 'fast_start') {
+          await call('POST', '/api/fasting/start', {
+            start_time: e.ts,
+            target_end_time: e.data.target_end_time,
+            fasting_type: e.data.fasting_type
+          })
+        } else if (e.type === 'fast_end') {
+          const cur = await call('GET', '/api/fasting/current').catch(() => null)
+          if (cur) await call('POST', '/api/fasting/end', { id: cur.id, start_time: cur.start_time, end_time: e.ts })
+        } else if (e.type === 'health') {
+          await call('POST', '/api/health-data', [{ ...e.data, date: e.date, source: 'zepp' }])
+        }
+      }
+    } catch (err) {
+      // A entrada que falhou continua na fila (o servidor pode tê-la gravado sem devolver a
+      // resposta); as anteriores já estão confirmadas em `synced` e não podem ser reenviadas.
+      return { synced, error: err.message, sensorMode, config: cfg }
+    }
+    synced.push(e.id)
+  }
+
+  // A fila já está no servidor: daqui para frente nada pode lançar, ou a página cairia para
+  // o BLE com a fila cheia e duplicaria tudo o que o Wi-Fi acabou de gravar.
+  try {
+    return { synced, today: await fetchToday(call, sensorMode), sensorMode, config: cfg }
+  } catch (err) {
+    return { synced, today: null, error: err.message, sensorMode, config: cfg }
+  }
 }

@@ -200,11 +200,15 @@ test('directSync trata erros de HTTP e ausência de config', async () => {
   await assert.rejects(() => directSync([]), /config ausente/)
 
   saveConfig({ server: 'https://sparky.test', apiKey: 'key-abc' })
+  const water = { id: '1', type: 'water', date: '2026-10-25', data: { change: 1, container_id: 1 } }
   globalThis.fetch = async () => ({ status: 401, body: JSON.stringify({ message: 'Unauthorized' }) })
-  await assert.rejects(() => directSync([{ id: '1', type: 'water', date: '2026-10-25', data: { change: 1, container_id: 1 } }]), /HTTP 401 - Unauthorized/)
+  let res = await directSync([water])
+  assert.deepEqual(res.synced, []) // nada confirmado: a página manda a fila toda pelo BLE
+  assert.match(res.error, /HTTP 401 - Unauthorized/)
 
   globalThis.fetch = async () => ({ status: 500, body: 'Internal Error' })
-  await assert.rejects(() => directSync([{ id: '1', type: 'water', date: '2026-10-25', data: { change: 1, container_id: 1 } }]), /HTTP 500/)
+  res = await directSync([water])
+  assert.match(res.error, /HTTP 500/)
 })
 
 test('directSync em modo health-connect não envia health mas inclui no synced', async () => {
@@ -251,16 +255,17 @@ test('directSync: fast_end sem jejum ativo, erros sem corpo e respostas vazias',
   assert.equal(sent.some((s) => s.includes('/api/fasting/end')), false)
   assert.equal(sent[0], 'GET https://sparky.test/api/fasting/current')
 
+  // sem entradas a falha é só do cache do dia: devolve erro, não lança (nada a reenviar)
   globalThis.fetch = async () => ({ status: 503, body: '{invalid' })
-  await assert.rejects(() => directSync([]), /^Error: HTTP 503$/)
+  assert.equal((await directSync([])).error, 'HTTP 503')
   globalThis.fetch = async () => ({ status: 400, body: { error: 'bad' } })
-  await assert.rejects(() => directSync([]), /HTTP 400 - bad/)
+  assert.equal((await directSync([])).error, 'HTTP 400 - bad')
   globalThis.fetch = async () => ({ status: 418, body: '"teapot"' })
-  await assert.rejects(() => directSync([]), /HTTP 418 - teapot/)
+  assert.equal((await directSync([])).error, 'HTTP 418 - teapot')
   globalThis.fetch = async () => ({ status: 500, body: 'null' }) // corpo JSON null: sem mensagem
-  await assert.rejects(() => directSync([]), /HTTP 500$/)
+  assert.equal((await directSync([])).error, 'HTTP 500')
   globalThis.fetch = async () => ({ status: 500, body: JSON.stringify({ other: 1 }) }) // objeto sem message/error
-  await assert.rejects(() => directSync([]), /HTTP 500$/)
+  assert.equal((await directSync([])).error, 'HTTP 500')
 })
 
 test('directSync tolera catálogos nulos, recipiente sem volume e dose sem unidade', async () => {
@@ -294,4 +299,51 @@ test('saveConfig ignora falha de storage e loadConfig aceita JSON null', async (
   Z.storage.setItem = real
   Z.storage.setItem('config', 'null')
   assert.deepEqual(loadConfig(), {})
+})
+
+test('falha no meio da fila confirma só o que foi gravado', async () => {
+  reset()
+  const { saveConfig, directSync } = await load('utils/direct-sync.js')
+  saveConfig({ server: 'https://sparky.test', apiKey: 'k' })
+  const sent = []
+  let writes = 0
+  globalThis.fetch = async ({ url, method }) => {
+    sent.push(url)
+    writes++
+    // a água grava; a refeição falha, como um servidor indisponível no meio da fila
+    if (writes === 2) return { status: 500, body: JSON.stringify({ message: 'db down' }) }
+    return { status: 200, body: '{}' }
+  }
+
+  const res = await directSync([
+    { id: 'w1', type: 'water', date: '2026-10-25', data: { change: 1, container_id: 1 } },
+    { id: 'f1', type: 'food', date: '2026-10-25', time: '12:00', data: { food_id: 'x' } },
+    { id: 'm1', type: 'mood', date: '2026-10-25', data: { mood_value: 4 } }
+  ])
+
+  // antes da correção a exceção levava junto os ids já gravados e a página reenviava a fila inteira
+  assert.deepEqual(res.synced, ['w1']) // f1 e m1 ficam na fila: só o que está aqui não volta
+  assert.match(res.error, /HTTP 500 - db down/)
+  assert.equal(res.today, undefined)
+  assert.equal(sent.some((u) => u.includes('/api/daily-summary')), false)
+})
+
+test('falha ao baixar o today depois de gravar não pede reenvio da fila', async () => {
+  reset()
+  const { saveConfig, directSync } = await load('utils/direct-sync.js')
+  saveConfig({ server: 'https://sparky.test', apiKey: 'k' })
+  globalThis.fetch = async ({ url }) => {
+    if (url.includes('/api/daily-summary')) return { status: 500, body: '{}' }
+    return { status: 200, body: '{}' }
+  }
+
+  const res = await directSync([
+    { id: 'w1', type: 'water', date: '2026-10-25', data: { change: 1, container_id: 1 } },
+    { id: 'm1', type: 'mood', date: '2026-10-25', data: { mood_value: 4 } }
+  ])
+
+  // tudo foi gravado: a falha é só do cache do dia, então nada pode voltar para a fila
+  assert.deepEqual(res.synced, ['w1', 'm1'])
+  assert.equal(res.today, null)
+  assert.match(res.error, /HTTP 500/)
 })

@@ -40,7 +40,7 @@ node scripts/build.js --api all
 - **Performance no relógio**: nada pesado em `build()` (sem reagendar alarmes, sem loops de storage). Storage/alarme são IPC lentos.
 - **Coroa**: dispara vários eventos por giro → trave (uma ação por giro) e libere em `onDestroy` (`offDigitalCrown`, `offGesture`).
 - **Gestos**: não retornar `true` para o deslize à direita quando não há navegação interna — deixa o sistema voltar.
-- **Sync**: `canDirectSync()` → `directSync()`; em erro cai para `this.request({ method: 'sync' })` (BLE).
+- **Sync**: `canDirectSync()` → `directSync()`, que devolve `{ synced, today, error }` e não lança depois de gravar; o fallback manda ao BLE só as entradas fora de `synced` (`this.request({ method: 'sync' })`), nunca `load()` inteiro, e as confirmações do Wi-Fi saem da fila mesmo se o BLE falhar.
 - **Settings**: sem `cond && X` em arrays de filhos; `TextInput` de segredo com valor mascarado e `onChange` ignorando vazio/máscara.
 - **Testes**: `test/helpers.mjs` — `reset()` cria o fake de `@zos/*`; `load(entry)` importa cada módulo uma vez (re-registra `Page/App...`) para a cobertura não diluir; com `stubs` gera instância isolada. Toda função nova com teste.
 

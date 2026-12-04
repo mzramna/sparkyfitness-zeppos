@@ -3,6 +3,8 @@
 Mensagem `sync` (relógio → celular): `{ entries: QueueItem[] }`
 Resposta: `{ synced: string[], today?: Today, sensorMode: 'health-connect' | 'direct', error?: string }` — `synced` só contém ids confirmados pelo servidor, mais os ids de `health` descartados fora do modo `direct` (o relógio os tira da fila). `sensorMode` vem também na resposta de erro.
 
+Sync direto por Wi-Fi (`utils/direct-sync.js`, `directSync(entries)`) devolve a mesma forma e não lança depois de gravar: uma falha de envio volta como `{ synced, error }` (sem `today`) e uma falha só no download do cache como `{ synced, today: null, error }`. O envio para no primeiro erro, então o fallback BLE manda **só** as entradas cujo id não está em `synced` — reenviar a fila inteira duplicaria água, refeições e humor (`POST` sem idempotência).
+
 ## QueueItem.data por `type`
 | type | data |
 |---|---|

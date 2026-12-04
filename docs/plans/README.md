@@ -31,6 +31,7 @@ tabela abaixo cita o arquivo pelo nome — os planos ainda não abertos não exi
 | `weight-checkin.md` | Peso do dia no relógio | v1.10 — `feat(goals): support weekly weight change targets` (#3067) / check-in de medidas | `feat/weight-checkin` | plano |
 | `glucose-tile.md` | Última glicemia (CGM) no dashboard | v1.12.1 — `feat: add glucose timelines and saved display units +glucos CGM` (#3427) | `feat/glucose-tile` | plano |
 | `watch-health-metrics.md` | Todos os dados automáticos do relógio no botão Sincronizar (distância, FC, SpO₂, estresse) | `POST /api/health-data` | `feat/watch-health-metrics` | implementado |
+| `direct-sync-partial-retry.md` | Sync Wi-Fi que falha no meio não reenvia a fila inteira pelo BLE (sem duplicar água, refeições e humor) | regressão do app (`utils/direct-sync.js` + `page/index.js`) | `feat/direct-sync-partial-retry` | implementado |
 
 ## Análise: planejado × implementado × novidades do SparkyFitness
 
