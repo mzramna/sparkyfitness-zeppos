@@ -177,6 +177,52 @@ test('sync direto via Wi-Fi com falha faz fallback automático para BLE', async 
   assert.deepEqual(JSON.parse(Z.storage.getItem('config')), { server: 'https://sparky.saved', apiKey: 'key-saved' })
 })
 
+test('sync direto que falha no meio manda ao BLE só o que não foi confirmado', async () => {
+  const T = fixture()
+  const ble = []
+  const { Z } = await open('page/index.js', {
+    today: T,
+    request: async (m) => { ble.push(m.params.entries); return { synced: m.params.entries.map((e) => e.id), today: T } }
+  })
+  let posts = 0
+  globalThis.fetch = async ({ url, method }) => {
+    if (method === 'POST' && url.includes('/api/v2/measurements/water-intake')) {
+      posts++
+      if (posts === 2) return { status: 500, body: JSON.stringify({ message: 'db down' }) }
+    }
+    return { status: 200, body: JSON.stringify(fixture()) }
+  }
+  Z.storage.setItem('config', JSON.stringify({ server: 'https://sparky.direct', apiKey: 'key-direct' }))
+  tap(Z, '+'); tap(Z, '+')
+  tap(Z, 'dash.sync (2)'); await tick(); await tick()
+  assert.equal(posts, 2) // parou na entrada que falhou, sem tentar o resto pelo Wi-Fi
+  assert.deepEqual(ble.map((es) => es.length), [1], 'só a água não confirmada vai pelo BLE')
+  assert.equal(queue(Z).length, 0) // a confirmada saiu da fila, a outra o BLE confirmou
+  // o BLE entregou o que faltava: as duas águas foram gravadas, sem erro para o usuário
+  assert.ok(toasts(Z).includes('2 dash.sent'))
+  assert.equal(toasts(Z).some((x) => x.startsWith('dash.error')), false)
+})
+
+test('sync direto parcial com o BLE fora de alcance mantém as confirmações fora da fila', async () => {
+  const T = fixture()
+  const { Z } = await open('page/index.js', { today: T, request: async () => { throw new Error('ble') } })
+  let posts = 0
+  globalThis.fetch = async ({ url, method }) => {
+    if (method === 'POST' && url.includes('/api/v2/measurements/water-intake')) {
+      posts++
+      if (posts === 2) return { status: 500, body: '{}' }
+    }
+    return { status: 200, body: JSON.stringify(fixture()) }
+  }
+  Z.storage.setItem('config', JSON.stringify({ server: 'https://sparky.direct', apiKey: 'key-direct' }))
+  tap(Z, '+'); tap(Z, '+')
+  tap(Z, 'dash.sync (2)'); await tick(); await tick()
+  // sem remover a água confirmada, o próximo sync Wi-Fi a gravaria de novo
+  assert.deepEqual(queue(Z).map((e) => e.data.change), [1])
+  assert.ok(toasts(Z).some((x) => x.startsWith('dash.error: HTTP 500')))
+  assert.equal(toasts(Z).includes('dash.disconnected'), false)
+})
+
 test('lista sem cache e lista vazia', async () => {
   let r = await open('page/list.js', { params: { key: 'mood' } })
   assert.ok(texts(r.Z).includes('dash.syncToDownload'))

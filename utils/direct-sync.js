@@ -65,143 +65,155 @@ export async function directSync(entries = []) {
   const synced = []
   const sensorMode = cfg.sensorMode || 'health-connect'
 
-  for (const e of entries) {
-    if (e.type !== 'health' || sensorMode === 'direct') {
-      if (e.type === 'water') {
-        await call('POST', '/api/v2/measurements/water-intake', {
-          entry_date: e.date,
-          change_drinks: e.data.change,
-          container_id: e.data.container_id
-        })
-      } else if (e.type === 'meds') {
-        const d = e.data
-        const scheduled = d.schedule_id && d.scheduled_for && d.status !== 'prn_taken'
-        await call('POST', '/api/v2/medications/entries', {
-          medication_id: d.medication_id,
-          status: scheduled ? d.status : 'prn_taken',
-          schedule_id: scheduled ? d.schedule_id : null,
-          scheduled_for: scheduled ? d.scheduled_for : null,
-          taken_at: e.ts,
-          entry_date: e.date,
-          dose_amount_snapshot: d.dose_amount ?? null,
-          dose_unit_snapshot: d.dose_unit ?? null,
-          source: 'zepp'
-        })
-      } else if (e.type === 'cycle') {
-        await call('PUT', `/api/v2/cycle/logs/${e.date}`, { flow_level: e.data.flow_level })
-      } else if (e.type === 'food') {
-        const { name, ...d } = e.data
-        await call('POST', '/api/food-entries/', { ...d, entry_date: e.date, entry_time: e.time })
-      } else if (e.type === 'mood') {
-        await call('POST', '/api/mood', { mood_value: e.data.mood_value, entry_date: e.date })
-      } else if (e.type === 'symptom') {
-        await call('POST', '/api/v2/symptoms/entries', {
-          symptom_id: e.data.symptom_id,
-          symptom_name_snapshot: e.data.name,
-          entry_date: e.date,
-          logged_at: e.ts,
-          source: 'zepp'
-        })
-      } else if (e.type === 'fast_start') {
-        await call('POST', '/api/fasting/start', {
-          start_time: e.ts,
-          target_end_time: e.data.target_end_time,
-          fasting_type: e.data.fasting_type
-        })
-      } else if (e.type === 'fast_end') {
-        const cur = await call('GET', '/api/fasting/current').catch(() => null)
-        if (cur) await call('POST', '/api/fasting/end', { id: cur.id, start_time: cur.start_time, end_time: e.ts })
-      } else if (e.type === 'health') {
-        await call('POST', '/api/health-data', [{ ...e.data, date: e.date, source: 'zepp' }])
+  for (const [i, e] of entries.entries()) {
+    try {
+      if (e.type !== 'health' || sensorMode === 'direct') {
+        if (e.type === 'water') {
+          await call('POST', '/api/v2/measurements/water-intake', {
+            entry_date: e.date,
+            change_drinks: e.data.change,
+            container_id: e.data.container_id
+          })
+        } else if (e.type === 'meds') {
+          const d = e.data
+          const scheduled = d.schedule_id && d.scheduled_for && d.status !== 'prn_taken'
+          await call('POST', '/api/v2/medications/entries', {
+            medication_id: d.medication_id,
+            status: scheduled ? d.status : 'prn_taken',
+            schedule_id: scheduled ? d.schedule_id : null,
+            scheduled_for: scheduled ? d.scheduled_for : null,
+            taken_at: e.ts,
+            entry_date: e.date,
+            dose_amount_snapshot: d.dose_amount ?? null,
+            dose_unit_snapshot: d.dose_unit ?? null,
+            source: 'zepp'
+          })
+        } else if (e.type === 'cycle') {
+          await call('PUT', `/api/v2/cycle/logs/${e.date}`, { flow_level: e.data.flow_level })
+        } else if (e.type === 'food') {
+          const { name, ...d } = e.data
+          await call('POST', '/api/food-entries/', { ...d, entry_date: e.date, entry_time: e.time })
+        } else if (e.type === 'mood') {
+          await call('POST', '/api/mood', { mood_value: e.data.mood_value, entry_date: e.date })
+        } else if (e.type === 'symptom') {
+          await call('POST', '/api/v2/symptoms/entries', {
+            symptom_id: e.data.symptom_id,
+            symptom_name_snapshot: e.data.name,
+            entry_date: e.date,
+            logged_at: e.ts,
+            source: 'zepp'
+          })
+        } else if (e.type === 'fast_start') {
+          await call('POST', '/api/fasting/start', {
+            start_time: e.ts,
+            target_end_time: e.data.target_end_time,
+            fasting_type: e.data.fasting_type
+          })
+        } else if (e.type === 'fast_end') {
+          const cur = await call('GET', '/api/fasting/current').catch(() => null)
+          if (cur) await call('POST', '/api/fasting/end', { id: cur.id, start_time: cur.start_time, end_time: e.ts })
+        } else if (e.type === 'health') {
+          await call('POST', '/api/health-data', [{ ...e.data, date: e.date, source: 'zepp' }])
+        }
       }
+    } catch (err) {
+      // A entrada que falhou continua na fila (o servidor pode tê-la gravado sem devolver
+      // a resposta); as já confirmadas saem, senão o fallback duplica água/refeições/humor.
+      return { synced, error: err.message, unsent: entries.slice(i).map((x) => x.id), sensorMode, config: cfg }
     }
     synced.push(e.id)
   }
 
-  const now = new Date()
-  const pad = (n) => String(n).padStart(2, '0')
-  const date = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
-  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
-  const nextDate = `${next.getFullYear()}-${pad(next.getMonth() + 1)}-${pad(next.getDate())}`
+  // Daqui para frente a fila já está no servidor: nada pode lançar, ou a página cairia
+  // para o BLE com a fila cheia e duplicaria tudo o que o Wi-Fi acabou de gravar.
+  try {
+    const now = new Date()
+    const pad = (n) => String(n).padStart(2, '0')
+    const date = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+    const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+    const nextDate = `${next.getFullYear()}-${pad(next.getMonth() + 1)}-${pad(next.getDate())}`
 
-  const opt = (p, fallback) => p.catch(() => fallback)
+    const opt = (p, fallback) => p.catch(() => fallback)
 
-  // Mesmos endpoints do app-side (app-side/api.js): o cache gravado pelo sync Wi-Fi
-  // precisa da mesma resposta, senão doses/ciclo/alimentos somem e os alarmes são cancelados.
-  const [summary, containers, meds, medEntries, cycle, fastingCurrent, fastingPrefs, symptoms, favs, foods, mealTypes] = await Promise.all([
-    call('GET', `/api/daily-summary?date=${date}`),
-    call('GET', '/api/water-containers'),
-    opt(call('GET', '/api/v2/medications?activeOnly=true'), []),
-    opt(call('GET', `/api/v2/medications/entries?fromDate=${date}&toDate=${nextDate}`), []),
-    opt(call('GET', `/api/v2/cycle/overview?date=${date}`), null),
-    opt(call('GET', '/api/fasting/current'), null),
-    opt(call('GET', '/api/fasting/preferences'), null),
-    opt(call('GET', '/api/v2/symptoms/custom'), []),
-    opt(call('GET', '/api/favorites'), {}),
-    opt(call('GET', '/api/foods'), {}),
-    opt(call('GET', '/api/meal-types'), [])
-  ])
+    // Mesmos endpoints do app-side (app-side/api.js): o cache gravado pelo sync Wi-Fi
+    // precisa da mesma resposta, senão doses/ciclo/alimentos somem e os alarmes são cancelados.
+    const [summary, containers, meds, medEntries, cycle, fastingCurrent, fastingPrefs, symptoms, favs, foods, mealTypes] = await Promise.all([
+      call('GET', `/api/daily-summary?date=${date}`),
+      call('GET', '/api/water-containers'),
+      opt(call('GET', '/api/v2/medications?activeOnly=true'), []),
+      opt(call('GET', `/api/v2/medications/entries?fromDate=${date}&toDate=${nextDate}`), []),
+      opt(call('GET', `/api/v2/cycle/overview?date=${date}`), null),
+      opt(call('GET', '/api/fasting/current'), null),
+      opt(call('GET', '/api/fasting/preferences'), null),
+      opt(call('GET', '/api/v2/symptoms/custom'), []),
+      opt(call('GET', '/api/favorites'), {}),
+      opt(call('GET', '/api/foods'), {}),
+      opt(call('GET', '/api/meal-types'), [])
+    ])
 
-  const goals = summary.goals || {}
-  const cb = summary.calorieBalance || {}
-  const fe = summary.foodEntries || []
-  const macro = (k) => Math.round(fe.reduce((s, x) => s + (x[k] || 0) * x.quantity / (x.serving_size || 1), 0))
-  const seen = new Set()
-  const foodList = [...((favs || {}).favoriteFoods || []), ...((foods || {}).recentFoods || []), ...((foods || {}).topFoods || [])]
-    .filter((f) => f.default_variant && !seen.has(f.id) && seen.add(f.id)).slice(0, MAX_FOODS)
-    .map((f) => ({ food_id: f.id, name: f.name, variant_id: f.default_variant.id,
-      quantity: f.default_variant.serving_size, unit: f.default_variant.serving_unit }))
+    const goals = summary.goals || {}
+    const cb = summary.calorieBalance || {}
+    const fe = summary.foodEntries || []
+    const macro = (k) => Math.round(fe.reduce((s, x) => s + (x[k] || 0) * x.quantity / (x.serving_size || 1), 0))
+    const seen = new Set()
+    const foodList = [...((favs || {}).favoriteFoods || []), ...((foods || {}).recentFoods || []), ...((foods || {}).topFoods || [])]
+      .filter((f) => f.default_variant && !seen.has(f.id) && seen.add(f.id)).slice(0, MAX_FOODS)
+      .map((f) => ({ food_id: f.id, name: f.name, variant_id: f.default_variant.id,
+        quantity: f.default_variant.serving_size, unit: f.default_variant.serving_unit }))
 
-  const today = {
-    date,
-    sensorMode,
-    calories: {
-      eaten: Math.round(Number(cb.eaten) || 0),
-      burned: Math.round(Number(cb.burned) || 0),
-      remaining: Math.round(Number(cb.remaining) || 0),
-      goal: Math.round(Number(cb.goal ?? goals.calories) || 0)
-    },
-    macros: {
-      protein: { value: macro('protein'), goal: Math.round(Number(goals.protein) || 0) },
-      carbs: { value: macro('carbs'), goal: Math.round(Number(goals.carbs) || 0) },
-      fat: { value: macro('fat'), goal: Math.round(Number(goals.fat) || 0) },
-      fiber: { value: macro('dietary_fiber'), goal: Math.round(Number(goals.dietary_fiber) || 0) }
-    },
-    water: {
-      ml: Math.round(Number(summary.waterIntake) || 0),
-      goal_ml: Math.round(Number(goals.water_goal_ml) || 0)
-    },
-    containers: (containers || []).map((c) => ({
-      id: c.id,
-      name: c.name,
-      volume: Number(c.volume),
-      unit: c.unit,
-      volume_ml: calcVolumeMl(c.volume, c.unit, c.volume_ml),
-      is_primary: c.is_primary
-    })),
-    doses: dueDoses(meds || [], medEntries || [], now),
-    medications: (meds || []).map((m) => ({
-      id: m.id,
-      name: m.name,
-      dose_amount: m.dose_amount ?? m.strength_value ?? null,
-      dose_unit: m.dose_unit ?? m.strength_unit ?? null
-    })),
-    cycle: cycle && cycle.settings ? { phase: cycle.phase, cycleDay: cycle.cycleDay, isLate: !!(cycle.late && cycle.late.isLate) } : null,
-    flowLevels: FLOW_LEVELS,
-    fasting: fastingCurrent ? {
-      start_time: fastingCurrent.start_time,
-      target_end_time: fastingCurrent.target_end_time,
-      fasting_type: fastingCurrent.fasting_type,
-      status: fastingCurrent.status
-    } : null,
-    fastingPrefs: fastingPrefs ? {
-      fasting_type: (fastingPrefs.default_protocol || '16:8').replace('-', ':'),
-      hours: Number(fastingPrefs.target_fasting_hours) || Number(String(fastingPrefs.default_protocol || '').split(/[-:]/)[0]) || 16
-    } : null,
-    symptoms: (symptoms || []).filter((s) => !s.is_archived).map((s) => ({ id: s.id, name: s.display_name || s.name })),
-    foods: foodList,
-    mealTypes: (mealTypes || []).filter((m) => m.is_visible !== false).map(({ id, name }) => ({ id, name }))
+    const today = {
+      date,
+      sensorMode,
+      calories: {
+        eaten: Math.round(Number(cb.eaten) || 0),
+        burned: Math.round(Number(cb.burned) || 0),
+        remaining: Math.round(Number(cb.remaining) || 0),
+        goal: Math.round(Number(cb.goal ?? goals.calories) || 0)
+      },
+      macros: {
+        protein: { value: macro('protein'), goal: Math.round(Number(goals.protein) || 0) },
+        carbs: { value: macro('carbs'), goal: Math.round(Number(goals.carbs) || 0) },
+        fat: { value: macro('fat'), goal: Math.round(Number(goals.fat) || 0) },
+        fiber: { value: macro('dietary_fiber'), goal: Math.round(Number(goals.dietary_fiber) || 0) }
+      },
+      water: {
+        ml: Math.round(Number(summary.waterIntake) || 0),
+        goal_ml: Math.round(Number(goals.water_goal_ml) || 0)
+      },
+      containers: (containers || []).map((c) => ({
+        id: c.id,
+        name: c.name,
+        volume: Number(c.volume),
+        unit: c.unit,
+        volume_ml: calcVolumeMl(c.volume, c.unit, c.volume_ml),
+        is_primary: c.is_primary
+      })),
+      doses: dueDoses(meds || [], medEntries || [], now),
+      medications: (meds || []).map((m) => ({
+        id: m.id,
+        name: m.name,
+        dose_amount: m.dose_amount ?? m.strength_value ?? null,
+        dose_unit: m.dose_unit ?? m.strength_unit ?? null
+      })),
+      cycle: cycle && cycle.settings ? { phase: cycle.phase, cycleDay: cycle.cycleDay, isLate: !!(cycle.late && cycle.late.isLate) } : null,
+      flowLevels: FLOW_LEVELS,
+      fasting: fastingCurrent ? {
+        start_time: fastingCurrent.start_time,
+        target_end_time: fastingCurrent.target_end_time,
+        fasting_type: fastingCurrent.fasting_type,
+        status: fastingCurrent.status
+      } : null,
+      fastingPrefs: fastingPrefs ? {
+        fasting_type: (fastingPrefs.default_protocol || '16:8').replace('-', ':'),
+        hours: Number(fastingPrefs.target_fasting_hours) || Number(String(fastingPrefs.default_protocol || '').split(/[-:]/)[0]) || 16
+      } : null,
+      symptoms: (symptoms || []).filter((s) => !s.is_archived).map((s) => ({ id: s.id, name: s.display_name || s.name })),
+      foods: foodList,
+      mealTypes: (mealTypes || []).filter((m) => m.is_visible !== false).map(({ id, name }) => ({ id, name }))
+    }
+
+    return { synced, today, sensorMode, config: cfg }
+  } catch (err) {
+    return { synced, today: null, error: err.message, sensorMode, config: cfg }
   }
-
-  return { synced, today, sensorMode, config: cfg }
 }
