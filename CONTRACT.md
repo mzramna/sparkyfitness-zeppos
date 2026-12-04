@@ -14,6 +14,7 @@ O mesmo `config` é devolvido pelo método `config` (relógio → celular): `{ c
 | food | `{ food_id, variant_id, quantity, unit, meal_type_id, name }` |
 | mood | `{ mood_value: 1..5 }` |
 | symptom | `{ symptom_id, name }` |
+| oral | `{ kind: 'brushing', duration_seconds, completed_at }` |
 | fast_start | `{ fasting_type, target_end_time }` |
 | fast_end | `{}` |
 | health | `{ type: 'steps'\|'active_calories'\|'resting_heart_rate'\|'SleepSession', value, ...extra }`. Só é enfileirado com `today.sensorMode === 'direct'`; fora dele o celular não envia, mas confirma o id |
@@ -35,6 +36,7 @@ O mesmo `config` é devolvido pelo método `config` (relógio → celular): `{ c
   symptoms: [{ id, name }],
   foods: [{ food_id, name, variant_id, quantity, unit }],  // favoritos, recentes, mais usados (sem duplicar)
   mealTypes: [{ id, name }],
+  oral: { count, last_at } | null,   // escovações do dia e horário local (HH:mm) da última
   sensorMode: 'health-connect' | 'direct'  // configuração do app Zepp; ausente no cache antigo = 'health-connect'
 }
 ```
