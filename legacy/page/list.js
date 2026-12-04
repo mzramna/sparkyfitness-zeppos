@@ -174,6 +174,7 @@ Page({
       this.params = {}
     }
     this.page = Number(this.params.page) || 0
+    this.navigating = false // a trava da coroa vale por um giro: cada entrada na página libera
   },
   build() {
     if (this.params && this.params.reminder) {
@@ -309,12 +310,15 @@ Page({
     if (typeof hmApp !== 'undefined') {
       hmApp.registerGestureEvent?.((event) => {
         if (event === 3 || event === hmApp.gesture?.LEFT) { this.nextPage(totalPages); return true }
-        if (event === 4 || event === hmApp.gesture?.RIGHT) { this.prevPage(totalPages); return true }
+        // Na primeira página o deslize para a direita volta (padrão do sistema); interceptar prendia o usuário.
+        if ((event === 4 || event === hmApp.gesture?.RIGHT) && this.page > 0) { this.prevPage(totalPages); return true }
         return false
       })
+      // A coroa dispara vários eventos por giro; sem trava cada um empilhava um reloadPage.
       hmApp.registerSpinEvent?.((key, degree) => {
-        if (degree > 0 && this.page < totalPages - 1) this.nextPage(totalPages)
-        else if (degree < 0 && this.page > 0) this.prevPage(totalPages)
+        if (this.navigating) return
+        if (degree > 0 && this.page < totalPages - 1) { this.navigating = true; this.nextPage(totalPages) }
+        else if (degree < 0 && this.page > 0) { this.navigating = true; this.prevPage(totalPages) }
       })
     }
   },

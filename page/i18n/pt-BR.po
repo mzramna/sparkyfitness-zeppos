@@ -160,6 +160,9 @@ msgstr "Adiar"
 msgid "taken"
 msgstr "Tomei"
 
+msgid "dash.glucose"
+msgstr "Glicemia"
+
 msgid "list.weight"
 msgstr "Peso"
 
@@ -171,7 +174,6 @@ msgstr "Salvar peso"
 
 msgid "weight.none"
 msgstr "Sem peso ainda"
-
 msgid "dash.oral"
 msgstr "Cuidado bucal"
 

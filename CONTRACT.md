@@ -37,6 +37,7 @@ O mesmo `config` é devolvido pelo método `config` (relógio → celular): `{ c
   symptoms: [{ id, name }],
   foods: [{ food_id, name, variant_id, quantity, unit }],  // favoritos, recentes, mais usados (sem duplicar)
   mealTypes: [{ id, name }],
+  glucose: { value, unit: 'mg/dL' | 'mmol/L', at, trend: 'up'|'down'|'flat'|null } | null,
   weight: { value, date, last } | null,   // valor de hoje (ou null) e último peso conhecido
   oral: { count, last_at } | null,   // escovações do dia e horário local (HH:mm) da última
   sensorMode: 'health-connect' | 'direct'  // configuração do app Zepp; ausente no cache antigo = 'health-connect'

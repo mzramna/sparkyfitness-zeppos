@@ -25,6 +25,7 @@ test('fetchToday monta o Today a partir das respostas reais', async () => {
   assert.deepEqual(t.symptoms, [{ id: 'sy1', name: 'Dor de cabeça' }])
   assert.deepEqual(t.foods.map((f) => f.food_id), ['f1', 'f3']) // sem duplicata nem item sem variante
   assert.deepEqual(t.mealTypes, [{ id: 'b', name: 'Breakfast' }])
+  assert.deepEqual(t.glucose, { value: 7, unit: 'mmol/L', at: '2026-10-24T11:00:00Z', trend: null })
   assert.deepEqual(t.weight, { value: 72.5, date: '2026-10-24', last: 72.5 })
   assert.equal(t.oral.count, 2)
   assert.match(t.oral.last_at, /^\d{2}:\d{2}$/)

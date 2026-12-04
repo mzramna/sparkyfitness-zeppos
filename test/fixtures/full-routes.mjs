@@ -16,6 +16,11 @@ export const routes = () => ({
   '/api/foods': { recentFoods: [{ id: 'f1', name: 'Arroz', default_variant: { id: 'v1', serving_size: 100, serving_unit: 'g' } },
     { id: 'f2', name: 'Sem variante' }], topFoods: [{ id: 'f3', name: 'Ovo', default_variant: { id: 'v3', serving_size: 1, serving_unit: 'un' } }] },
   '/api/meal-types': [{ id: 'b', name: 'Breakfast', is_visible: true }, { id: 'x', name: 'Oculta', is_visible: false }],
+  '/api/generic-health/samples?metric=blood_glucose&startDate=2026-10-24&endDate=2026-10-24': {
+    data: [{ entry_date: '2026-10-24', source_provider: 'manual', samples: [
+      { t: '2026-10-24T09:00:00Z', mmol_l: 6.2 }, { t: '2026-10-24T11:00:00Z', mmol_l: 7.04 }] }]
+  },
+  '/api/user-preferences': { default_glucose_unit: 'mmol/L' },
   '/api/measurements/check-in/latest-on-or-before-date?date=2026-10-24': { entry_date: '2026-10-24', weight: 72.5 },
   // 2ª sessão só com start_time: exercita o fallback do horário no cartão
   '/api/v2/oral-care/day-summary?date=2026-10-24': { settings: { id: 1 }, brushing_count: 2,

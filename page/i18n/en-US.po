@@ -160,6 +160,9 @@ msgstr "Snooze"
 msgid "taken"
 msgstr "Taken"
 
+msgid "dash.glucose"
+msgstr "Glucose"
+
 msgid "list.weight"
 msgstr "Weight"
 
@@ -171,7 +174,6 @@ msgstr "Save weight"
 
 msgid "weight.none"
 msgstr "No weight yet"
-
 msgid "dash.oral"
 msgstr "Oral care"
 
