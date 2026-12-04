@@ -147,3 +147,42 @@ test('cobertura: fetchToday e envios percorrem os ramos numa instância', async 
   const Z = reset({ settings, routes: routes() })
   await sweepApi(await load('app-side/api.js'), Z, settings)
 })
+
+test('calcVolumeMl converte unidades e tolera volume/unidade ausentes', async () => {
+  const { calcVolumeMl } = await load('app-side/api.js')
+  assert.equal(calcVolumeMl(1, 'L'), 1000)
+  assert.equal(calcVolumeMl(8, 'oz'), 237)
+  assert.equal(calcVolumeMl(8, 'fl oz'), 237)
+  assert.equal(calcVolumeMl(1, 'cup'), 240)
+  assert.equal(calcVolumeMl(5, 'ml', 300), 300)
+  assert.equal(calcVolumeMl(5, 'ml'), 5)
+  assert.equal(calcVolumeMl(undefined, undefined), 0)
+})
+
+test('erro HTTP extrai message, error ou string e tolera corpo inválido', async () => {
+  const cases = [
+    [{ status: 400, body: JSON.stringify({ message: 'm' }) }, /HTTP 400 - m/],
+    [{ status: 400, body: JSON.stringify({ error: 'e' }) }, /HTTP 400 - e/],
+    [{ status: 400, body: JSON.stringify('txt') }, /HTTP 400 - txt/],
+    [{ status: 400, body: '{ruim' }, /HTTP 400$/],
+    [{ status: 400, body: null }, /HTTP 400$/]
+  ]
+  for (const [route, re] of cases) {
+    const { api } = await setup({ routes: { '/x': route } })
+    await assert.rejects(api.call('GET', '/x'), re)
+  }
+})
+
+test('preferências de jejum usam padrões quando os campos faltam', async () => {
+  const cases = [
+    [{}, { fasting_type: '16:8', hours: 16 }],
+    [{ default_protocol: '14-10' }, { fasting_type: '14:10', hours: 14 }],
+    [{ default_protocol: 'x' }, { fasting_type: 'x', hours: 16 }]
+  ]
+  for (const [prefs, expected] of cases) {
+    const r = routes()
+    r['/api/fasting/preferences'] = prefs
+    const { api } = await setup({ routes: r })
+    assert.deepEqual((await api.fetchToday(NOW)).fastingPrefs, expected)
+  }
+})
