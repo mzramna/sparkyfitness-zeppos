@@ -11,7 +11,13 @@ const r = spawnSync(process.execPath, ['--test', '--experimental-test-coverage',
 process.stdout.write(r.stdout)
 process.stderr.write(r.stderr)
 
-const low = [...r.stdout.matchAll(/^# +(\S+\.js) +\| +([\d.]+) +\| +([\d.]+)/gm)]
+// Node 22 prefixa as linhas da tabela com "#", Node 24 com "ℹ". O nome do arquivo vem sem diretório.
+const rows = [...r.stdout.matchAll(/^(?:#|\u2139)\s+(\S+\.js)\s*\|\s*([\d.]+)\s*\|\s*([\d.]+)/gm)]
+if (!rows.length) {
+  console.error('\nCobertura não encontrada na saída do node --test (formato não reconhecido).')
+  process.exit(r.status || 1)
+}
+const low = rows
   .filter(([, , l, b]) => +l < MIN_LINES || +b < MIN_BRANCHES)
   .map(([, f, l, b]) => `${f}: ${l}% linhas, ${b}% branches`)
 if (low.length) console.error(`\nCobertura abaixo de ${MIN_LINES}%/${MIN_BRANCHES}%:\n  ${low.join('\n  ')}`)
