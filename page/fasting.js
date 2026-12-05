@@ -3,21 +3,29 @@ import { replace } from '@zos/router'
 import { showToast, onDigitalCrown, offDigitalCrown } from '@zos/interaction'
 import { getText as t } from '@zos/i18n'
 import { BasePage } from '@zeppos/zml/base-page'
-import { loadToday, saveToday, push } from '../utils/queue'
-import { theme } from '../utils/theme'
+import { loadDay, loadCatalog, saveCatalog, saveDay, push, selectedDate, dayRelation } from '../utils/queue'
+import { hhmm, dayLabel } from '../utils/time'
+import { theme, datePill } from '../utils/theme'
 
 const hm = (ms) => { const m = Math.max(0, Math.floor(ms / 60000)); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}` }
-const ARC = { x: 90, y: 30, w: 300, h: 300, start_angle: -90, end_angle: 270, line_width: 24 }
+const ARC = { x: 110, y: 64, w: 260, h: 260, start_angle: -90, end_angle: 270, line_width: 24 }
 
 Page(BasePage({
   build() {
-    const T = loadToday()
+    const sel = selectedDate()
+    const rel = dayRelation(sel)
+    const isToday = rel === 'today'
+    const D = loadDay(sel)
+    const cat = loadCatalog() || {}
+    const prefs = cat.fastingPrefs
     const text = (p) => hmUI.createWidget(hmUI.widget.TEXT, { x: 40, w: 400, h: 50, text_size: 24, color: theme.text,
       align_h: hmUI.align.CENTER_H, text_style: hmUI.text_style.WRAP, ...p })
-    if (!T) return text({ y: 180, h: 120, color: theme.muted, text: t('dash.syncToDownload') })
+    text({ y: 18, h: 40, text: dayLabel(sel, new Date(), t).text, text_size: 22, color: datePill[rel].text })
+    if (!D) return text({ y: 180, h: 120, color: theme.muted, text: t(isToday ? 'dash.syncToDownload' : 'dash.noDay') })
     hmUI.createWidget(hmUI.widget.IMG, { x: 224, y: 96, src: 'icons/timer-outline.png' })
-    const f = T.fasting
-    const prefs = T.fastingPrefs
+    const f = D.fasting
+    // Outro dia: só o histórico do jejum daquele dia, sem timer nem botões.
+    if (!isToday) return text({ y: 150, text: f ? `${hhmm(f.start_time)} - ${hhmm(f.target_end_time)}` : t('fast.none'), color: theme.muted })
     if (f) {
       const start = Date.parse(f.start_time)
       const end = Date.parse(f.target_end_time)
@@ -37,35 +45,33 @@ Page(BasePage({
       this.protocolTxt = text({ y: 150, text: prefs ? `${t('fast.protocol')} ${prefs.fasting_type}` : t('fast.noPrefs'), color: theme.muted })
     }
     if (!f && !prefs) return
+    // Sem jejum ativo a coroa escolhe as horas do protocolo, gravando no catálogo (só muda no sync).
     onDigitalCrown?.({
       callback: (key, degree) => {
-        if (!f && prefs) {
-          const step = degree > 0 ? 1 : -1
-          prefs.hours = Math.max(1, Math.min(48, (Number(prefs.hours) || 16) + step))
-          prefs.fasting_type = `${prefs.hours}:${Math.max(0, 24 - prefs.hours)}`
-          if (this.protocolTxt) {
-            this.protocolTxt.setProperty(hmUI.prop.TEXT, `${t('fast.protocol')} ${prefs.fasting_type}`)
-          }
-        }
+        if (f) return
+        const hours = Math.max(1, Math.min(48, (Number(prefs.hours) || 16) + (degree > 0 ? 1 : -1)))
+        prefs.hours = hours
+        prefs.fasting_type = `${hours}:${Math.max(0, 24 - hours)}`
+        saveCatalog(cat)
+        if (this.protocolTxt) this.protocolTxt.setProperty(hmUI.prop.TEXT, `${t('fast.protocol')} ${prefs.fasting_type}`)
       }
     })
     hmUI.createWidget(hmUI.widget.BUTTON, { x: 90, y: 360, w: 300, h: 64, radius: theme.radius, text_size: 26,
       text: t(f ? 'fast.end' : 'fast.start'), color: theme.text, normal_color: f ? theme.danger : theme.accent, press_color: theme.track,
       click_func: () => {
-        // Cache otimista: a tela já reflete a ação antes do sync confirmar.
-        if (f) { push('fast_end', {}); T.fasting = null } else {
-          const hours = Number(prefs.hours) || 16
-          const target = new Date(Date.now() + hours * 3600e3).toISOString()
-          push('fast_start', { fasting_type: prefs.fasting_type, target_end_time: target })
-          T.fasting = { start_time: new Date().toISOString(), target_end_time: target, fasting_type: prefs.fasting_type, status: 'active' }
+        // Cache otimista: a tela já reflete a ação antes do sync confirmar. Só hoje tem ação.
+        if (f) { push('fast_end', {}, sel); D.fasting = null } else {
+          const target = new Date(Date.now() + (Number(prefs.hours) || 16) * 3600e3).toISOString()
+          push('fast_start', { fasting_type: prefs.fasting_type, target_end_time: target }, sel)
+          D.fasting = { start_time: new Date().toISOString(), target_end_time: target, fasting_type: prefs.fasting_type, status: 'active' }
         }
-        saveToday(T)
+        saveDay(D)
         showToast({ content: t('list.registered') })
         replace({ url: 'page/fasting' })
       } })
   },
   onDestroy() {
-    if (this.timer) clearInterval(this.timer)
+    clearInterval(this.timer)
     offDigitalCrown?.()
   }
 }))

@@ -1,0 +1,15 @@
+{
+  "date": "2026-10-24",
+  "fetched_at": "2026-10-24T09:00:00.000Z",
+  "calories": { "eaten": 1200, "burned": 300, "remaining": 800, "goal": 2000 },
+  "macros": { "protein": { "value": 80, "goal": 150 }, "carbs": { "value": 120, "goal": 250 }, "fat": { "value": 40, "goal": 70 }, "fiber": { "value": 10, "goal": 30 } },
+  "water": { "ml": 500, "goal_ml": 2000 },
+  "doses": [
+    { "medication_id": "m1", "schedule_id": "s1", "scheduled_for": "2026-10-24T08:00:00.000Z", "label": "Dipirona", "dose_amount": 500, "dose_unit": "mg", "done": true },
+    { "medication_id": "m2", "schedule_id": "s2", "scheduled_for": "2026-10-24T20:00:00.000Z", "label": "Vitamina D", "dose_amount": 1, "dose_unit": "cp", "done": false }
+  ],
+  "cycle": { "phase": "luteal", "cycleDay": 21, "flow": null, "isLate": false },
+  "mood": null,
+  "symptoms": [],
+  "fasting": null
+}

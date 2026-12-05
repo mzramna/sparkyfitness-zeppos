@@ -206,10 +206,88 @@ msgid "oral.done"
 msgstr "Finish"
 
 msgid "oral.none"
-msgstr "No brushing today"
+msgstr "No brushing on this day"
 
 msgid "oral.count"
 msgstr "Today"
 
 msgid "oral.hint"
 msgstr "Brush for 2 minutes; the log is sent only when you finish."
+
+msgid "dash.loading"
+msgstr "Loading..."
+
+msgid "dash.noDay"
+msgstr "no data for this day, sync first"
+
+msgid "day.fri"
+msgstr "Fri"
+
+msgid "day.mon"
+msgstr "Mon"
+
+msgid "day.sat"
+msgstr "Sat"
+
+msgid "day.sun"
+msgstr "Sun"
+
+msgid "day.thu"
+msgstr "Thu"
+
+msgid "day.today"
+msgstr "Today"
+
+msgid "day.tomorrow"
+msgstr "Tomorrow"
+
+msgid "day.tue"
+msgstr "Tue"
+
+msgid "day.wed"
+msgstr "Wed"
+
+msgid "day.yesterday"
+msgstr "Yesterday"
+
+msgid "fast.none"
+msgstr "No fast on this day"
+
+msgid "month.apr"
+msgstr "apr"
+
+msgid "month.aug"
+msgstr "aug"
+
+msgid "month.dec"
+msgstr "dec"
+
+msgid "month.feb"
+msgstr "feb"
+
+msgid "month.jan"
+msgstr "jan"
+
+msgid "month.jul"
+msgstr "jul"
+
+msgid "month.jun"
+msgstr "jun"
+
+msgid "month.mar"
+msgstr "mar"
+
+msgid "month.may"
+msgstr "may"
+
+msgid "month.nov"
+msgstr "nov"
+
+msgid "month.oct"
+msgstr "oct"
+
+msgid "month.sep"
+msgstr "sep"
+
+msgid "oral.onlyToday"
+msgstr "Brushing is only logged today"
