@@ -1,6 +1,6 @@
 # Plano — Correções de UI do cuidado bucal (layout redondo, toque de 3 s, gesto, tela acesa)
 
-**Status: planejado**
+**Status: implementado**
 **Branch:** `fix/oral-care-ui` (a partir da `main`)
 **Origem:** revisão de `page/oral-care.js` (feature `oral-care-recording`) contra a
 especificação original do usuário.

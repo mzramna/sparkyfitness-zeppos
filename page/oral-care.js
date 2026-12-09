@@ -1,5 +1,6 @@
 // Cuidado bucal: menu → histórico ou registro. Timer em memória; a sessão só é enfileirada
-// ao parar. Fechar a página antes de parar descarta a sessão.
+// ao parar. Deslizar para a direita no timer pausa e avisa (não descarta); sair da página
+// por outro caminho antes de parar descarta a sessão.
 import * as hmUI from '@zos/ui'
 import { replace } from '@zos/router'
 import { getText as t } from '@zos/i18n'
