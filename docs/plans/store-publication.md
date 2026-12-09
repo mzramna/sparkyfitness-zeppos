@@ -1,6 +1,6 @@
 # Plano — Publicação na loja Zepp (guia, appId definitivo, capturas, release por tag)
 
-**Status: planejado**
+**Status: implementado (capturas de tela pendentes do usuário)**
 **Branch:** `feat/store-publication` (base: `main` em `38c4be6`, release v1.1.0 / código 110)
 **Origem:** pedido do usuário — o guia de publicação foi entregue só no chat; o `appId` 1099001
 é provisório; o caminho por tag do `release-assets.yml` nunca rodou.

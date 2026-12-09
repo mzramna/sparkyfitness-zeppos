@@ -35,7 +35,7 @@ tabela abaixo cita o arquivo pelo nome — os planos ainda não abertos não exi
 | `watch-health-metrics.md` | Todos os dados automáticos do relógio no botão Sincronizar (distância, FC, SpO₂, estresse) | `POST /api/health-data` | `feat/watch-health-metrics` | implementado |
 | `watch-widget.md` | Atalho no mostrador (widget) com resumo do dia e botão para abrir o app | v1.1 — pedido do usuário | `feat/watch-widget` | implementado |
 | `oral-care-recording.md` | Histórico + gravação de sessão (pausa, 3 s, vibração, complementos) | pedido do usuário | `feat/oral-care-recording` | implementado |
-| `store-publication.md` | Publicação na loja Zepp: guia no repo, appId definitivo, capturas/ícone da loja, release por tag | pedido do usuário (pós-v1.1.0) | `feat/store-publication` | implementado |
+| `store-publication.md` | Publicação na loja Zepp: guia no repo, appId definitivo, capturas/ícone da loja, release por tag | pedido do usuário (pós-v1.1.0) | `feat/store-publication` | implementado (capturas pendentes do usuário) |
 
 ## Análise: planejado × implementado × novidades do SparkyFitness
 
