@@ -16,6 +16,32 @@ Leia também `HANDOFF.md` (estado atual), `CONTRACT.md` (contrato relógio↔cel
 4. Atualize o status na tabela de `docs/plans/README.md` quando o plano for implementado ou cancelado.
 5. `legacy/` (API 1.0) entra no mesmo plano sempre que possível; se não der, o plano diz por quê.
 
+## Fluxo de trabalho (obrigatório)
+**Worktree e branch**
+- Toda feature/correção vai em branch própria (`feat/<slug>`, `fix/<slug>`) e é implementada num **git worktree** próprio (`git worktree add ../sparkyfitness-zeppos-worktrees/<slug> -b feat/<slug> origin/main`), nunca no checkout principal.
+- Cada branch tem um **handoff** em `docs/handoff/<slug>.md` com o que deve ser feito nela (escopo, passos, pendências). O `HANDOFF.md` da raiz continua sendo o estado geral do projeto.
+- O handoff da branch **é excluído antes do merge** na `main` (último commit do PR remove o arquivo), para não chegar à `main`.
+
+**Um workflow por branch (isolamento)**
+- Cada branch/worktree tem o **seu próprio workflow** (plano → implementação → testes → code review), com subagentes que trabalham só dentro daquele worktree.
+- O trabalho de uma branch **não influencia outra** até o merge: nada de editar, ler como base, copiar arquivos ou depender de código de outro worktree. Se uma feature precisa de outra, espere o merge dela na `main` e reabase.
+- Cada worktree tem o seu `node_modules` (`npm ci`), `build/` e `dist/`; não compartilhe esses diretórios entre worktrees.
+- Workflows de branches diferentes podem rodar em paralelo, mas só se encontram na `main`, via PR.
+
+**Subagentes (todas as etapas são feitas por subagentes)**
+Todos os subagentes rodam com **Opus como advisor**. Modelo por tipo de trabalho:
+| Trabalho | Modelo |
+|---|---|
+| Plano (`docs/plans/<slug>.md`) | **Opus** |
+| Implementação leve | **Haiku** |
+| Leitura de dados e pesquisa | **Haiku** |
+| Implementação mais complexa | **Sonnet** |
+| Code review | **Opus** |
+
+**Code review**
+- Antes de aprovar qualquer PR, faça o code review com **subagentes Opus** (sem exceção, nem para PR pequeno).
+- Aprove só depois de tratar os achados do review e com `ci/test` e `ci/build` verdes.
+
 ## Estrutura
 | Caminho | Papel |
 |---|---|
