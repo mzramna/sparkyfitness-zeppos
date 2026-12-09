@@ -1,6 +1,6 @@
 # Plano — Correção do atalho no mostrador (widget)
 
-**Status: planejado**
+**Status: implementado** (o botão condicional para `page/oral-care` ficou pendente: pergunta em aberto do usuário)
 **Branch:** `fix/widget-shortcut` (base: `main`)
 **Origem:** relato do usuário após testar no relógio — "o atalho não funciona direito" (sem
 detalhe). Base: `docs/plans/watch-widget.md` (widget atual, `secondary-widget/index.js`).
@@ -43,7 +43,7 @@ Nenhum campo novo no `Day`, na fila ou no `CONTRACT.md`.
    (cache + fila) e conferir que o widget mostra o volume **uma vez**. Sem mudança de código.
 2. **Layout no círculo** (`secondary-widget/index.js`), mantendo a ordem dos elementos:
    - subir anel, comidos/gastos, água e barra ~16 px (anel em y 80);
-   - dose em `x 70, w 340, y ~352–380`, uma linha, `text_style: hmUI.text_style.ELLIPSIS`
+   - dose em `x 70, w 340, y ~352–380`, uma linha, corte próprio `clip` (26 caracteres + …; ELLIPSIS não existe nos typings)
      (enum a confirmar na [doc do TEXT](https://docs.zepp.com/docs/reference/device-app-api/newAPI/ui/widget/TEXT/);
      se não existir na API 3.0, usar `w 340` sem `WRAP`);
    - botão em `x 130, w 220, y 392–436` (canto a ~225 px do centro, 15 px de folga).

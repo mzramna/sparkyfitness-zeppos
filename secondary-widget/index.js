@@ -8,6 +8,9 @@ import { theme } from '../utils/theme'
 import { hhmm } from '../utils/time'
 
 const W = 480, H = 480
+// text_style.ELLIPSIS não existe nos typings/templates do zeus-cli (só NONE/WRAP): corte próprio.
+export const MAX_DOSE = 26
+export const clip = (s, n = MAX_DOSE) => (s.length > n ? `${s.slice(0, n - 1)}…` : s)
 
 // Resumo do dia em números/rótulos prontos. Puro: o teste confere sem UI.
 export function summarize(day) {
@@ -24,7 +27,7 @@ export function summarize(day) {
     burned: cal.burned || 0,
     water,
     waterPct: Math.min(1, (water.ml || 0) / (water.goal_ml || 1)),
-    dose: next ? `${t('dash.meds')}: ${hhmm(next.scheduled_for)} ${next.label}` : `${t('dash.meds')}: ${t('dash.noDoses')}`
+    dose: clip(next ? `${t('dash.meds')}: ${hhmm(next.scheduled_for)} ${next.label}` : `${t('dash.meds')}: ${t('dash.noDoses')}`)
   }
 }
 
@@ -64,8 +67,8 @@ SecondaryWidget({
     add(hmUI.widget.FILL_RECT, { x: 70, y: 340, w: 340, h: 8, radius: 4, color: theme.track })
     add(hmUI.widget.FILL_RECT, { x: 70, y: 340, w: Math.round(340 * s.waterPct), h: 8, radius: 4, color: theme.water })
 
-    // Uma linha com reticências (text_style.ELLIPSIS, doc do TEXT): a corda do círculo é curta aqui.
-    text({ x: 70, y: 352, w: 340, h: 28, text: s.dose, text_style: hmUI.text_style.ELLIPSIS })
+    // Uma linha só, já cortada em summarize (clip): a corda do círculo é curta aqui.
+    text({ x: 70, y: 352, w: 340, h: 28, text: s.dose })
   },
   // Sai do foco e volta: os números podem ter mudado no app enquanto isso.
   onResume() {
