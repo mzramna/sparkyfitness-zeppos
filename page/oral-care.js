@@ -26,8 +26,10 @@ const vibe = (mode) => { try { new Vibrator().start({ mode }) } catch (e) {} }
 
 // Tela acesa durante o timer; firmware sem a função não pode quebrar a página.
 const safe = (f, o) => { try { f(o) } catch (e) {} }
-const keepOn = () => { safe(setPageBrightTime, { brightTime: 3600000 }); safe(pauseDropWristScreenOff, { duration: 0 }) }
-const releaseScreen = () => { safe(resetPageBrightTime); safe(resetDropWristScreenOff) }
+// lit evita resetar de novo no onDestroy depois do stop (ou sem nunca ter ligado).
+let lit = false
+const keepOn = () => { lit = true; safe(setPageBrightTime, { brightTime: 3600000 }); safe(pauseDropWristScreenOff, { duration: 0 }) }
+const releaseScreen = () => { if (!lit) return; lit = false; safe(resetPageBrightTime); safe(resetDropWristScreenOff) }
 
 Page({
   onInit() {

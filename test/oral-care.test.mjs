@@ -326,8 +326,11 @@ test('oral-care: tela acesa no timer, liberada ao parar e ao destruir; falha do 
   assert.deepEqual(Z.calls.find((c) => c[0] === 'pauseDropWristScreenOff')[1], { duration: 0 })
   page.pause(); page.stop()
   assert.deepEqual(names().slice(2), ['resetPageBrightTime', 'resetDropWristScreenOff'])
+  // onDestroy depois do stop não reseta de novo; sair com o timer rodando reseta
   page.onDestroy()
-  assert.equal(names().length, 6)
+  assert.equal(names().length, 4)
+  page.screen = 'menu'; page.startSession(); page.onDestroy()
+  assert.deepEqual(names().slice(4), ['setPageBrightTime', 'pauseDropWristScreenOff', 'resetPageBrightTime', 'resetDropWristScreenOff'])
   // falha só na 1ª função: a 2ª ainda roda (um try por chamada)
   Z.throwDisplay = 'setPageBrightTime'
   const before = names().length
