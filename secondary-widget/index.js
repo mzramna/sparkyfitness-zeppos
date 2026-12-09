@@ -40,7 +40,7 @@ SecondaryWidget({
     add(hmUI.widget.FILL_RECT, { x: 0, y: 0, w: W, h: H, color: theme.bg })
     text({ x: 0, y: 26, w: W, h: 28, text: 'SparkyFitness', text_size: 20, color: theme.muted })
     // O botão existe nos dois estados: é a saída para registrar/consultar no app.
-    add(hmUI.widget.BUTTON, { x: 130, y: 404, w: 220, h: 44, radius: 22, text: t('widget.open'),
+    add(hmUI.widget.BUTTON, { x: 130, y: 392, w: 220, h: 44, radius: 22, text: t('widget.open'),
       text_size: 22, color: theme.text, normal_color: theme.brand, press_color: theme.over,
       click_func: () => push({ url: 'page/index' }) })
 
@@ -51,20 +51,21 @@ SecondaryWidget({
     }
 
     // Anel de calorias, como no dashboard: gasto/consumo sobre a meta.
-    add(hmUI.widget.ARC, { x: 150, y: 96, w: 180, h: 180, start_angle: -90, end_angle: 270, line_width: 16, color: theme.track })
-    add(hmUI.widget.ARC_PROGRESS, { x: 150, y: 96, w: 180, h: 180, start_angle: -90, end_angle: 270, line_width: 16,
+    add(hmUI.widget.ARC, { x: 150, y: 80, w: 180, h: 180, start_angle: -90, end_angle: 270, line_width: 16, color: theme.track })
+    add(hmUI.widget.ARC_PROGRESS, { x: 150, y: 80, w: 180, h: 180, start_angle: -90, end_angle: 270, line_width: 16,
       level: s.pct, color: s.over ? theme.over : theme.calories })
-    text({ x: 150, y: 150, w: 180, h: 56, text: String(s.remaining), text_size: 44, color: s.over ? theme.over : theme.text })
-    text({ x: 150, y: 206, w: 180, h: 26, text: t(s.over ? 'dash.over' : 'dash.remaining'), text_size: 20, color: theme.muted })
-    text({ x: 40, y: 284, w: 190, h: 28, text: `${t('dash.eaten')} ${s.eaten}` })
-    text({ x: 250, y: 284, w: 190, h: 28, text: `${t('dash.burned')} ${s.burned}` })
+    text({ x: 150, y: 134, w: 180, h: 56, text: String(s.remaining), text_size: 44, color: s.over ? theme.over : theme.text })
+    text({ x: 150, y: 190, w: 180, h: 26, text: t(s.over ? 'dash.over' : 'dash.remaining'), text_size: 20, color: theme.muted })
+    text({ x: 40, y: 268, w: 190, h: 28, text: `${t('dash.eaten')} ${s.eaten}` })
+    text({ x: 250, y: 268, w: 190, h: 28, text: `${t('dash.burned')} ${s.burned}` })
 
-    add(hmUI.widget.IMG, { x: 62, y: 322, src: 'icons/water.png' })
-    text({ x: 104, y: 324, w: 314, h: 28, text: `${s.water.ml}/${s.water.goal_ml} ml`, color: theme.water })
-    add(hmUI.widget.FILL_RECT, { x: 70, y: 356, w: 340, h: 8, radius: 4, color: theme.track })
-    add(hmUI.widget.FILL_RECT, { x: 70, y: 356, w: Math.round(340 * s.waterPct), h: 8, radius: 4, color: theme.water })
+    add(hmUI.widget.IMG, { x: 62, y: 306, src: 'icons/water.png' })
+    text({ x: 104, y: 308, w: 314, h: 28, text: `${s.water.ml}/${s.water.goal_ml} ml`, color: theme.water })
+    add(hmUI.widget.FILL_RECT, { x: 70, y: 340, w: 340, h: 8, radius: 4, color: theme.track })
+    add(hmUI.widget.FILL_RECT, { x: 70, y: 340, w: Math.round(340 * s.waterPct), h: 8, radius: 4, color: theme.water })
 
-    text({ x: 40, y: 368, w: 400, h: 28, text: s.dose })
+    // Uma linha com reticências (text_style.ELLIPSIS, doc do TEXT): a corda do círculo é curta aqui.
+    text({ x: 70, y: 352, w: 340, h: 28, text: s.dose, text_style: hmUI.text_style.ELLIPSIS })
   },
   // Sai do foco e volta: os números podem ter mudado no app enquanto isso.
   onResume() {
