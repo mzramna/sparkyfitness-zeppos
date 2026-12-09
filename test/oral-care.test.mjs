@@ -171,6 +171,36 @@ test('oral care: toque de 3 s para e vibra; soltar antes cancela', async () => {
   assert.equal(timers.size, 0)
 })
 
+test('oral care: vibra uma vez ao chegar a 2 min e não de novo', async () => {
+  timers.clear(); timeouts.clear()
+  const Z = reset()
+  const Q = await import('../utils/queue.js')
+  Q.saveDay({ ...fixture(), date: Q.todayStr(), oral: { count: 0, last_at: null, sessions: [] } })
+  await load('page/oral-care.js')
+  const page = Z.page
+  const now = Date.parse('2026-12-03T10:00:00Z')
+  const realNow = Date.now
+  Date.now = () => now
+  try {
+    page.onInit(); page.build()
+    tap(Z, 'oral.record')
+    assert.equal(Z.vibrations.length, 1)
+    const [tm] = timers.values()
+    Date.now = () => now + 119_000
+    tm.fn()
+    assert.equal(Z.vibrations.length, 1)
+    Date.now = () => now + 120_000
+    tm.fn()
+    assert.equal(Z.vibrations.length, 2)
+    Date.now = () => now + 121_000
+    tm.fn()
+    assert.equal(Z.vibrations.length, 2)
+  } finally {
+    Date.now = realNow
+    timers.clear()
+  }
+})
+
 test('oral care: fechar antes de parar descarta; onDestroy limpa o timer', async () => {
   timers.clear(); timeouts.clear()
   const Z = reset()

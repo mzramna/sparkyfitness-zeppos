@@ -108,6 +108,7 @@ Page({
     this.startedAt = Date.now()
     this.elapsedMs = 0
     this.running = true
+    this.goalHit = false
     vibe(VIBRATOR_SCENE_SHORT_MIDDLE)
     keepOn()
     this.render()
@@ -141,7 +142,10 @@ Page({
   startTimer() {
     this.stopTimer()
     this.timer = setInterval(() => {
-      if (this.timeTxt) this.timeTxt.setProperty(hmUI.prop.TEXT, clock(this.seconds()))
+      const s = this.seconds()
+      if (this.timeTxt) this.timeTxt.setProperty(hmUI.prop.TEXT, clock(s))
+      // Meta de 2 min: vibra uma vez por sessão e não para o registro.
+      if (!this.goalHit && s >= GOAL_SECONDS) { this.goalHit = true; vibe(VIBRATOR_SCENE_SHORT_MIDDLE) }
     }, 1000)
   },
   stopTimer() { if (this.timer) clearInterval(this.timer); this.timer = null },
