@@ -78,3 +78,4 @@ Unofficial: SparkyFitness is an independent project and is not affiliated with Z
 - A frase "não é dispositivo médico" e a de "não afiliado" são sugestões: confirmar com o usuário.
 - Recursos citados (jejum, cuidado bucal, widget, lembretes de remédio) existem no código (`page/fasting.js`, `page/oral-care.js`, `secondary-widget/`, `app-service/med_reminder.js`), mas o funcionamento em **hardware real** não foi validado (ver "O que só pode ser validado fora do código" no plano).
 - Health Connect não aparece no texto da loja de propósito: depende de configuração do usuário e não é o foco do resumo. Incluir se o usuário quiser.
+- O pacote 1.0 (`legacy/`) não tem widget nem cuidado bucal (`legacy/app.json` só tem `page/index`, `page/list`, `page/fasting`). Se o 1.0 for enviado à loja, ajustar a descrição (linhas de "Jejum e cuidado bucal" e "Widget").

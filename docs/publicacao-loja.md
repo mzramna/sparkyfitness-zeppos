@@ -26,9 +26,10 @@ Quem instalou por QR com 1099001: o `appId` identifica o app (<https://docs.zepp
 `version.code` deve ser sempre maior que o anterior (app-json). Sugestão: 111 / 1.1.1 junto com a troca; se a loja exige >110 é **NÃO verificado**.
 
 ## 4. Qual `.zab` enviar (D2)
-Pela regra "API maior roda app de API menor; `minVersion` define o piso" (<https://docs.zepp.com/docs/guides/framework/device/compatibility/>):
+Pela regra de compatibilidade (paráfrase: API maior roda app de API menor; `minVersion` define o piso) (<https://docs.zepp.com/docs/guides/framework/device/compatibility/>):
 - Primeiro upload: o pacote **3.0**.
-- Se o console aceitar vários pacotes por versão (**NÃO verificado**): enviar também o **1.0** (`legacy/`). O 3.6 tem `apiVersion` igual ao 3.0 (`build.config.js:36-43`); o 4.0 é o mesmo código com `minVersion` 4.0. Só valem se o console exigir pacote por faixa de API.
+- Se o console aceitar vários pacotes por versão (**NÃO verificado**): enviar também o **1.0** (`legacy/`). O 3.6 tem `apiVersion` igual ao 3.0 (`build.config.js:36-43`); o 4.0 é o mesmo código com `apiVersion` 4.0 (`compatible`, `target` e `minVersion`; `build.config.js:44-47`). Só valem se o console exigir pacote por faixa de API.
+- Atenção: o pacote 1.0 (`legacy/`) não tem widget nem cuidado bucal; se for enviado à loja, ajustar a descrição de `docs/store/textos.md`.
 - Se aceitar só um: 3.0 na loja; o 1.0 segue no GitHub Release para QR.
 - Dispositivos e versão são lidos do pacote; os idiomas são selecionados no formulário do console (distribute). Como a loja escolhe o pacote por aparelho: **NÃO verificado**. Anote o que o console fizer.
 

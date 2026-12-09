@@ -38,7 +38,7 @@ Fonte principal: <https://docs.zepp.com/docs/distribute/> (lida em 2026-12-09).
 | Revisão: "Submit for Approval", **1–5 dias úteis**; reprovado mostra motivo → "Edit" e reenviar; aprovado → "Version Upgrade" para nova versão | distribute |
 | `app.version.code`: "Each version should be larger than the previous one" | <https://docs.zepp.com/docs/reference/app-json/> |
 | `appId` é "a identificação única do Mini Program" | app-json |
-| `minVersion`: abaixo dele o app "cannot be upgraded or installed" | app-json |
+| `minVersion`: a fonte diz literalmente "`v <= minVersion`, cannot be upgraded or installed" (inclusivo), mas a página de compatibilidade diz que roda com API_LEVEL maior ou igual a `minVersion`: contraditório, **NÃO verificado** qual vale | app-json |
 | API maior é compatível com app de API menor; `minVersion` define o piso | <https://docs.zepp.com/docs/guides/framework/device/compatibility/> |
 | `zeus preview` gera QR para instalar via Zepp App em modo desenvolvedor (7 toques no ícone em Perfil → Configurações → Sobre) | <https://docs.zepp.com/docs/guides/tools/cli/>, <https://docs.zepp.com/docs/guides/tools/zepp-app/> |
 | Simulador tem botão de captura; `zeus dev` conecta ao simulador; Zepp App em modo dev tira print do relógio real | <https://docs.zepp.com/docs/guides/tools/simulator/>, zepp-app |
@@ -64,7 +64,7 @@ e a tabela "fatos × fonte × verificado?". Linka a partir do `README.md` (troca
 Pela regra de compatibilidade (API maior roda app de API menor), o recomendado é:
 - **Primeiro upload:** o pacote **3.0** (cobre todos os aparelhos API ≥ 3.0, incluindo 3.6/4.0).
 - **Se o console aceitar vários pacotes por versão** (NÃO verificado): enviar também o **1.0**
-  (`legacy/`, aparelhos antigos). 3.6 tem `apiVersion` igual ao 3.0 (`build.config.js:36-43`); 4.0 é o mesmo código com `minVersion` 4.0. Só
+  (`legacy/`, aparelhos antigos). 3.6 tem `apiVersion` igual ao 3.0 (`build.config.js:36-43`); 4.0 é o mesmo código com `apiVersion` 4.0 (`compatible`, `target` e `minVersion`). Só
   valem se o console exigir pacote por faixa de API.
 - **Se aceitar só um:** 3.0 na loja; o 1.0 continua no GitHub Release para instalação por QR.
 O guia registra isso como hipótese e pede ao usuário anotar o comportamento real do console.
@@ -144,7 +144,7 @@ com a API key guardada no app Zepp; o app não envia dados a terceiros. O consol
 1. `docs/publicacao-loja.md` — guia completo (D1, D2, D3, D5, permissões e privacidade). **Sonnet**.
 2. `docs/store/textos.md` — nome, resumo e detalhes PT-BR/EN-US, categoria como
    `<PREENCHER>` com sugestão "Health & Fitness" (NÃO verificado o nome exato no console). **Haiku**.
-3. `docs/store/icon-240.png` — recortar na caixa do alfa e redimensionar `assets/common.r/icon.png`. **Haiku**.
+3. `docs/store/icon-240.png` — recortar na caixa do alfa com limiar >127 e redimensionar `assets/common.r/icon.png`. **Haiku**.
 4. `docs/store/screenshots/{pt-BR,en-US}/` — capturas 360×360 (D4). Gera quem tiver o
    simulador ou o emulador do usuário; se o agente não conseguir rodar, o passo fica para o
    usuário com o roteiro do guia. **Sonnet**.
@@ -160,7 +160,7 @@ O usuário disse que o `appId` definitivo e o `debug: false` serão tratados dep
 
 Esta branch não tem código de produção → sem teste novo. Verificação:
 - `npm test` e `node scripts/build.js --api all --verify` continuam verdes (nada muda nos `.zab`).
-- Conferir com `file` que `docs/store/icon-240.png` é 240×240 RGBA e o ícone. As capturas 360×360 RGBA ficam **pendentes do usuário** (não há como verificar aqui).
+- Conferir com `file` que `docs/store/icon-240.png` é 240×240 RGBA e sem margem (caixa do alfa >127 = `(0,0,240,240)`). As capturas 360×360 RGBA ficam **pendentes do usuário** (não há como verificar aqui).
 - Os links do guia abrem (docs.zepp.com, console).
 
 ## O que só pode ser validado fora do código
