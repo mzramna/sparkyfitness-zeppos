@@ -31,6 +31,7 @@ Em `feat/`:
   ```
 - Cada branch tem um **handoff** em `docs/handoff/<slug>.md` (escopo, passos, pendências), criado no primeiro commit. O `HANDOFF.md` da raiz continua sendo o estado geral do projeto; em `feat/` o plano continua em `docs/plans/<slug>.md` (`fix/` e `docs/` não têm plano).
 - O handoff da branch **não chega à `main`**: o último commit do PR só apaga `docs/handoff/<slug>.md`. Faça esse commit depois de tratar os achados do code review; se ainda entrar correção depois dele, recrie o handoff se precisar e repita a remoção no fim. O CI precisa estar verde nesse commit final.
+- Pendências que só valem no relógio/console ficam num checklist "Só no relógio" no corpo do PR (o handoff é apagado no último commit).
 - Depois do merge, a partir do checkout principal:
   ```bash
   git worktree remove ../sparkyfitness-zeppos-worktrees/<slug>
