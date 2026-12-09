@@ -76,3 +76,6 @@ capturas, links válidos.
   avaliar `"debug": false` no `legacy/app.json`. Só quando o usuário tiver o appId.
 - Guarda no `release-assets.yml`: tag `vX.Y.Z` = `version.name` (Haiku).
 - Script de capturas automatizado, se o usuário quiser.
+
+### Correções da revisão
+- Guia: removidas menções ao handoff e a "6.6.0"; seção 5 com estado explícito; ícone recortado na bbox do alfa (240x240 RGBA, sem margem).

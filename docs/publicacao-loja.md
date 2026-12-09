@@ -5,7 +5,7 @@ Fonte principal: <https://docs.zepp.com/docs/distribute/>. Tudo que não tem fon
 
 ## 1. Pré-requisitos
 - Conta de desenvolvedor em <https://console.zepp.com/>.
-- Zepp App >= 6.6.0 no celular, para instalar por QR (`zeus preview`) durante testes. **NÃO verificado** em fonte oficial além do plano; confirme a versão no app.
+- Zepp App no celular, para instalar por QR (`zeus preview`) durante testes. Versão mínima **NÃO verificada**; confirme no app.
 - Pacotes `.zab` do GitHub Release (v1.1.0 tem APIs 1.0, 3.0, 3.6 e 4.0) ou gerados com `node scripts/build.js --api all`.
 
 ## 2. Criar o app no console e obter o `appId`
@@ -35,11 +35,11 @@ Pela regra "API maior roda app de API menor; `minVersion` define o piso" (<https
 ## 5. Ícone e capturas
 Regras (distribute): ícone 240x240 PNG, círculo sobre fundo transparente, centralizado, sem margem; capturas 360x360 PNG, fundo transparente, >= 3 recomendadas, tela redonda centralizada sem margem. Tamanho para aparelhos 390 px/quadrados além disso: **NÃO verificado**.
 
-Local: `docs/store/` (`icon-240.png`, `screenshots/{pt-BR,en-US}/`). Estado atual: ver pendências da branch; capturas dependem de simulador/relógio e são passo do usuário.
+Local: `docs/store/` (`icon-240.png`, `screenshots/{pt-BR,en-US}/`). Estado atual: `icon-240.png` gerado; as capturas em `docs/store/screenshots/` ainda não existem (dependem de simulador/relógio e são passo do usuário; ver roteiro abaixo e checklist da seção 10).
 
-Regenerar o ícone (o `icon.png` de 248 já é círculo sobre transparente):
+Regenerar o ícone (o `icon.png` de 248 tem ~1 px de margem transparente; recorta-se na caixa do alfa para ficar sem margem):
 ```bash
-python3 -I -c "from PIL import Image; Image.open('assets/common.r/icon.png').resize((240,240), Image.LANCZOS).save('docs/store/icon-240.png')"
+python3 -I -c "from PIL import Image; (lambda i: i.crop(i.getchannel('A').getbbox()).resize((240,240), Image.LANCZOS).save('docs/store/icon-240.png'))(Image.open('assets/common.r/icon.png').convert('RGBA'))"
 file docs/store/icon-240.png   # 240 x 240, RGBA
 ```
 Capturas (telas: `01-dashboard`, `02-agua`, `03-remedios`, `04-jejum`, `05-widget`):
@@ -48,7 +48,7 @@ Capturas (telas: `01-dashboard`, `02-agua`, `03-remedios`, `04-jejum`, `05-widge
 3. Redimensionar 480 para 360x360 e zerar o alfa fora do círculo (PIL, em uma linha, sem script novo no repositório).
 
 ## 6. Textos PT-BR/EN
-Por idioma o console pede nome, perfil (resumo), detalhes e imagem de prévia (distribute). Textos em `docs/store/textos.md` (a ser criado no passo 2 do handoff). Sem promessas médicas.
+Por idioma o console pede nome, perfil (resumo), detalhes e imagem de prévia (distribute). Textos em [docs/store/textos.md](store/textos.md). Sem promessas médicas.
 
 ## 7. Privacidade e permissões
 O console pede declaração de privacidade (como coleta, usa e compartilha dados do usuário e do aparelho), permissões chamadas (marcar cada uma ou "None") e se inclui SDK (distribute).
