@@ -5,8 +5,8 @@
     "appName": "SparkyFitness",
     "appType": "app",
     "version": {
-      "code": 1,
-      "name": "0.1.0"
+      "code": 100,
+      "name": "1.0.0"
     },
     "icon": "icon.png",
     "vender": "mzramna",
