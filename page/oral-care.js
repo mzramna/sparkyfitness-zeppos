@@ -25,8 +25,9 @@ const EXTRAS = [
 const vibe = (mode) => { try { new Vibrator().start({ mode }) } catch (e) {} }
 
 // Tela acesa durante o timer; firmware sem a função não pode quebrar a página.
-const keepOn = () => { try { setPageBrightTime({ brightTime: 3600000 }); pauseDropWristScreenOff({ duration: 0 }) } catch (e) {} }
-const releaseScreen = () => { try { resetPageBrightTime(); resetDropWristScreenOff() } catch (e) {} }
+const safe = (f, o) => { try { f(o) } catch (e) {} }
+const keepOn = () => { safe(setPageBrightTime, { brightTime: 3600000 }); safe(pauseDropWristScreenOff, { duration: 0 }) }
+const releaseScreen = () => { safe(resetPageBrightTime); safe(resetDropWristScreenOff) }
 
 Page({
   onInit() {
@@ -116,7 +117,7 @@ Page({
     this.startTimer()
   },
   renderTimer() {
-    this.timeTxt = this.text(this.running ? 192 : 72, { h: 96, text: clock(this.seconds()), text_size: 72, color: theme.water })
+    this.timeTxt = this.text(this.running ? 192 : 72, { h: 96, text: clock(this.seconds()), text_size: 72, align_v: hmUI.align.CENTER_V, color: theme.water })
     if (this.running) {
       // FILL_RECT + TEXT (BUTTON só documenta click_func/longpress): toque curto pausa, segurar 3 s para.
       const area = { x: 140, y: 310, w: 200, h: 80 }

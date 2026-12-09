@@ -94,10 +94,13 @@ test('oral care: sessão completa com pausa, continuar, parar e complementos', a
     const stopBtn = Z.widgets.find((w) => w.props.text === 'oral.stop')
     assert.equal(resumeBtn.props.x, 60)
     assert.equal(stopBtn.props.x, 270)
+    assert.equal(resumeBtn.props.x, 480 - (stopBtn.props.x + stopBtn.props.w))
     assert.equal(resumeBtn.props.y, 310)
     assert.equal(stopBtn.props.y, 310)
     const counter = Z.widgets.find((w) => w.props.text === '1:05')
     assert.equal(counter.props.y, 72)
+    assert.ok(counter.props.h >= 96)
+    assert.equal(counter.props.align_v, 'CENTER_V')
     // continuar
     tap(Z, 'oral.resume')
     assert.ok(texts(Z).includes('oral.pause'))
@@ -305,6 +308,7 @@ test('oral care: gesto de voltar por tela e offGesture no onDestroy', async () =
 
 test('oral-care: tela acesa no timer, liberada ao parar e ao destruir; falha do display não quebra', async () => {
   const Z = reset()
+  timers.clear(); timeouts.clear()
   Z.storage.setItem('queue', '[]')
   await load('page/oral-care.js')
   const page = Z.page
@@ -318,6 +322,15 @@ test('oral-care: tela acesa no timer, liberada ao parar e ao destruir; falha do 
   assert.deepEqual(names().slice(2), ['resetPageBrightTime', 'resetDropWristScreenOff'])
   page.onDestroy()
   assert.equal(names().length, 6)
+  // falha só na 1ª função: a 2ª ainda roda (um try por chamada)
+  Z.throwDisplay = 'setPageBrightTime'
+  const before = names().length
+  page.screen = 'menu'; page.startSession()
+  assert.deepEqual(names().slice(before), ['pauseDropWristScreenOff'])
+  Z.throwDisplay = 'resetPageBrightTime'
+  const before2 = names().length
+  page.stop()
+  assert.deepEqual(names().slice(before2), ['resetDropWristScreenOff'])
   Z.throwDisplay = true
   page.screen = 'menu'
   page.startSession(); page.stop(); page.onDestroy()
