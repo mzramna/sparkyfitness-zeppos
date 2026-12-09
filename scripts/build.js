@@ -192,6 +192,12 @@ function verifyStage(dir) {
     for (const svc of (m["app-service"] && m["app-service"].services) || []) need(`${svc}.js`, `app-service of target ${name}`);
     if (m["app-side"]) need(`${m["app-side"].path}.js`, `app-side of target ${name}`);
     if (m.setting) need(`${m.setting.path}.js`, `settings of target ${name}`);
+    for (const w of (m["secondary-widget"] && m["secondary-widget"].widgets) || []) {
+      need(`${w.path}.js`, `secondary-widget of target ${name}`);
+      if (w.preview) for (const a of [json.configVersion === "v3" ? (target.platforms || []).map((p) => `assets/${name}.${p.st}`) : [`assets/${name}`]]) {
+        for (const d of a) need(`${d}/${w.preview}`, `preview of secondary-widget for target ${name}`);
+      }
+    }
     if (!target.platforms || !target.platforms.length) problems.push(`app.json: target ${name} has no platforms`);
     // v3 targets use assets/<target>.<shape>/, v2 (legacy) assets/<target>/.
     const assetDirs = json.configVersion === "v3" ? (target.platforms || []).map((p) => `assets/${name}.${p.st}`) : [`assets/${name}`];
@@ -206,20 +212,20 @@ function verifyStage(dir) {
     }
   }
   if (json.configVersion === "v3") {
-    // Check pages for image assets
-    const pageDir = path.join(dir, "page");
-    if (fs.existsSync(pageDir)) {
-      const pages = fs.readdirSync(pageDir).filter((f) => f.endsWith(".js"));
-      const srcs = new Set();
-      for (const f of pages) {
-        const code = fs.readFileSync(path.join(pageDir, f), "utf8");
+    // Check pages and the widget for image assets
+    const srcs = new Set();
+    for (const d of ["page", "secondary-widget"]) {
+      const uiDir = path.join(dir, d);
+      if (!fs.existsSync(uiDir)) continue;
+      for (const f of fs.readdirSync(uiDir).filter((f) => f.endsWith(".js"))) {
+        const code = fs.readFileSync(path.join(uiDir, f), "utf8");
         for (const [, s] of code.matchAll(/'((?:icons\/)?[\w.-]+\.png)'/g)) srcs.add(s);
       }
-      for (const [name, target] of Object.entries(json.targets || {})) {
-        for (const p of target.platforms || []) {
-          const a = `assets/${name}.${p.st}`;
-          for (const s of srcs) need(`${a}/${s}`, `image used in page/ for platform ${p.st}`);
-        }
+    }
+    for (const [name, target] of Object.entries(json.targets || {})) {
+      for (const p of target.platforms || []) {
+        const a = `assets/${name}.${p.st}`;
+        for (const s of srcs) need(`${a}/${s}`, `image used in page/ or secondary-widget/ for platform ${p.st}`);
       }
     }
     need("page/i18n/en-US.po", "default watch translations");

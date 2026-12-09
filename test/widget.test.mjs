@@ -1,0 +1,90 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { load, reset, tap } from './helpers.mjs'
+import { theme } from '../utils/theme.js'
+
+const fixture = () => JSON.parse(readFileSync(new URL('./fixtures/day.json', import.meta.url)))
+const texts = (Z) => Z.widgets.map((w) => w.props.text).filter(Boolean)
+const pushes = (Z) => Z.calls.filter((c) => c[0] === 'push').map((c) => c[1])
+
+// Widget registrado por SecondaryWidget(); lê o cache do dia como no relógio.
+async function open(day) {
+  const Z = reset()
+  const Q = await import('../utils/queue.js')
+  if (day) Q.saveDay(day)
+  await load('secondary-widget/index.js')
+  const w = Z.widget
+  w.build()
+  return { Z, w, Q }
+}
+
+test('widget com o dia em cache: resumo, anel, água, dose e o botão que abre o app', async () => {
+  const { Z } = await open(fixture())
+  const t = texts(Z)
+  for (const x of ['SparkyFitness', '800', 'dash.remaining', 'dash.eaten 1200', 'dash.burned 300',
+    '500/2000 ml', 'widget.open']) assert.ok(t.includes(x), x)
+  const dose = t.find((x) => x.startsWith('dash.meds: '))
+  assert.ok(dose && dose.includes('Vitamina D'), dose)
+  const ring = Z.widgets.find((w) => w.type === 'ARC_PROGRESS')
+  assert.equal(ring.props.level, 60)
+  assert.equal(ring.props.color, theme.calories)
+  // barra da água proporcional (500 de 2000 = 340/4)
+  assert.deepEqual(Z.widgets.filter((w) => w.type === 'FILL_RECT' && w.props.color === theme.water).map((w) => w.props.w), [85])
+  tap(Z, 'widget.open')
+  assert.deepEqual(pushes(Z), [{ url: 'page/index' }])
+})
+
+test('widget sem dia em cache: logo, convite para sincronizar e botão', async () => {
+  const { Z } = await open()
+  const t = texts(Z)
+  assert.ok(t.includes('dash.syncToDownload'))
+  assert.ok(t.includes('widget.open'))
+  assert.ok(!Z.widgets.some((w) => w.type === 'ARC_PROGRESS'))
+  assert.ok(Z.widgets.some((w) => w.type === 'IMG' && w.props.src === 'logo.png'))
+  tap(Z, 'widget.open')
+  assert.deepEqual(pushes(Z), [{ url: 'page/index' }])
+})
+
+test('widget acima da meta: restante em cor over e anel cheio', async () => {
+  const D = fixture()
+  D.calories = { eaten: 2300, burned: 0, remaining: -300, goal: 2000 }
+  const { Z } = await open(D)
+  const ring = Z.widgets.find((w) => w.type === 'ARC_PROGRESS')
+  assert.equal(ring.props.level, 100)
+  assert.equal(ring.props.color, theme.over)
+  assert.ok(texts(Z).includes('dash.over'))
+  assert.ok(texts(Z).includes('300'))
+})
+
+test('widget com metas zeradas e todas as doses feitas não divide por zero', async () => {
+  const D = fixture()
+  D.calories = { eaten: 0, burned: 0, remaining: 0, goal: 0 }
+  D.water = { ml: 250, goal_ml: 0 }
+  D.doses = D.doses.map((d) => ({ ...d, done: true }))
+  const { Z } = await open(D)
+  assert.ok(texts(Z).includes('dash.meds: dash.noDoses'))
+  assert.equal(Z.widgets.find((w) => w.type === 'ARC_PROGRESS').props.level, 0)
+  assert.deepEqual(Z.widgets.filter((w) => w.type === 'FILL_RECT' && w.props.color === theme.water).map((w) => w.props.w), [340])
+})
+
+test('widget lê cache antigo sem water/calories/doses com valores padrão', async () => {
+  const { Z } = await open({ date: '2026-10-24' })
+  const t = texts(Z)
+  assert.ok(t.includes('0/0 ml'))
+  assert.ok(t.includes('dash.eaten 0'))
+  assert.ok(t.includes('dash.meds: dash.noDoses'))
+  assert.equal(Z.widgets.find((w) => w.type === 'ARC_PROGRESS').props.level, 0)
+})
+
+test('onResume relê o cache do dia e onDestroy apaga os widgets', async () => {
+  const r = await open()
+  assert.ok(texts(r.Z).includes('dash.syncToDownload'))
+  r.Q.saveDay(fixture())
+  r.w.onResume()
+  assert.ok(texts(r.Z).includes('dash.eaten 1200'))
+  const n = r.Z.widgets.length
+  assert.ok(n > 0)
+  r.w.onDestroy()
+  assert.equal(r.Z.widgets.length, 0)
+})

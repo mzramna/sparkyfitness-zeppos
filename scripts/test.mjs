@@ -6,7 +6,7 @@ import { readdirSync } from 'node:fs'
 const MIN_LINES = 90, MIN_BRANCHES = 80
 const files = readdirSync('test').filter((f) => f.endsWith('.test.mjs')).map((f) => `test/${f}`)
 const r = spawnSync(process.execPath, ['--test', '--experimental-test-coverage',
-  ...['app-side', 'app-service', 'page', 'utils', 'setting'].map((d) => `--test-coverage-include=${d}/**`), ...files],
+  ...['app-side', 'app-service', 'page', 'secondary-widget', 'utils', 'setting'].map((d) => `--test-coverage-include=${d}/**`), ...files],
 { encoding: 'utf8' })
 process.stdout.write(r.stdout)
 process.stderr.write(r.stderr)

@@ -9,7 +9,7 @@ register('./hooks.mjs', import.meta.url)
 let n = 0
 // Entradas que se registram no topo (Page(), AppSideService()...) precisam de instância nova a cada load;
 // as demais ficam compartilhadas, para a cobertura do Node enxergar um único módulo por arquivo.
-const REGISTERS = /^(Page|App|AppSideService|AppService|AppSettingsPage)\(/m
+const REGISTERS = /^(Page|App|AppSideService|AppService|AppSettingsPage|SecondaryWidget)\(/m
 
 // stubs: { sensors: 'fonte esm' } substitui ../utils/sensors (isola o grafo desse load).
 export function load(entry, stubs = {}) {
@@ -25,7 +25,7 @@ export function load(entry, stubs = {}) {
 
 // Sem stubs: importa o módulo uma única vez (sem ?r=N) e re-registra uma cópia da definição
 // a cada load — evita que a cobertura do Node some várias instâncias do mesmo arquivo.
-const KEYS = ['page', 'app', 'side', 'service', 'setting']
+const KEYS = ['page', 'app', 'side', 'service', 'setting', 'widget']
 const cache = new Map()
 async function loadOnce(url) {
   const Z = globalThis.__zos
@@ -96,6 +96,7 @@ export function reset({ settings = {}, routes = {}, sensors = {}, now = DEFAULT_
   globalThis.AppSideService = (o) => { Z.side = o }
   globalThis.AppService = (o) => { Z.service = o }
   globalThis.AppSettingsPage = (o) => { Z.setting = o }
+  globalThis.SecondaryWidget = (o) => { Z.widget = o }
   return Z
 }
 

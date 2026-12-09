@@ -1,0 +1,78 @@
+// Atalho no mostrador: resumo do dia em cache e um botão que abre o app.
+// Widget não tem BLE nem rede: lê o Day que as páginas já gravaram (utils/queue.js).
+import * as hmUI from '@zos/ui'
+import { push } from '@zos/router'
+import { getText as t } from '@zos/i18n'
+import { loadDay, todayStr } from '../utils/queue'
+import { theme } from '../utils/theme'
+import { hhmm } from '../utils/time'
+
+const W = 480, H = 480
+
+// Resumo do dia em números/rótulos prontos. Puro: o teste confere sem UI.
+export function summarize(day) {
+  if (!day) return null
+  const cal = day.calories || { eaten: 0, burned: 0, remaining: 0, goal: 0 }
+  const water = day.water || { ml: 0, goal_ml: 0 }
+  const next = (day.doses || []).filter((d) => !d.done)
+    .sort((a, b) => a.scheduled_for.localeCompare(b.scheduled_for))[0]
+  return {
+    over: cal.remaining < 0,
+    remaining: Math.abs(cal.remaining || 0),
+    pct: Math.min(100, Math.round(((cal.eaten || 0) / (cal.goal || 1)) * 100)),
+    eaten: cal.eaten || 0,
+    burned: cal.burned || 0,
+    water,
+    waterPct: Math.min(1, (water.ml || 0) / (water.goal_ml || 1)),
+    dose: next ? `${t('dash.meds')}: ${hhmm(next.scheduled_for)} ${next.label}` : `${t('dash.meds')}: ${t('dash.noDoses')}`
+  }
+}
+
+SecondaryWidget({
+  state: {},
+  build() {
+    this.widgets = []
+    const add = (type, p) => { const w = hmUI.createWidget(type, p); this.widgets.push(w); return w }
+    const text = (p) => add(hmUI.widget.TEXT, { color: theme.text, text_size: 22, align_h: hmUI.align.CENTER_H, ...p })
+    const day = loadDay(todayStr())
+    const s = summarize(day)
+
+    add(hmUI.widget.FILL_RECT, { x: 0, y: 0, w: W, h: H, color: theme.bg })
+    text({ x: 0, y: 26, w: W, h: 28, text: 'SparkyFitness', text_size: 20, color: theme.muted })
+    // O botão existe nos dois estados: é a saída para registrar/consultar no app.
+    add(hmUI.widget.BUTTON, { x: 130, y: 404, w: 220, h: 44, radius: 22, text: t('widget.open'),
+      text_size: 22, color: theme.text, normal_color: theme.brand, press_color: theme.over,
+      click_func: () => push({ url: 'page/index' }) })
+
+    if (!s) {
+      add(hmUI.widget.IMG, { x: 190, y: 160, src: 'logo.png' })
+      text({ x: 40, y: 260, w: 400, h: 100, text: t('dash.syncToDownload'), color: theme.muted, text_style: hmUI.text_style.WRAP })
+      return
+    }
+
+    // Anel de calorias, como no dashboard: gasto/consumo sobre a meta.
+    add(hmUI.widget.ARC, { x: 150, y: 96, w: 180, h: 180, start_angle: -90, end_angle: 270, line_width: 16, color: theme.track })
+    add(hmUI.widget.ARC_PROGRESS, { x: 150, y: 96, w: 180, h: 180, start_angle: -90, end_angle: 270, line_width: 16,
+      level: s.pct, color: s.over ? theme.over : theme.calories })
+    text({ x: 150, y: 150, w: 180, h: 56, text: String(s.remaining), text_size: 44, color: s.over ? theme.over : theme.text })
+    text({ x: 150, y: 206, w: 180, h: 26, text: t(s.over ? 'dash.over' : 'dash.remaining'), text_size: 20, color: theme.muted })
+    text({ x: 40, y: 284, w: 190, h: 28, text: `${t('dash.eaten')} ${s.eaten}` })
+    text({ x: 250, y: 284, w: 190, h: 28, text: `${t('dash.burned')} ${s.burned}` })
+
+    add(hmUI.widget.IMG, { x: 62, y: 322, src: 'icons/water.png' })
+    text({ x: 104, y: 324, w: 314, h: 28, text: `${s.water.ml}/${s.water.goal_ml} ml`, color: theme.water })
+    add(hmUI.widget.FILL_RECT, { x: 70, y: 356, w: 340, h: 8, radius: 4, color: theme.track })
+    add(hmUI.widget.FILL_RECT, { x: 70, y: 356, w: Math.round(340 * s.waterPct), h: 8, radius: 4, color: theme.water })
+
+    text({ x: 40, y: 368, w: 400, h: 28, text: s.dose })
+  },
+  // Sai do foco e volta: os números podem ter mudado no app enquanto isso.
+  onResume() {
+    (this.widgets || []).forEach((w) => hmUI.deleteWidget(w))
+    this.build()
+  },
+  onDestroy() {
+    (this.widgets || []).forEach((w) => hmUI.deleteWidget(w))
+    this.widgets = []
+  }
+})

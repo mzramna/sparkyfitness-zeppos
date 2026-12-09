@@ -291,3 +291,6 @@ msgstr "sep"
 
 msgid "oral.onlyToday"
 msgstr "Brushing is only logged today"
+
+msgid "widget.open"
+msgstr "Open app"
