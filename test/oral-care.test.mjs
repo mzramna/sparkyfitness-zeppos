@@ -272,3 +272,24 @@ test('oral care: gesto de voltar por tela e offGesture no onDestroy', async () =
   page.onDestroy()
   assert.ok(Z.calls.some((c) => c[0] === 'offGesture'))
 })
+
+test('oral-care: tela acesa no timer, liberada ao parar e ao destruir; falha do display não quebra', async () => {
+  const Z = reset()
+  Z.storage.setItem('queue', '[]')
+  await load('page/oral-care.js')
+  const page = Z.page
+  const names = () => Z.calls.map((c) => c[0]).filter((n) => /BrightTime|DropWrist/.test(n))
+  page.onInit(); page.build()
+  tap(Z, 'oral.record')
+  assert.deepEqual(names(), ['setPageBrightTime', 'pauseDropWristScreenOff'])
+  assert.deepEqual(Z.calls.find((c) => c[0] === 'setPageBrightTime')[1], { brightTime: 3600000 })
+  assert.deepEqual(Z.calls.find((c) => c[0] === 'pauseDropWristScreenOff')[1], { duration: 0 })
+  page.pause(); page.stop()
+  assert.deepEqual(names().slice(2), ['resetPageBrightTime', 'resetDropWristScreenOff'])
+  page.onDestroy()
+  assert.equal(names().length, 6)
+  Z.throwDisplay = true
+  page.screen = 'menu'
+  page.startSession(); page.stop(); page.onDestroy()
+  assert.equal(page.screen, 'extras')
+})

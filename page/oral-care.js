@@ -6,6 +6,7 @@ import { getText as t } from '@zos/i18n'
 import { loadDay, addOral, addOralExtra, selectedDate, dayRelation } from '../utils/queue'
 import { theme } from '../utils/theme'
 import { showToast, onGesture, offGesture, GESTURE_RIGHT } from '@zos/interaction'
+import { setPageBrightTime, pauseDropWristScreenOff, resetPageBrightTime, resetDropWristScreenOff } from '@zos/display'
 import { Vibrator, VIBRATOR_SCENE_SHORT_MIDDLE, VIBRATOR_SCENE_DURATION_LONG } from '@zos/sensor'
 
 const GOAL_SECONDS = 120
@@ -21,6 +22,10 @@ const EXTRAS = [
 ]
 
 const vibe = (mode) => { try { new Vibrator().start({ mode }) } catch (e) {} }
+
+// Tela acesa durante o timer; firmware sem a função não pode quebrar a página.
+const keepOn = () => { try { setPageBrightTime({ brightTime: 3600000 }); pauseDropWristScreenOff({ duration: 0 }) } catch (e) {} }
+const releaseScreen = () => { try { resetPageBrightTime(); resetDropWristScreenOff() } catch (e) {} }
 
 Page({
   onInit() {
@@ -104,6 +109,7 @@ Page({
     this.elapsedMs = 0
     this.running = true
     vibe(VIBRATOR_SCENE_SHORT_MIDDLE)
+    keepOn()
     this.render()
     this.startTimer()
   },
@@ -168,6 +174,7 @@ Page({
     if (this.screen !== 'timer') return
     this.holdCancel()
     this.stopTimer()
+    releaseScreen()
     const secs = Math.min(3600, Math.max(1, Math.round(this.seconds())))
     const at = new Date().toISOString()
     this.running = false
@@ -218,6 +225,7 @@ Page({
   onDestroy() {
     this.stopTimer()
     this.holdCancel()
+    releaseScreen()
     try { offGesture?.() } catch (e) {}
   }
 })
