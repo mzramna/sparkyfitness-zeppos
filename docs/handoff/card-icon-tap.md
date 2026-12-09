@@ -58,10 +58,3 @@ node scripts/build.js --api all --verify
 2. Começar a rolar o dashboard com o dedo sobre um ícone **não** abre o cartão.
    Se abrir: ignorar o `CLICK_UP` quando houver `MOVE` desde o `CLICK_DOWN` (nova iteração
    nesta mesma branch, com teste).
-
-## Pendências de relógio (implementação concluída, só validável no aparelho)
-- CLICK_UP chega mesmo no fim da rolagem?
-- FILL_RECT/IMG aceitam eventos?
-- addEventListener existe na API 1.0 (legacy usa `?.`)?
-- O botão original continua sendo o caminho principal.
-- Este arquivo sai no último commit do PR.
