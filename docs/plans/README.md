@@ -36,6 +36,7 @@ tabela abaixo cita o arquivo pelo nome — os planos ainda não abertos não exi
 | `watch-health-metrics.md` | Todos os dados automáticos do relógio no botão Sincronizar (distância, FC, SpO₂, estresse) | `POST /api/health-data` | `feat/watch-health-metrics` | implementado |
 | `watch-widget.md` | Atalho no mostrador (widget) com resumo do dia e botão para abrir o app | v1.1 — pedido do usuário | `feat/watch-widget` | implementado |
 | `oral-care-recording.md` | Histórico + gravação de sessão (pausa, 3 s, vibração, complementos) | pedido do usuário | `feat/oral-care-recording` | implementado |
+| `fluxo-trabalho.md` | Fluxo de trabalho: worktrees, handoff por branch, subagentes e code review Opus | pedido do usuário | `docs/fluxo-trabalho` | implementado |
 
 ## Análise: planejado × implementado × novidades do SparkyFitness
 
