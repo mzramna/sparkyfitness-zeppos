@@ -42,7 +42,11 @@ Branches `fix/` e `docs/` **não** precisam de plano: o handoff da branch (`docs
 - Workflows de branches diferentes podem rodar em paralelo, mas só se encontram na `main`, via PR.
 
 ### Subagentes (todas as etapas são feitas por subagentes)
-Todos os subagentes rodam com **Opus como advisor**. Modelo por tipo de trabalho:
+Todos os subagentes rodam com **Opus como advisor**.
+
+**Premissa padrão de todo subagente (qualquer modelo, qualquer etapa):** seguir a skill `karpathy-guidelines` (pensar antes de codar e explicitar premissas, simplicidade, mudanças cirúrgicas, critérios de sucesso verificáveis). Todo prompt de subagente deve mandar carregá-la (`Skill` → `karpathy-guidelines`).
+
+Modelo por tipo de trabalho:
 
 | Trabalho | Modelo |
 |---|---|
