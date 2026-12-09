@@ -12,6 +12,8 @@ Leia antes: `CLAUDE.md`, `docs/plans/widget-shortcut.md`, `secondary-widget/inde
   plano, item 1). Fazer isso duplica água e escovações.
 - O passo 4 (botão do cuidado bucal) **só** entra se o usuário responder a pergunta 1 do
   plano com "sim". Sem resposta, pule.
+  **Status: PENDENTE** — passo 4 pulado, pergunta 1 sem resposta do usuário; nenhum botão
+  de cuidado bucal foi adicionado.
 
 ## Passos
 
