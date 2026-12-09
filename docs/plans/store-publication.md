@@ -100,8 +100,8 @@ widget. Como gerar: `zeus dev` no simulador (perfil 480 redondo, idioma PT-BR e 
 → botão de captura do simulador; ou Zepp App em modo dev no relógio real. Os prints saem em
 480×480 e são **redimensionados para 360×360 com máscara circular transparente** — passo manual
 (qualquer editor) ou o mesmo PIL já usado por `scripts/icons.py`. Não se cria script novo nesta
-branch; se o usuário quiser automatizar, vira outro plano. Ícone: reduzir o `icon.png` 248 →
-240 (o 248 já é círculo sobre transparente). `docs/` já está no `SKIP` do build, então nada disso
+branch; se o usuário quiser automatizar, vira outro plano. Ícone: recortar o `icon.png` (248, ~1 px de
+margem transparente) na caixa do alfa e reduzir para 240, sem margem. `docs/` já está no `SKIP` do build, então nada disso
 entra nos `.zab`.
 
 ### D5 — Testar o caminho por tag sem poluir releases
@@ -144,9 +144,9 @@ em uma URL pública (ex.: GitHub Pages ou arquivo no repositório) — decisão 
 ## Passos (esta branch: só documentação)
 
 1. `docs/publicacao-loja.md` — guia completo (D1, D2, D3, D5, permissões e privacidade). **Sonnet**.
-2. `docs/store/textos.md` — nome, resumo e detalhes PT-BR/EN-US, categoria sugerida
-   ("Health & Fitness" — NÃO verificado o nome exato da categoria no console). **Haiku**.
-3. `docs/store/icon-240.png` — redimensionar `assets/common.r/icon.png`. **Haiku**.
+2. `docs/store/textos.md` — nome, resumo e detalhes PT-BR/EN-US, categoria como
+   `<PREENCHER>` com sugestão "Health & Fitness" (NÃO verificado o nome exato no console). **Haiku**.
+3. `docs/store/icon-240.png` — recortar na caixa do alfa e redimensionar `assets/common.r/icon.png`. **Haiku**.
 4. `docs/store/screenshots/{pt-BR,en-US}/` — capturas 360×360 (D4). Gera quem tiver o
    simulador ou o emulador do usuário; se o agente não conseguir rodar, o passo fica para o
    usuário com o roteiro do guia. **Sonnet**.
