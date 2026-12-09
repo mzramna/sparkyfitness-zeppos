@@ -37,3 +37,8 @@ duplicar); convite na virada do dia até sincronizar.
 ## Fora desta branch
 
 `legacy/` (sem SecondaryWidget), AppWidget da tela negativa, relógio quadrado 390, rede no widget.
+
+## Registro
+
+- Passo 4 (botão do cuidado bucal): PULADO, pendente. Pergunta em aberto, o usuário não decidiu.
+- Passos 1-3 e 5 feitos; o `git rm` deste handoff fica para o último commit do PR.
