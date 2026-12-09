@@ -29,8 +29,9 @@ um olhar resolve "quanto falta", "quanto bebi" e "qual a próxima dose". Um toqu
 1. `secondary-widget/index.js`: desenha fundo, título, anel de calorias, água, próxima
    dose e o botão **Abrir app**. `onResume` redesenha (widget perde o foco e volta).
 2. `app.template.json` e `app.json`: módulo `secondary-widget` com `path`, `icon`,
-   `preview`, `runtime` e nome i18n. Prévia em `assets/common.r/preview.png` e
-   `assets/common.s/preview.png` (tamanho da tela, 480 e 390).
+   `preview`, `runtime` e nome i18n. Prévia em `assets/common.r/` (480) e
+   `assets/common.s/` (390), com uma cópia por idioma (`preview_pt-BR.png`,
+   `preview_en-US.png`) — o `zeus` exige a variante do idioma no build API > 3.0.
 3. `page/i18n/pt-BR.po` e `en-US.po`: só a chave nova `widget.open`
    ("Abrir app" / "Open app"); o resto reusa `dash.*`.
 4. `scripts/test.mjs`: inclui `secondary-widget/**` na cobertura por arquivo.

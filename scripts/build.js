@@ -194,8 +194,14 @@ function verifyStage(dir) {
     if (m.setting) need(`${m.setting.path}.js`, `settings of target ${name}`);
     for (const w of (m["secondary-widget"] && m["secondary-widget"].widgets) || []) {
       need(`${w.path}.js`, `secondary-widget of target ${name}`);
-      if (w.preview) for (const a of [json.configVersion === "v3" ? (target.platforms || []).map((p) => `assets/${name}.${p.st}`) : [`assets/${name}`]]) {
-        for (const d of a) need(`${d}/${w.preview}`, `preview of secondary-widget for target ${name}`);
+      if (!w.preview) continue;
+      const dirs = json.configVersion === "v3" ? (target.platforms || []).map((p) => `assets/${name}.${p.st}`) : [`assets/${name}`];
+      const ext = w.preview.match(/\.[^.]+$/)?.[0] || "";
+      const base = w.preview.slice(0, -ext.length);
+      for (const d of dirs) {
+        need(`${d}/${w.preview}`, `preview of secondary-widget for target ${name}`);
+        // API > 3.0 pede a prévia por idioma: preview_pt-BR.png, preview_en-US.png...
+        for (const l of Object.keys(json.i18n || {})) need(`${d}/${base}_${l}${ext}`, `localized preview ${l} of secondary-widget for target ${name}`);
       }
     }
     if (!target.platforms || !target.platforms.length) problems.push(`app.json: target ${name} has no platforms`);
