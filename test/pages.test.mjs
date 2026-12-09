@@ -731,14 +731,22 @@ test('dashboard: tocar no fundo ou no ícone do cartão abre o cartão (remédio
     return [Z.widgets.find((w) => w.type === 'FILL_RECT' && w.props.x === 50 && w.props.y === y),
       imgs(Z).find((w) => w.props.y === y + 12)]
   }
-  for (const w of card('dash.meds')) { w.props.on_CLICK_UP(); assert.deepEqual(last(), { url: 'page/list', params: '{"key":"meds"}' }) }
-  for (const w of card('dash.oral')) { w.props.on_CLICK_UP(); assert.deepEqual(last(), { url: 'page/oral-care' }) }
+  const realNow = Date.now
+  let now = 1000
+  Date.now = () => now
+  const nextTap = () => { now += 400 }
+  for (const w of card('dash.meds')) { nextTap(); w.props.on_CLICK_UP(); assert.deepEqual(last(), { url: 'page/list', params: '{"key":"meds"}' }) }
+  for (const w of card('dash.oral')) { nextTap(); w.props.on_CLICK_UP(); assert.deepEqual(last(), { url: 'page/oral-care' }) }
   let syncs = 0
   page.sync = () => { syncs++ }
   const [bg, icon] = card('dash.sync (')
   assert.equal(icon.props.src, 'icons/sync.png')
-  bg.props.on_CLICK_UP(); icon.props.on_CLICK_UP(); tap(Z, 'dash.sync (')
+  nextTap(); bg.props.on_CLICK_UP(); nextTap(); icon.props.on_CLICK_UP(); nextTap(); tap(Z, 'dash.sync (')
   assert.equal(syncs, 3)
+  // propagação do firmware: ícone + fundo no mesmo toque (<300 ms) conta uma vez só
+  nextTap(); icon.props.on_CLICK_UP(); now += 50; bg.props.on_CLICK_UP()
+  assert.equal(syncs, 4)
+  Date.now = realNow
 })
 
 test('dashboard sem cache: logo no centro abaixo do cabeçalho e botão Sincronizar na cor da marca', async () => {

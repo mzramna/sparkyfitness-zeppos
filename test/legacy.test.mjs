@@ -79,7 +79,12 @@ test('legacy: tocar no fundo ou no ícone do cartão abre o cartão (remédios) 
       Z.widgets.find((w) => w.type === 'IMG' && w.props.y === y + 12)]
   }
   const pushes = () => Z.calls.filter((c) => c[0] === 'push').map((c) => c[1])
+  const realNow = Date.now
+  let now = 1000
+  Date.now = () => now
+  const nextTap = () => { now += 400 }
   for (const w of card('Remédios:')) {
+    nextTap()
     w.props.on_CLICK_UP()
     assert.equal(pushes().at(-1).url, 'page/list')
     assert.equal(pushes().at(-1).param, '{"key":"meds"}')
@@ -88,8 +93,11 @@ test('legacy: tocar no fundo ou no ícone do cartão abre o cartão (remédios) 
   Z.page.sync = () => { syncs++ }
   const [bg, icon] = card('Sincronizar (')
   assert.equal(icon.props.src, 'icons/sync.png')
-  bg.props.on_CLICK_UP(); icon.props.on_CLICK_UP(); tap(Z, 'Sincronizar (')
+  nextTap(); bg.props.on_CLICK_UP(); nextTap(); icon.props.on_CLICK_UP(); nextTap(); tap(Z, 'Sincronizar (')
   assert.equal(syncs, 3)
+  nextTap(); icon.props.on_CLICK_UP(); now += 50; bg.props.on_CLICK_UP()
+  assert.equal(syncs, 4)
+  Date.now = realNow
 })
 
 test('legacy: deslize à direita na 1ª página volta pelo sistema; coroa tem trava', async () => {
