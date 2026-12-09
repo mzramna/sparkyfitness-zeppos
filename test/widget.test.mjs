@@ -88,3 +88,38 @@ test('onResume relê o cache do dia e onDestroy apaga os widgets', async () => {
   r.w.onDestroy()
   assert.equal(r.Z.widgets.length, 0)
 })
+
+// Regressão da fila: o cache do dia já contém os pendentes (addWater/markDone gravam na hora),
+// então o widget não pode aplicar a fila de novo (contaria em dobro).
+test('água registrada offline (cache + fila) aparece no widget uma vez, sem dupla contagem', async () => {
+  const Z = reset()
+  const Q = await import('../utils/queue.js')
+  const D = fixture()
+  Q.saveDay(D)
+  const c = { id: 'c1', name: 'Copo', volume_ml: 250 }
+  Q.saveCatalog({ containers: [c] })
+  Q.addWater(c, 1, D.date)
+  assert.equal(Q.load().length, 1)
+  await load('secondary-widget/index.js')
+  Z.widget.build()
+  const t = texts(Z)
+  assert.ok(t.includes('750/2000 ml'), t.join(' | '))
+  assert.ok(!t.includes('1000/2000 ml'))
+})
+
+test('dose tomada offline (markDone + push meds) sai do widget e mostra a próxima', async () => {
+  const Z = reset()
+  const Q = await import('../utils/queue.js')
+  const D = fixture()
+  D.doses.push({ medication_id: 'm3', schedule_id: 's3', scheduled_for: '2026-10-24T22:00:00.000Z', label: 'Omega', dose_amount: 1, dose_unit: 'cp', done: false })
+  Q.saveDay(D)
+  const dose = D.doses[1]
+  Q.markDone(dose, D.date)
+  Q.push('meds', { medication_id: dose.medication_id, status: 'taken', schedule_id: dose.schedule_id, scheduled_for: dose.scheduled_for, dose_amount: dose.dose_amount, dose_unit: dose.dose_unit }, D.date)
+  assert.equal(Q.load().length, 1)
+  await load('secondary-widget/index.js')
+  Z.widget.build()
+  const next = texts(Z).find((x) => x.startsWith('dash.meds: '))
+  assert.ok(next && next.includes('Omega'), next)
+  assert.ok(!next.includes('Vitamina D'), next)
+})
