@@ -1,6 +1,6 @@
 # Plano — Toque no ícone/margem do cartão abre o cartão
 
-**Status: planejado**
+**Status: implementado (pendente de validação no relógio)**
 **Branch:** `fix/card-icon-tap`
 **Origem:** relato do usuário após teste no relógio: "o atalho não funciona direito".
 O usuário **não confirmou** qual atalho falhou; este plano cobre a hipótese mais provável
