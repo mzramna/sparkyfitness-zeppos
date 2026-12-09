@@ -723,6 +723,24 @@ test('dashboard: logo só nas telas vazias, um ícone por cartão, água e sincr
   assert.ok(icon && icon.props.x < meds.props.x)
 })
 
+test('dashboard: tocar no fundo ou no ícone do cartão abre o cartão (remédios, cuidado bucal) e sincroniza', async () => {
+  const { Z, page } = await open('page/index.js', { days: [fixture()] })
+  const last = () => pushes(Z).at(-1)
+  const card = (prefix) => {
+    const y = Z.widgets.find((w) => String(w.props.text).startsWith(prefix)).props.y
+    return [Z.widgets.find((w) => w.type === 'FILL_RECT' && w.props.x === 50 && w.props.y === y),
+      imgs(Z).find((w) => w.props.y === y + 12)]
+  }
+  for (const w of card('dash.meds')) { w.props.on_CLICK_UP(); assert.deepEqual(last(), { url: 'page/list', params: '{"key":"meds"}' }) }
+  for (const w of card('dash.oral')) { w.props.on_CLICK_UP(); assert.deepEqual(last(), { url: 'page/oral-care' }) }
+  let syncs = 0
+  page.sync = () => { syncs++ }
+  const [bg, icon] = card('dash.sync (')
+  assert.equal(icon.props.src, 'icons/sync.png')
+  bg.props.on_CLICK_UP(); icon.props.on_CLICK_UP(); tap(Z, 'dash.sync (')
+  assert.equal(syncs, 3)
+})
+
 test('dashboard sem cache: logo no centro abaixo do cabeçalho e botão Sincronizar na cor da marca', async () => {
   const { Z } = await open('page/index.js')
   assert.ok(imgs(Z).some((w) => w.props.src === 'logo.png' && w.props.x === 180 && w.props.y === 136))

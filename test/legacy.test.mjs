@@ -67,6 +67,31 @@ test('legacy: build do dashboard não reagenda alarmes nem soma água pela coroa
   assert.equal(Z.gesture, null)
 })
 
+test('legacy: tocar no fundo ou no ícone do cartão abre o cartão (remédios) e sincroniza', async () => {
+  const Z = reset()
+  legacyGlobals(Z)
+  files.set('today.json', JSON.stringify(fixture()))
+  await load('legacy/page/index.js')
+  Z.page.build()
+  const card = (prefix) => {
+    const y = Z.widgets.find((w) => String(w.props.text).startsWith(prefix)).props.y
+    return [Z.widgets.find((w) => w.type === 'FILL_RECT' && w.props.x === 50 && w.props.y === y),
+      Z.widgets.find((w) => w.type === 'IMG' && w.props.y === y + 12)]
+  }
+  const pushes = () => Z.calls.filter((c) => c[0] === 'push').map((c) => c[1])
+  for (const w of card('Remédios:')) {
+    w.props.on_CLICK_UP()
+    assert.equal(pushes().at(-1).url, 'page/list')
+    assert.equal(pushes().at(-1).param, '{"key":"meds"}')
+  }
+  let syncs = 0
+  Z.page.sync = () => { syncs++ }
+  const [bg, icon] = card('Sincronizar (')
+  assert.equal(icon.props.src, 'icons/sync.png')
+  bg.props.on_CLICK_UP(); icon.props.on_CLICK_UP(); tap(Z, 'Sincronizar (')
+  assert.equal(syncs, 3)
+})
+
 test('legacy: deslize à direita na 1ª página volta pelo sistema; coroa tem trava', async () => {
   const Z = reset()
   legacyGlobals(Z)
