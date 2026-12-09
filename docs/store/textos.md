@@ -13,7 +13,7 @@ Fonte: `README.md` e a `description` do `app.template.json`. Revisar antes de en
 | Nome do app | `SparkyFitness` | Sugerido (mesmo nome do app no console, passo do guia) |
 | `appId` | `<PREENCHER: appId do console Zepp>` | Pendência do usuário (ver `docs/publicacao-loja.md`) |
 | Países/regiões | `<PREENCHER: países/regiões>` | Pendência do usuário |
-| Categoria | "Health & Fitness" (sugerida) | **NÃO verificado**: nome exato da categoria no console Zepp não foi conferido |
+| Categoria | `<PREENCHER: categoria no console>` | Pendência do usuário; sugestão "Health & Fitness" (**NÃO verificado**: nome exato da categoria no console Zepp não foi conferido) |
 | Política de privacidade (URL) | `<PREENCHER: URL pública da política de privacidade>` | Pendência do usuário |
 
 ## Português (PT-BR)
