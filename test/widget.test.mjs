@@ -123,3 +123,27 @@ test('dose tomada offline (markDone + push meds) sai do widget e mostra a próxi
   assert.ok(next && next.includes('Omega'), next)
   assert.ok(!next.includes('Vitamina D'), next)
 })
+
+// Geometria: o círculo de 480 px tem r = 240 no centro (240, 240); cada canto de um elemento deve
+// ficar a ≤ 232 px do centro (folga mínima de 8 px contra o recorte).
+const R_MAX = 232
+const corners = (p) => [[p.x, p.y], [p.x + p.w, p.y], [p.x, p.y + p.h], [p.x + p.w, p.y + p.h]]
+const insideCircle = (p) => corners(p).every(([x, y]) => Math.hypot(x - 240, y - 240) <= R_MAX)
+
+test('botão Abrir app cabe no círculo 480, com e sem dia', async () => {
+  for (const day of [fixture(), undefined]) {
+    const { Z } = await open(day)
+    const btn = Z.widgets.find((w) => w.type === 'BUTTON')
+    assert.ok(btn, 'botão existe')
+    assert.ok(insideCircle(btn.props), JSON.stringify(btn.props))
+  }
+})
+
+test('linha da dose cabe no círculo 480 com w ≤ 340 e reticências', async () => {
+  const { Z } = await open(fixture())
+  const dose = Z.widgets.find((w) => w.type === 'TEXT' && String(w.props.text).startsWith('dash.meds: '))
+  assert.ok(dose, 'linha da dose existe')
+  assert.ok(insideCircle(dose.props), JSON.stringify(dose.props))
+  assert.ok(dose.props.w <= 340, String(dose.props.w))
+  assert.equal(dose.props.text_style, 'ELLIPSIS')
+})
