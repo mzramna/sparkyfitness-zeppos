@@ -12,7 +12,7 @@ Leia também `HANDOFF.md` (estado atual), `CONTRACT.md` (contrato relógio↔cel
 ## Planos (obrigatório)
 1. Escolha **um** item de `docs/plans/README.md` (lacunas) ou crie um plano novo.
 2. Escreva `docs/plans/<slug>.md` **antes** do código: problema, contrato de dados, passos, testes e o que só pode ser validado no relógio.
-3. Implemente apenas essa feature na branch `feat/<slug>`; ideia extra vira outro plano, não entra no diff.
+3. Implemente apenas essa feature na branch `<tipo>/<slug>` (`feat`, `fix` ou `docs`); ideia extra vira outro plano, não entra no diff.
 4. Atualize o status na tabela de `docs/plans/README.md` quando o plano for implementado ou cancelado.
 5. `legacy/` (API 1.0) entra no mesmo plano sempre que possível; se não der, o plano diz por quê.
 

@@ -4,12 +4,12 @@ Cada trabalho novo deste repositório segue a regra: **um plano, uma feature, um
 Nenhuma branch acumula duas features. Branches diferentes podem andar em paralelo, cada uma
 no seu git worktree e isoladas até o merge (ver "Fluxo de trabalho" no `CLAUDE.md`); cada uma
 só fecha com CI verde e merge feito. O plano é escrito antes do código e mora na própria branch, em
-`docs/plans/<slug>.md`, com o mesmo `<slug>` da branch `feat/<slug>`.
+`docs/plans/<slug>.md`, com o mesmo `<slug>` da branch `<tipo>/<slug>` (`feat`, `fix` ou `docs`).
 
 ## Como funciona
 
 1. Escolha **um** item da tabela de lacunas abaixo (ou abra um item novo).
-2. Crie a branch `feat/<slug>` num worktree próprio, a partir de `origin/main`, e escreva
+2. Crie a branch `<tipo>/<slug>` num worktree próprio, a partir de `origin/main`, e escreva
    `docs/plans/<slug>.md` com: problema, contrato de dados, passos, testes e o que só pode
    ser validado no relógio.
 3. Implemente **somente** aquela feature. Se aparecer outra ideia no caminho, ela vira um
