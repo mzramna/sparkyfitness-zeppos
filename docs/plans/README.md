@@ -4,7 +4,7 @@ Cada feature nova (`feat/`) deste repositório segue a regra: **um plano, uma fe
 Nenhuma branch acumula duas features. Branches diferentes podem andar em paralelo, cada uma
 no seu git worktree e isoladas até o merge (ver "Fluxo de trabalho" no `CLAUDE.md`); cada uma
 só fecha com CI verde e merge feito. O plano é escrito antes do código e mora na própria branch, em
-`docs/plans/<slug>.md`, com o mesmo `<slug>` da branch `feat/<slug>`. Branches `fix/` e `docs/` não têm plano (planos de `fix/` anteriores a esta regra continuam na tabela) (o handoff em `docs/handoff/<slug>.md` basta).
+`docs/plans/<slug>.md`, com o mesmo `<slug>` da branch `feat/<slug>`. Branches `fix/` e `docs/` não têm plano: o handoff em `docs/handoff/<slug>.md` basta (planos de `fix/` anteriores a esta regra continuam valendo nas suas branches).
 
 ## Como funciona
 
@@ -19,7 +19,7 @@ só fecha com CI verde e merge feito. O plano é escrito antes do código e mora
 
 Um plano pode ser **cancelado**: marque `Status: cancelado` e o motivo, sem implementar.
 
-Cada plano (`feat/`; os `fix/` anteriores a esta regra também) existe apenas na branch do seu trabalho (`docs/plans/<slug>.md`), por isso a
+Cada plano (`docs/plans/<slug>.md`) nasce na branch do seu trabalho e chega à `main` no merge, por isso a
 tabela abaixo cita o arquivo pelo nome — os planos ainda não abertos não existem na `main`.
 
 ## Estado

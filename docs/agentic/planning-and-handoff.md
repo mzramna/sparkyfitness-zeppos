@@ -19,7 +19,7 @@ Este documento orienta agentes de inteligência artificial sobre diretivas de de
 
 3. **Cobertura de Código Sem Diluição**:
    - `test/helpers.mjs` utiliza um cache de módulo singleton (`loadOnce`) para evitar recargas artificiais (`?r=N`) que diluem a contagem total de cobertura do Node.js.
-   - A cobertura de linhas e funções deve cumprir o mínimo de `scripts/test.mjs`: >= 90% de linhas e >= 80% de branches.
+   - A cobertura por arquivo (linhas e branches) deve cumprir o mínimo de `scripts/test.mjs`: >= 90% de linhas e >= 80% de branches.
 
 ---
 

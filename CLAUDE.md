@@ -15,8 +15,8 @@ Branches `fix/` e `docs/` **não** precisam de plano: o handoff da branch (`docs
 Em `feat/`:
 
 1. Escolha **um** item de `docs/plans/README.md` (lacunas) ou crie um plano novo.
-2. Em `feat/`, escreva `docs/plans/<slug>.md` **antes** do código: problema, contrato de dados, passos, testes e o que só pode ser validado no relógio.
-3. Implemente apenas essa feature na branch `<tipo>/<slug>`; ideia extra vira outro plano, não entra no diff.
+2. Escreva `docs/plans/<slug>.md` **antes** do código: problema, contrato de dados, passos, testes e o que só pode ser validado no relógio.
+3. Implemente apenas essa feature na branch `feat/<slug>`; ideia extra vira outro plano, não entra no diff.
 4. Atualize o status na tabela de `docs/plans/README.md` quando o plano for implementado ou cancelado.
 5. `legacy/` (API 1.0) entra no mesmo plano sempre que possível; se não der, o plano diz por quê.
 
@@ -45,9 +45,9 @@ Em `feat/`:
 - Workflows de branches diferentes podem rodar em paralelo, mas só se encontram na `main`, via PR.
 
 ### Subagentes (todas as etapas são feitas por subagentes)
-Ative o advisor Opus na sessão (`/advisor opus`, ou `advisorModel: "opus"` nas settings do usuário, ou `claude --advisor opus`); os subagentes o herdam quando o pareamento permitir (advisor no mesmo nível ou acima do modelo do agente; Haiku 4.5 não atua como advisor). Não há campo de advisor por subagente (não verificado em toda a doc de subagentes). O recurso é experimental e cada consulta gasta tokens do modelo advisor (https://code.claude.com/docs/en/advisor.md).
+Ative o advisor Opus na sessão (`/advisor opus`, ou `advisorModel: "opus"` nas settings do usuário, ou `claude --advisor opus`); os subagentes o herdam quando o pareamento permitir (advisor no mesmo nível ou acima do modelo do agente; Haiku 4.5 não atua como advisor). Segundo a doc, o advisor Opus não é aplicado quando o modelo principal é Fable. O recurso é experimental e cada consulta gasta tokens do modelo advisor (https://code.claude.com/docs/en/advisor.md).
 
-**Premissa padrão de todo subagente (qualquer modelo, qualquer etapa):** seguir a skill `karpathy-guidelines` (pensar antes de codar e explicitar premissas, simplicidade, mudanças cirúrgicas, critérios de sucesso verificáveis). Todo prompt de subagente deve mandar carregá-la (`Skill` → `karpathy-guidelines`).
+**Premissa padrão de todo subagente (qualquer modelo, qualquer etapa):** seguir a skill `andrej-karpathy-skills:karpathy-guidelines` (pensar antes de codar e explicitar premissas, simplicidade, mudanças cirúrgicas, critérios de sucesso verificáveis). Todo prompt de subagente deve mandar carregá-la (`Skill` → `andrej-karpathy-skills:karpathy-guidelines`; o nome curto é ambíguo nesta instalação).
 
 Modelo por tipo de trabalho:
 
