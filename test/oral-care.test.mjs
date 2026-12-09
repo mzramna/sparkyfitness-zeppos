@@ -146,17 +146,28 @@ test('oral care: toque de 3 s para e vibra; soltar antes cancela', async () => {
   tap(Z, 'oral.record')
   assert.equal(Z.vibrations.length, 1)
   const pauseBtn = Z.widgets.find((w) => w.props.text === 'oral.pause')
+  const rect = Z.widgets.find((w) => w.type === 'FILL_RECT' && w.props.y === 310)
+  assert.ok(rect && pauseBtn.props.on_CLICK_DOWN && rect.props.on_CLICK_UP)
+  assert.equal(pauseBtn.props.click_func, undefined)
+  // toque curto (DOWN + UP): pausa uma vez
   pauseBtn.props.on_CLICK_DOWN()
   assert.equal(timeouts.size, 1)
-  // soltar antes: cancela, não para
   pauseBtn.props.on_CLICK_UP()
   assert.equal(timeouts.size, 0)
-  assert.ok(texts(Z).includes('oral.pause'))
-  // segurar 3 s: para
-  pauseBtn.props.on_CLICK_DOWN()
+  assert.ok(!texts(Z).includes('oral.pause') && texts(Z).includes('oral.resume'))
+  tap(Z, 'oral.resume')
+  // UP sem DOWN também pausa
+  tap(Z, 'oral.pause')
+  assert.ok(texts(Z).includes('oral.resume'))
+  tap(Z, 'oral.resume')
+  // segurar 3 s: para e vibra; o UP depois não muda nada
+  const p2 = Z.widgets.find((w) => w.props.text === 'oral.pause')
+  p2.props.on_CLICK_DOWN()
   runTimeouts()
   assert.ok(texts(Z).includes('oral.extras'))
   assert.equal(Z.vibrations.length, 2)
+  p2.props.on_CLICK_UP()
+  assert.ok(texts(Z).includes('oral.extras'))
   assert.equal(timers.size, 0)
 })
 

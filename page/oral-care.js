@@ -99,11 +99,15 @@ Page({
   renderTimer() {
     this.timeTxt = this.text(this.running ? 192 : 72, { h: 96, text: clock(this.seconds()), text_size: 72, color: theme.water })
     if (this.running) {
-      const pauseBtn = this.add(hmUI.widget.BUTTON, { x: 140, y: 310, w: 200, h: 80, radius: theme.radius,
-        text: t('oral.pause'), text_size: 26, color: theme.text, normal_color: theme.brand, press_color: theme.track,
-        click_func: () => this.pause() })
-      pauseBtn.addEventListener(hmUI.event.CLICK_DOWN, () => this.holdStart())
-      pauseBtn.addEventListener(hmUI.event.CLICK_UP, () => this.holdCancel())
+      // FILL_RECT + TEXT (BUTTON só documenta click_func/longpress): toque curto pausa, segurar 3 s para.
+      const area = { x: 140, y: 310, w: 200, h: 80 }
+      const rect = this.add(hmUI.widget.FILL_RECT, { ...area, radius: theme.radius, color: theme.brand })
+      const label = this.add(hmUI.widget.TEXT, { ...area, text: t('oral.pause'), text_size: 26, color: theme.text,
+        align_h: hmUI.align.CENTER_H, align_v: hmUI.align.CENTER_V })
+      for (const w of [rect, label]) {
+        w.addEventListener(hmUI.event.CLICK_DOWN, () => this.holdStart())
+        w.addEventListener(hmUI.event.CLICK_UP, () => this.release())
+      }
       this.text(398, { x: 90, w: 300, h: 30, text: t('oral.hold'), text_size: 18, color: theme.muted })
     } else {
       this.add(hmUI.widget.BUTTON, { x: 60, y: 310, w: 150, h: 80, radius: theme.radius,
@@ -127,6 +131,11 @@ Page({
   holdStart() {
     this.holdCancel()
     this.hold = setTimeout(() => { this.hold = null; if (this.running && this.screen === 'timer') this.stop() }, HOLD_MS)
+  },
+  release() {
+    if (!this.running || this.screen !== 'timer') return
+    this.holdCancel()
+    this.pause()
   },
   holdCancel() { if (this.hold) clearTimeout(this.hold); this.hold = null },
   pause() {
