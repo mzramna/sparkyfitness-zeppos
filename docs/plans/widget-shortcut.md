@@ -3,7 +3,7 @@
 **Status: implementado (validação no relógio pendente)**. O botão do cuidado bucal foi descartado por decisão do usuário.
 **Branch:** `fix/widget-shortcut` (base: `main`)
 **Origem:** relato do usuário após testar no relógio — "o atalho não funciona direito" (sem
-detalhe). Base: `docs/plans/watch-widget.md` (widget atual, `secondary-widget/index.js`).
+detalhe; ver Decisões do usuário, item 3: o relato era o ícone do cartão, PR #24, e este plano é só endurecimento do widget). Base: `docs/plans/watch-widget.md` (widget atual, `secondary-widget/index.js`).
 
 ## Problema
 
