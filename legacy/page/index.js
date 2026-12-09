@@ -47,8 +47,11 @@ Page({
       })
     }
     const card = (y, label, src, click, color = theme.card) => {
-      hmUI.createWidget(hmUI.widget.FILL_RECT, { x: 50, y, w: 380, h: 64, radius: theme.radius, color })
-      hmUI.createWidget(hmUI.widget.IMG, { x: 66, y: y + 12, src })
+      const bg = hmUI.createWidget(hmUI.widget.FILL_RECT, { x: 50, y, w: 380, h: 64, radius: theme.radius, color })
+      const icon = hmUI.createWidget(hmUI.widget.IMG, { x: 66, y: y + 12, src })
+      // Fundo e ícone também disparam o clique (o BUTTON começa em x=110); CLICK_UP por causa da rolagem.
+      bg.addEventListener?.(hmUI.event.CLICK_UP, click)
+      icon.addEventListener?.(hmUI.event.CLICK_UP, click)
       return btn(y, label, color, click, { x: 110, w: 320 })
     }
     const syncLabel = (n) => `${t('dash.sync')} (${n})`
