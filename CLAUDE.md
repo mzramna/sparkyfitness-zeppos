@@ -72,6 +72,7 @@ Todos os subagentes rodam com **Opus como advisor**. Modelo por tipo de trabalho
 ```bash
 npm test                    # = node scripts/test.mjs (node --test + cobertura)
 node scripts/build.js --api all
+node scripts/build.js --api all --verify   # = npm run verify; rodar antes de abrir o PR
 ```
 
 ## Convenções
