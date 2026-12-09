@@ -53,7 +53,9 @@ Por idioma o console pede nome, perfil (resumo), detalhes e imagem de prévia (d
 ## 7. Privacidade e permissões
 O console pede declaração de privacidade (como coleta, usa e compartilha dados do usuário e do aparelho), permissões chamadas (marcar cada uma ou "None") e se inclui SDK (distribute).
 
-Permissões do pacote moderno (`build.config.js` `MODERN_PERMISSIONS`): `data:os.device.info`, `device:os.local_storage`, `data:user.hd.step`, `data:user.hd.calorie`, `data:user.hd.heart_rate`, `data:user.hd.sleep`, `device:os.alarm`, `device:os.notification`, `device:os.bg_service`. O `legacy/app.json` declara `permissions: []`.
+Permissões do pacote moderno (`build.config.js` `MODERN_PERMISSIONS`): `data:os.device.info`, `device:os.local_storage`, `data:user.hd.step`, `data:user.hd.calorie`, `data:user.hd.heart_rate`, `data:user.hd.sleep`, `device:os.alarm`, `device:os.notification`, `device:os.bg_service`. O `legacy/app.json` declara `permissions: []`. Os nomes das caixas de "permissões chamadas" no console e como mapeiam para essas strings: **NÃO verificado**; marque conforme o que o console listar.
+
+Atenção: `utils/sensors.js` também lê SpO2 (`BloodOxygen`), estresse (`Stress`) e distância (`Distance`), mas `MODERN_PERMISSIONS` não declara permissão para eles. Se esses sensores exigem permissão própria: **NÃO verificado**. Conferir antes de enviar; a correção, se houver, é código e vai em branch própria.
 
 Dados que a política deve citar (roteiro, não texto jurídico): passos, calorias, FC, sono, SpO2, estresse, distância, água, remédios, ciclo menstrual, humor, sintomas, alimentação, peso, glicemia, cuidado bucal. Vão **somente** ao servidor SparkyFitness configurado pelo próprio usuário (via celular/BLE ou Wi-Fi direto); a API key fica no app Zepp; nenhum dado vai a terceiros.
 A política precisa de URL pública: `<PREENCHER: URL da política de privacidade>`.
