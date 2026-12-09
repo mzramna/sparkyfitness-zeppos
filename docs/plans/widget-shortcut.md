@@ -1,4 +1,4 @@
-# Plano — Correção do atalho no mostrador (widget)
+# Plano — Endurecimento do widget do mostrador (layout e fila)
 
 **Status: implementado (validação no relógio pendente)**. O botão do cuidado bucal foi descartado por decisão do usuário.
 **Branch:** `fix/widget-shortcut` (base: `main`)
