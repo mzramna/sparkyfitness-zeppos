@@ -47,6 +47,8 @@ Page({
   },
   // Deslizar à direita: histórico volta ao menu; timer só pausa e avisa (não descarta a sessão).
   onSwipe(e) {
+    // Deslize que começou no Pausar não pode deixar o timer de 3 s armado (o CLICK_UP não chega).
+    this.holdCancel()
     if (e !== GESTURE_RIGHT) return false
     if (this.screen === 'history') { this.open('menu'); return true }
     if (this.screen === 'timer') { this.pause(); showToast({ content: t('oral.finishFirst') }); return true }

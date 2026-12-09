@@ -295,6 +295,12 @@ test('oral care: gesto de voltar por tela e offGesture no onDestroy', async () =
   assert.equal(swipe(4), true)
   assert.equal(page.screen, 'menu')
   tap(Z, 'oral.record')
+  // deslize para cima que começou no Pausar: desarma o timer de 3 s e continua rodando
+  Z.widgets.find((w) => w.props.text === 'oral.pause').props.on_CLICK_DOWN()
+  assert.equal(timeouts.size, 1)
+  assert.equal(swipe(1), false)
+  assert.equal(timeouts.size, 0)
+  assert.equal(page.running, true)
   assert.equal(swipe(4), true)
   assert.equal(page.running, false)
   assert.equal(page.screen, 'timer')
