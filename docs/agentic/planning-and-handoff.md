@@ -11,8 +11,8 @@ Este documento orienta agentes de inteligência artificial sobre diretivas de de
    - CI (`ci/test` e `ci/build`) deve permanecer 100% verde antes de qualquer solicitação de merge.
 
 2. **UMA FEATURE POR BRANCH — DIRETIVA OBRIGATÓRIA**:
-   - Cada branch `<tipo>/<slug>` contém **um** plano (`docs/plans/<slug>.md`) e **uma** feature. Nunca duas.
-   - O plano é escrito **antes** do código e inclui: problema, origem no SparkyFitness (versão/PR), contrato de dados, passos, testes e o que só pode ser validado no relógio.
+   - Cada branch contém **uma** feature. Nunca duas. Branches `feat/<slug>` têm **um** plano (`docs/plans/<slug>.md`); `fix/` e `docs/` não precisam de plano (o handoff basta).
+   - Em `feat/`, o plano é escrito **antes** do código e inclui: problema, origem no SparkyFitness (versão/PR), contrato de dados, passos, testes e o que só pode ser validado no relógio.
    - Branches podem andar em paralelo, cada uma no seu worktree e isoladas até o merge; cada uma só fecha com CI verde + merge. Ideia que surgir no meio do caminho vira outro plano em outra branch — não entra no diff atual.
    - Plano cancelado fica no arquivo com `Status: cancelado` e o motivo; não é apagado.
    - Índice, estado e análise de lacunas: `docs/plans/README.md`.

@@ -5,14 +5,16 @@ Leia também `HANDOFF.md` (estado geral), o handoff da branch em `docs/handoff/<
 ## Regras gerais
 - Responder ao usuário em **português (PT-BR)**.
 - **Nunca** commitar em `main`: branch `feat/...`, `fix/...` ou `docs/...` + PR; pipeline `ci/test` e `ci/build` precisa passar.
-- **Uma feature por branch**: cada branch tem o plano `docs/plans/<slug>.md` e **só** aquela feature. Várias branches podem andar em paralelo, cada uma no seu worktree (ver "Fluxo de trabalho"); cada uma só termina com CI verde + merge. Ver `docs/plans/README.md`.
+- **Uma feature por branch**: cada branch tem **só** aquela feature (e, se for `feat/`, o plano `docs/plans/<slug>.md`; `fix/` e `docs/` dispensam plano — o handoff basta). Várias branches podem andar em paralelo, cada uma no seu worktree (ver "Fluxo de trabalho"); cada uma só termina com CI verde + merge. Ver `docs/plans/README.md`.
 - Features valem para **modern e `legacy/`** (API 1.0); se não der, dizer.
 - Segredos (API key) sempre mascarados na UI (`maskSecret`: só últimos 4).
 
-## Planos (obrigatório)
+## Planos (obrigatório só em branches `feat/`)
+Branches `fix/` e `docs/` **não** precisam de plano: o handoff da branch (`docs/handoff/<slug>.md`) basta.
+
 1. Escolha **um** item de `docs/plans/README.md` (lacunas) ou crie um plano novo.
-2. Escreva `docs/plans/<slug>.md` **antes** do código: problema, contrato de dados, passos, testes e o que só pode ser validado no relógio.
-3. Implemente apenas essa feature na branch `<tipo>/<slug>` (`feat`, `fix` ou `docs`); ideia extra vira outro plano, não entra no diff.
+2. Em `feat/`, escreva `docs/plans/<slug>.md` **antes** do código: problema, contrato de dados, passos, testes e o que só pode ser validado no relógio.
+3. Implemente apenas essa feature na branch `<tipo>/<slug>`; ideia extra vira outro plano, não entra no diff.
 4. Atualize o status na tabela de `docs/plans/README.md` quando o plano for implementado ou cancelado.
 5. `legacy/` (API 1.0) entra no mesmo plano sempre que possível; se não der, o plano diz por quê.
 
@@ -25,7 +27,7 @@ Leia também `HANDOFF.md` (estado geral), o handoff da branch em `docs/handoff/<
   git worktree add ../sparkyfitness-zeppos-worktrees/<slug> -b <tipo>/<slug> origin/main
   cd ../sparkyfitness-zeppos-worktrees/<slug> && npm ci
   ```
-- Cada branch tem um **handoff** em `docs/handoff/<slug>.md` (escopo, passos, pendências), criado no primeiro commit. O `HANDOFF.md` da raiz continua sendo o estado geral do projeto; o plano continua em `docs/plans/<slug>.md`.
+- Cada branch tem um **handoff** em `docs/handoff/<slug>.md` (escopo, passos, pendências), criado no primeiro commit. O `HANDOFF.md` da raiz continua sendo o estado geral do projeto; em `feat/` o plano continua em `docs/plans/<slug>.md` (`fix/` e `docs/` não têm plano).
 - O handoff da branch **não chega à `main`**: o último commit do PR só apaga `docs/handoff/<slug>.md`. Faça esse commit depois de tratar os achados do code review; se ainda entrar correção depois dele, recrie o handoff se precisar e repita a remoção no fim. O CI precisa estar verde nesse commit final.
 - Depois do merge, a partir do checkout principal:
   ```bash
@@ -34,7 +36,7 @@ Leia também `HANDOFF.md` (estado geral), o handoff da branch em `docs/handoff/<
   ```
 
 ### Um workflow por branch (isolamento)
-- Cada branch/worktree tem o **seu próprio workflow** (plano → implementação → testes → code review), com subagentes que trabalham só dentro daquele worktree.
+- Cada branch/worktree tem o **seu próprio workflow** (plano, só em `feat/` → implementação → testes → code review), com subagentes que trabalham só dentro daquele worktree.
 - O trabalho de uma branch **não influencia outra** até o merge: nada de editar, usar como base, copiar arquivos ou depender de código de outro worktree. Se uma feature precisa de outra, espere o merge dela na `main` e faça rebase sobre `origin/main`.
 - Cada worktree tem o seu `node_modules` (`npm ci`), `build/` e `dist/`; não compartilhe esses diretórios entre worktrees.
 - Workflows de branches diferentes podem rodar em paralelo, mas só se encontram na `main`, via PR.
@@ -44,7 +46,7 @@ Todos os subagentes rodam com **Opus como advisor**. Modelo por tipo de trabalho
 
 | Trabalho | Modelo |
 |---|---|
-| Plano (`docs/plans/<slug>.md`) | **Opus** |
+| Plano (`docs/plans/<slug>.md`, só `feat/`) | **Opus** |
 | Implementação leve | **Haiku** |
 | Leitura de dados e pesquisa | **Haiku** |
 | Implementação mais complexa | **Sonnet** |

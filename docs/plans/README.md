@@ -4,12 +4,12 @@ Cada trabalho novo deste repositório segue a regra: **um plano, uma feature, um
 Nenhuma branch acumula duas features. Branches diferentes podem andar em paralelo, cada uma
 no seu git worktree e isoladas até o merge (ver "Fluxo de trabalho" no `CLAUDE.md`); cada uma
 só fecha com CI verde e merge feito. O plano é escrito antes do código e mora na própria branch, em
-`docs/plans/<slug>.md`, com o mesmo `<slug>` da branch `<tipo>/<slug>` (`feat`, `fix` ou `docs`).
+`docs/plans/<slug>.md`, com o mesmo `<slug>` da branch `feat/<slug>`. Branches `fix/` e `docs/` **não** têm plano (o handoff em `docs/handoff/<slug>.md` basta).
 
 ## Como funciona
 
 1. Escolha **um** item da tabela de lacunas abaixo (ou abra um item novo).
-2. Crie a branch `<tipo>/<slug>` num worktree próprio, a partir de `origin/main`, e escreva
+2. Crie a branch `feat/<slug>` num worktree próprio, a partir de `origin/main`, e escreva
    `docs/plans/<slug>.md` com: problema, contrato de dados, passos, testes e o que só pode
    ser validado no relógio.
 3. Implemente **somente** aquela feature. Se aparecer outra ideia no caminho, ela vira um
@@ -19,7 +19,7 @@ só fecha com CI verde e merge feito. O plano é escrito antes do código e mora
 
 Um plano pode ser **cancelado**: marque `Status: cancelado` e o motivo, sem implementar.
 
-Cada plano existe apenas na branch da sua feature (`docs/plans/<slug>.md`), por isso a
+Cada plano (só de `feat/`) existe apenas na branch da sua feature (`docs/plans/<slug>.md`), por isso a
 tabela abaixo cita o arquivo pelo nome — os planos ainda não abertos não existem na `main`.
 
 ## Estado
@@ -36,7 +36,6 @@ tabela abaixo cita o arquivo pelo nome — os planos ainda não abertos não exi
 | `watch-health-metrics.md` | Todos os dados automáticos do relógio no botão Sincronizar (distância, FC, SpO₂, estresse) | `POST /api/health-data` | `feat/watch-health-metrics` | implementado |
 | `watch-widget.md` | Atalho no mostrador (widget) com resumo do dia e botão para abrir o app | v1.1 — pedido do usuário | `feat/watch-widget` | implementado |
 | `oral-care-recording.md` | Histórico + gravação de sessão (pausa, 3 s, vibração, complementos) | pedido do usuário | `feat/oral-care-recording` | implementado |
-| `fluxo-trabalho.md` | Fluxo de trabalho: worktrees, handoff por branch, subagentes e code review Opus | pedido do usuário | `docs/fluxo-trabalho` | implementado |
 
 ## Análise: planejado × implementado × novidades do SparkyFitness
 
