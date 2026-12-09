@@ -1,6 +1,6 @@
 # Plano — Correções de UI do cuidado bucal (layout redondo, toque de 3 s, gesto, tela acesa)
 
-**Status: implementado**
+**Status: implementado (pendente de validação no relógio)**
 **Branch:** `fix/oral-care-ui` (a partir da `main`)
 **Origem:** revisão de `page/oral-care.js` (feature `oral-care-recording`) contra a
 especificação original do usuário.
@@ -151,14 +151,15 @@ fila ao parar, como hoje.
 - Tecla física de voltar (`onKey`), coroa e salvar a sessão ao fechar a página.
 - Pausar automaticamente ao atingir 2 min.
 
-## Perguntas em aberto para o usuário
+## Decisões do usuário (P1–P3)
 
-- **P1**: tudo bem tirar o título "Cuidado bucal" da tela do timer (só contador +
-  botões)? Alternativa: título pequeno (size 22) em y≈24, que cabe por pouco.
-- **P2**: deslizar para voltar nos complementos deve **salvar** os marcados (como o
-  botão Salvar) ou só sair (escovação já salva, complementos perdidos)? O plano escolhe
-  "só sair".
-- **P3** (decidida): a vibração na meta **não é fixa**. É configurável no app do celular
+- **P1**: sem título "Cuidado bucal" na tela do timer (só contador + botões), como está.
+- **P2**: deslizar para voltar na tela de complementos **salva** os complementos marcados
+  (igual ao botão Salvar; a escovação já foi salva ao parar) e navega para `page/index`.
+  Nenhum marcado: devolve `false` e o sistema volta. `save()` zera `this.extras` depois de
+  gravar, então Salvar + deslize não grava duas vezes. Teste:
+  `test/oral-care.test.mjs` ("deslizar nos complementos salva os marcados uma única vez").
+- **P3**: a vibração na meta **não é fixa**. É configurável no app do celular
   (`setting/index.js`, Select "Vibrar ao atingir": Desligada / 1 / 2 (padrão) / 3 min),
   gravada como `oralGoalMinutes`, validada por `clampOralGoal` (`utils/oral-goal.js`,
   0..3, lixo → 2), repassada pelo `app-side` em `config` e lida por `page/oral-care.js` ao
@@ -167,3 +168,17 @@ fila ao parar, como hoje.
   `side` e `oral-care` (1/2/3 min, desligada, config inválida). `legacy/` não muda (sem
   página de cuidado bucal). Só no relógio: sentir a vibração na meta escolhida e que a
   nova meta vale só depois de sincronizar.
+
+## Fatos verificados e NÃO verificados
+
+- **Verificado**: o nome do reset de `pauseDropWristScreenOff` é `resetDropWristScreenOff`
+  (sem parâmetros). Fonte: `node_modules/@zeppos/device-types/dist/index.d.ts`
+  (`namespace resetDropWristScreenOff`, ~l. 2627, com exemplo
+  `import { pauseDropWristScreenOff, resetDropWristScreenOff } from '@zos/display'`).
+  Observação: os comentários de `duration: 0` nessas typings citam `resetPalmScreenOff`
+  (nome do par do palm), mas o par do drop-wrist é `resetDropWristScreenOff`. Se o
+  firmware real aceita o nome: NÃO verificado (só no relógio).
+- **NÃO verificado**: o build 390 (`st: "s"`, `build.config.js` l. 22) usa as **mesmas
+  coordenadas fixas de 480** (a página não tem layout próprio para 390). Fato: o código
+  usa x/y/w/h absolutos de 480. NÃO validado: se o sistema escala (ou se corta/estoura)
+  em 390; os testes de geometria só cobrem 480.

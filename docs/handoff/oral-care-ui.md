@@ -7,8 +7,9 @@
 Modelos: **Haiku** = passo leve/mecânico; **Sonnet** = lógica com estado/eventos;
 **Opus** = code review final. Rodar `npm test` ao fim de cada passo.
 
-Antes de começar: confirmar com o usuário P1–P3 do plano. Se não houver resposta, seguir o
-padrão do plano (sem título no timer; deslize nos complementos só sai; vibrar aos 2 min).
+Estado: passos 1–6 implementados; P1–P3 respondidas (ver plano). P2: deslizar nos
+complementos salva os marcados (feito, com teste). Falta o passo 7 (emulador/relógio,
+incluindo layout em 390 não validado) e o passo 8 (review + apagar este arquivo).
 
 ## Passo 1 — Layout redondo (Haiku)
 Arquivo: `page/oral-care.js`.

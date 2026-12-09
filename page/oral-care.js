@@ -53,13 +53,15 @@ Page({
     try { onGesture?.({ callback: (e) => this.onSwipe(e) }) } catch (e) {}
     this.render()
   },
-  // Deslizar à direita: histórico volta ao menu; timer só pausa e avisa (não descarta a sessão).
+  // Deslizar à direita: histórico volta ao menu; timer só pausa e avisa (não descarta a sessão); complementos salvam os marcados.
   onSwipe(e) {
     // Deslize que começou no Pausar não pode deixar o timer de 3 s armado (o CLICK_UP não chega).
     this.holdCancel()
     if (e !== GESTURE_RIGHT) return false
     if (this.screen === 'history') { this.open('menu'); return true }
     if (this.screen === 'timer') { this.pause(); showToast({ content: t('oral.finishFirst') }); return true }
+    // Complementos: deslizar salva os marcados como o Salvar; nenhum marcado = sistema volta.
+    if (this.screen === 'extras' && Object.values(this.extras).some(Boolean)) { this.save(); return true }
     return false
   },
   render() {
@@ -237,6 +239,7 @@ Page({
     for (const k of Object.keys(this.extras)) {
       if (this.extras[k]) addOralExtra(k, at, selectedDate())
     }
+    this.extras = {} // Salvar + deslize não gravam duas vezes
     replace({ url: 'page/index' })
   },
   onDestroy() {

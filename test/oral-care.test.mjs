@@ -334,7 +334,7 @@ test('oral care: gesto de voltar por tela e offGesture no onDestroy', async () =
   assert.ok(Z.calls.some((c) => c[0] === 'toast' && c[1] === 'oral.finishFirst'))
   assert.equal(JSON.parse(Z.storage.getItem('queue', '[]')).length, 0)
   page.screen = 'extras'
-  assert.equal(swipe(4), false)
+  assert.equal(swipe(4), false) // nenhum marcado: só sai
   page.onDestroy()
   assert.ok(Z.calls.some((c) => c[0] === 'offGesture'))
 })
@@ -371,4 +371,21 @@ test('oral-care: tela acesa no timer, liberada ao parar e ao destruir; falha do 
   page.screen = 'menu'
   page.startSession(); page.stop(); page.onDestroy()
   assert.equal(page.screen, 'extras')
+})
+
+test('oral care: deslizar nos complementos salva os marcados uma única vez', async () => {
+  timers.clear(); timeouts.clear()
+  const Z = reset()
+  const Q = await import('../utils/queue.js')
+  Q.saveDay({ ...fixture(), date: Q.todayStr(), oral: { count: 0, last_at: null, sessions: [] } })
+  await load('page/oral-care.js')
+  const page = Z.page
+  page.onInit(); page.build()
+  tap(Z, 'oral.record'); tap(Z, 'oral.pause'); tap(Z, 'oral.stop')
+  tap(Z, 'oral.floss'); tap(Z, 'oral.tongue')
+  assert.equal(Z.gesture.callback(4), true)
+  assert.deepEqual(Z.calls.find((c) => c[0] === 'replace')[1], { url: 'page/index' })
+  Z.page.save() // Salvar depois do deslize: nada novo
+  const kinds = JSON.parse(Z.storage.getItem('queue')).filter((x) => x.type === 'oral').map((x) => x.data.kind)
+  assert.deepEqual(kinds, ['brushing', 'flossing', 'tongue_cleaning'])
 })
