@@ -12,7 +12,7 @@ Regras: PT-BR, nada de commit em `main`, PR com `ci/test` e `ci/build` verdes.
 
 ### 1. Guia `docs/publicacao-loja.md` — Sonnet
 Seções, nesta ordem:
-1. Pré-requisitos (conta em <https://console.zepp.com/>, Zepp App ≥ 6.6.0 para QR, pacotes do
+1. Pré-requisitos (conta em <https://console.zepp.com/>, Zepp App para QR, pacotes do
    GitHub Release).
 2. Criar o app no console e obter o `appId` (o valor é do usuário; nunca inventar).
 3. Trocar o `appId` (resumo de D3 + procedimento para quem instalou por QR: sincronizar,
@@ -37,7 +37,7 @@ Nome (SparkyFitness), resumo (≤1 linha) e detalhes em PT-BR e EN-US, baseados 
 
 ### 3. `docs/store/icon-240.png` — Haiku
 ```bash
-python3 -I -c "from PIL import Image; Image.open('assets/common.r/icon.png').resize((240,240), Image.LANCZOS).save('docs/store/icon-240.png')"
+python3 -I -c "from PIL import Image; (lambda i: i.crop(i.getchannel('A').getbbox()).resize((240,240), Image.LANCZOS).save('docs/store/icon-240.png'))(Image.open('assets/common.r/icon.png').convert('RGBA'))"
 file docs/store/icon-240.png   # 240 x 240, RGBA
 ```
 
@@ -78,4 +78,4 @@ capturas, links válidos.
 - Script de capturas automatizado, se o usuário quiser.
 
 ### Correções da revisão
-- Guia: removidas menções ao handoff e a "6.6.0"; seção 5 com estado explícito; ícone recortado na bbox do alfa (240x240 RGBA, sem margem).
+- Guia: removidas menções ao handoff ; seção 5 com estado explícito; ícone recortado na bbox do alfa (240x240 RGBA, sem margem).

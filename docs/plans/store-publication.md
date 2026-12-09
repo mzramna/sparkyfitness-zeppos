@@ -1,4 +1,4 @@
-# Plano — Publicação na loja Zepp (guia, appId definitivo, capturas, release por tag)
+# Plano — Publicação na loja Zepp (guia de publicação, textos e ícone da loja)
 
 **Status: implementado (capturas de tela pendentes do usuário)**
 **Branch:** `feat/store-publication` (base: `main` em `38c4be6`, release v1.1.0 / código 110)
@@ -155,25 +155,14 @@ em uma URL pública (ex.: GitHub Pages ou arquivo no repositório) — decisão 
    **Haiku**.
 7. Code review do PR. **Opus**.
 
-### Passo de código isolado — outra branch `feat/app-id-single-source`
-Só depois que o usuário tiver o `appId` do console:
-- `build.config.js`: `appId: <número do console>`.
-- `scripts/build.js`: `appJson()` grava `json.app.appId = config.appId`; em `stage()` do perfil
-  `legacy`, depois da cópia, reescrever o `appId` em `app.json`, `app.js` e `utils/message.js`
-  do diretório de build (ou o `legacy` passar a ler de um único `legacy/config/app-id.js`).
-- `verifyStage()`: erro se o `appId` do `app.json` gerado ≠ `config.appId`.
-- `app.json` (raiz) e os 3 arquivos do `legacy/` também com o valor novo, para `zeus dev` direto.
-- Teste (`test/assets.test.mjs` ou novo): os 5 lugares e os 4 builds têm o mesmo `appId` que
-  `build.config.js`. Cobertura ≥90% linhas / ≥80% branches em `scripts/build.js`.
-- `version.code` 111 / `name` 1.1.1 no `app.template.json` e `legacy/app.json`.
-- Modelo: **Sonnet** (mexe no build e no legacy), review **Opus**.
-Vale para modern e `legacy/`.
+### Fora do escopo: `appId` único e `debug: false`
+O usuário disse que o `appId` definitivo e o `debug: false` serão tratados depois; plano próprio quando houver `appId`.
 
 ## Testes
 
 Esta branch não tem código de produção → sem teste novo. Verificação:
 - `npm test` e `node scripts/build.js --api all --verify` continuam verdes (nada muda nos `.zab`).
-- Conferir com `file` que `docs/store/icon-240.png` é 240×240 RGBA e as capturas 360×360 RGBA.
+- Conferir com `file` que `docs/store/icon-240.png` é 240×240 RGBA e o ícone. As capturas 360×360 RGBA ficam **pendentes do usuário** (não há como verificar aqui).
 - Os links do guia abrem (docs.zepp.com, console).
 
 ## O que só pode ser validado fora do código
@@ -195,6 +184,7 @@ Esta branch não tem código de produção → sem teste novo. Verificação:
 - [ ] Escolher países/regiões e categoria.
 - [ ] Revisar textos PT-BR/EN e capturas em `docs/store/`.
 - [ ] Gerar a release com o appId novo (tag `v1.1.1`) e conferir os 4 `.zab` anexados.
+- [ ] Resolver as permissões dos sensores (PR #28, branch `fix/sensor-permissions`) antes de enviar à loja.
 - [ ] Enviar o `.zab` (D2), marcar as permissões, "Submit for Approval".
 - [ ] Acompanhar a revisão; se reprovar, corrigir e reenviar.
 - [ ] Testar a versão da loja num relógio real e desinstalar a de QR.
