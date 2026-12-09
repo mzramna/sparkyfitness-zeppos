@@ -5,11 +5,6 @@
 
 Plano: `docs/plans/card-icon-tap.md` (leia antes). Trabalhe só nesta branch; nunca em `main`.
 
-## Pré-condição
-
-Confirmar com o usuário que o "atalho que não funciona direito" é o toque no ícone/margem
-dos cartões do dashboard. Se for outro, **parar** e marcar o plano como cancelado.
-
 ## Passos
 
 ### 1. Modern — `page/index.js` `card()` (~l.33–40) — modelo: **Haiku**

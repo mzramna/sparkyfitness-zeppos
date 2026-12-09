@@ -3,9 +3,8 @@
 **Status: implementado (pendente de validação no relógio)**
 **Branch:** `fix/card-icon-tap`
 **Origem:** relato do usuário após teste no relógio: "o atalho não funciona direito".
-O usuário **não confirmou** qual atalho falhou; este plano cobre a hipótese mais provável
-(toque no ícone dos cartões do dashboard não faz nada). Se o atalho era outro (ex.: widget
-do mostrador, `secondary-widget/`), este plano é cancelado e outro é aberto.
+**Confirmado pelo usuário:** o atalho que falhava era o **ícone do cartão do dashboard**
+(não o widget do mostrador).
 
 ## Problema
 
@@ -61,6 +60,9 @@ toda se o hardware mostrar que importa`. O hardware mostrou.
 | D. Fundo do cartão como imagem (`normal_src`/`press_src`) com ícone embutido | Uma imagem por cartão × cor × 2 estados × shapes | rejeitada |
 | **E. Mesmo layout; o `FILL_RECT` e o `IMG` do cartão recebem `addEventListener(CLICK_UP, click)`** | 2 chamadas por cartão, sem widget novo, layout e testes visuais intactos. Sem realce de toque na faixa do ícone (só o BUTTON tem `press_color`) | **escolhida** |
 
+Trava de 300 ms por cartão (fundo, ícone e botão compartilham a mesma): evita ação dupla se
+o toque propagar ícone → fundo → botão; é um risco **não visto no hardware**, só precaução.
+
 `CLICK_UP` e não `CLICK_DOWN`: o cartão está num VIEW_CONTAINER rolável e o dedo que começa
 a rolar em cima do ícone faria `CLICK_DOWN` e navegaria no meio do gesto. Se no relógio
 `CLICK_UP` também disparar ao fim de uma rolagem, o ajuste é ignorar o UP quando houve `MOVE`
@@ -100,6 +102,8 @@ Cobertura por arquivo ≥90% linhas / ≥80% branches; `npm test` e
 - Tocar no ícone e na margem esquerda abre o cartão (modern e API 1.0).
 - Rolar o dashboard começando o arrasto em cima de um ícone **não** abre o cartão.
 - O IMG por cima do FILL_RECT não bloqueia o evento (se bloquear, o listener no IMG cobre).
+- **API 1.0:** `addEventListener` pode não existir lá (por isso `?.` no `legacy`); nesse caso
+  o fix **pode não ter efeito no legacy** e o ícone continua sem reagir.
 - Se o usuário sente falta do realce de toque na faixa do ícone.
 
 ## Fora do escopo
