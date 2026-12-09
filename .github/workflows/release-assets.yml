@@ -1,0 +1,45 @@
+name: release-assets
+
+# Publica os pacotes .zab de todas as APIs no GitHub Release.
+# Roda ao empurrar uma tag v* (release novo) ou manualmente, com a tag e o ref.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag do release que recebe os pacotes (ex.: v1.1.0)"
+        required: true
+      ref:
+        description: "Commit, branch ou tag para compilar"
+        required: true
+        default: main
+
+permissions:
+  contents: write
+
+jobs:
+  assets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm i -g @zeppos/zeus-cli@1.9.3
+      - name: Pre-compilation verify (all API profiles)
+        run: npm run verify
+      - name: Build all API profiles (1.0, 3.0, 3.6, 4.0)
+        env: { CI: "1" }
+        run: npm run build:all
+      - name: Pacotes gerados
+        run: ls -la dist && test -n "$(find dist -name '*.zab' -print -quit)"
+      - name: Attach packages to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "$TAG" --generate-notes
+          gh release upload "$TAG" dist/*.zab --clobber
