@@ -125,7 +125,7 @@ test('dose tomada offline (markDone + push meds) sai do widget e mostra a próxi
   assert.ok(!next.includes('Vitamina D'), next)
 })
 
-// Geometria: o círculo de 480 px tem r = 240 no centro (240, 240); cada canto de um elemento deve
+// Geometria: o círculo de 480 px tem r = 240 no centro (240, 240); cada canto do botão e da linha da dose deve
 // ficar a ≤ 232 px do centro (folga mínima de 8 px contra o recorte).
 const R_MAX = 232
 const corners = (p) => [[p.x, p.y], [p.x + p.w, p.y], [p.x, p.y + p.h], [p.x + p.w, p.y + p.h]]

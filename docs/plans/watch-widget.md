@@ -62,7 +62,7 @@ um olhar resolve "quanto falta", "quanto bebi" e "qual a próxima dose". Um toqu
 - `legacy/` (API 1.0): SecondaryWidget exige API 2.0+; o app antigo não recebe o atalho.
 - Registrar água/dose direto no widget (o pedido é resumo + abrir o app).
 
-## Nota (correção do atalho, `docs/plans/widget-shortcut.md`)
+## Nota (por que não há `applyPending`, ver `docs/plans/widget-shortcut.md`)
 
 - Não há `applyPending` no widget: o cache de `localStorage['days']` já inclui os pendentes
   (`addWater`, `addOral`, `addWeight`, `markDone` gravam no `Day` e enfileiram). Aplicar
