@@ -12,6 +12,8 @@ Leia também `HANDOFF.md` (estado geral), o handoff da branch em `docs/handoff/<
 ## Planos (obrigatório só em branches `feat/`)
 Branches `fix/` e `docs/` **não** precisam de plano: o handoff da branch (`docs/handoff/<slug>.md`) basta.
 
+Em `feat/`:
+
 1. Escolha **um** item de `docs/plans/README.md` (lacunas) ou crie um plano novo.
 2. Em `feat/`, escreva `docs/plans/<slug>.md` **antes** do código: problema, contrato de dados, passos, testes e o que só pode ser validado no relógio.
 3. Implemente apenas essa feature na branch `<tipo>/<slug>`; ideia extra vira outro plano, não entra no diff.
@@ -42,7 +44,7 @@ Branches `fix/` e `docs/` **não** precisam de plano: o handoff da branch (`docs
 - Workflows de branches diferentes podem rodar em paralelo, mas só se encontram na `main`, via PR.
 
 ### Subagentes (todas as etapas são feitas por subagentes)
-Todos os subagentes rodam com **Opus como advisor**.
+Ative o advisor Opus na sessão (`/advisor opus`, ou `advisorModel: "opus"` nas settings do usuário, ou `claude --advisor opus`); os subagentes o herdam quando o pareamento permitir (advisor no mesmo nível ou acima do modelo do agente; Haiku 4.5 não atua como advisor). Não há campo de advisor por subagente (não verificado em toda a doc de subagentes). O recurso é experimental e cada consulta gasta tokens do modelo advisor (https://code.claude.com/docs/en/advisor.md).
 
 **Premissa padrão de todo subagente (qualquer modelo, qualquer etapa):** seguir a skill `karpathy-guidelines` (pensar antes de codar e explicitar premissas, simplicidade, mudanças cirúrgicas, critérios de sucesso verificáveis). Todo prompt de subagente deve mandar carregá-la (`Skill` → `karpathy-guidelines`).
 
