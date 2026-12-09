@@ -94,6 +94,10 @@ test('legacy: tocar no fundo ou no ícone do cartão abre o cartão (remédios) 
   assert.equal(syncs, 3)
   nextTap(); icon.props.on_CLICK_UP(); Z.clock.advance(50); bg.props.on_CLICK_UP()
   assert.equal(syncs, 4)
+  // botão + fundo no mesmo toque, nas duas ordens, também conta uma vez só
+  nextTap(); tap(Z, 'Sincronizar ('); Z.clock.advance(50); bg.props.on_CLICK_UP()
+  nextTap(); bg.props.on_CLICK_UP(); Z.clock.advance(50); tap(Z, 'Sincronizar (')
+  assert.equal(syncs, 6)
 })
 
 test('legacy: deslize à direita na 1ª página volta pelo sistema; coroa tem trava', async () => {

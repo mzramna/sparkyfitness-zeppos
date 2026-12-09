@@ -33,15 +33,15 @@ Page(BasePage({
     }
     // Cartão: ícone à esquerda num fundo da mesma cor; o botão começa em x=110 porque o texto do BUTTON é centralizado,
     // então fundo e ícone também disparam o clique (CLICK_UP: no VIEW_CONTAINER rolável, CLICK_DOWN dispararia no início do arrasto).
-    const card = (y, label, src, rawClick, color = theme.card) => {
-      // Trava: se o firmware propagar o toque do ícone/botão ao fundo, ignora o 2º clique do cartão em <300 ms (o botão só carimba).
+    const card = (y, label, src, click, color = theme.card) => {
+      // Trava: se o firmware propagar o toque do ícone/botão ao fundo, ignora o 2º clique do cartão em <300 ms, em qualquer ordem.
       let last = 0
-      const once = () => { const n = Date.now(); if (n - last >= 300) { last = n; rawClick() } }
+      const once = () => { const n = Date.now(); if (n - last >= 300) { last = n; click() } }
       const bg = c.createWidget(hmUI.widget.FILL_RECT, { x: 50, y, w: 380, h: 64, radius: theme.radius, color })
       const icon = c.createWidget(hmUI.widget.IMG, { x: 66, y: y + 12, src })
       bg.addEventListener(hmUI.event.CLICK_UP, once)
       icon.addEventListener(hmUI.event.CLICK_UP, once)
-      return btn(y, label, color, () => { last = Date.now(); rawClick() }, { x: 110, w: 320 })
+      return btn(y, label, color, once, { x: 110, w: 320 })
     }
     const syncLabel = (n) => `${t('dash.sync')} (${n})`
 

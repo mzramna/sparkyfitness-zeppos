@@ -278,10 +278,12 @@ test('sync: erro do servidor, falha do lembrete e celular desconectado', async (
   assert.ok(toasts(Z).includes('dash.error: boom'))
   const restore = failAlarms(Z)
   reply = { synced: [], day: withFuture(fixture()) }
+  Z.clock.advance(1000) // trava de 300 ms do cartão
   tap(Z, 'dash.sync ('); await tick(); await tick()
   assert.equal(replaces(Z).at(-1).url, 'page/index')
   restore()
   reply = null
+  Z.clock.advance(1000) // trava de 300 ms do cartão
   tap(Z, 'dash.sync ('); await tick(); await tick()
   assert.ok(toasts(Z).includes('dash.disconnected'))
 })
@@ -629,7 +631,8 @@ test('jejum: timer de 1 min atualiza tempo decorrido e restante, e onDestroy lim
     r.page.onDestroy()
     assert.equal(timers.has(id), false)
   } finally {
-    }
+    Date.now = realNow
+  }
 })
 
 test('jejum sem ativo não agenda timer', async () => {
@@ -742,6 +745,10 @@ test('dashboard: tocar no fundo ou no ícone do cartão abre o cartão (remédio
   // propagação do firmware: ícone + fundo no mesmo toque (<300 ms) conta uma vez só
   nextTap(); icon.props.on_CLICK_UP(); Z.clock.advance(50); bg.props.on_CLICK_UP()
   assert.equal(syncs, 4)
+  // botão + fundo no mesmo toque, nas duas ordens, também conta uma vez só
+  nextTap(); tap(Z, 'dash.sync ('); Z.clock.advance(50); bg.props.on_CLICK_UP()
+  nextTap(); bg.props.on_CLICK_UP(); Z.clock.advance(50); tap(Z, 'dash.sync (')
+  assert.equal(syncs, 6)
 })
 
 test('dashboard sem cache: logo no centro abaixo do cabeçalho e botão Sincronizar na cor da marca', async () => {
@@ -800,14 +807,17 @@ test('dashboard numa mesma carga: cabeçalho, cache, pedidos, metas zeradas, sem
   tap(Z, '+'); tap(Z, '−')
   for (const c of ['dash.meds', 'dash.cycle', 'dash.mood', 'dash.symptom', 'dash.food', 'dash.fasting']) tap(Z, c)
   page.request = async () => ({ synced: [], error: 'boom' })
+  Z.clock.advance(1000) // trava de 300 ms do cartão
   tap(Z, 'dash.sync ('); await tick(); await tick()
   assert.ok(toasts(Z).includes('dash.error: boom'))
   page.request = async () => ({ synced: [], day: withFuture(fixture()) })
   const restore = failAlarms(Z)
+  Z.clock.advance(1000) // trava de 300 ms do cartão
   tap(Z, 'dash.sync ('); await tick(); await tick()
   assert.ok(Z.calls.some((c) => c[0] === 'replace'))
   restore()
   page.request = async () => { throw new Error('ble') }
+  Z.clock.advance(1000) // trava de 300 ms do cartão
   tap(Z, 'dash.sync ('); await tick(); await tick()
   assert.ok(toasts(Z).includes('dash.disconnected'))
 
