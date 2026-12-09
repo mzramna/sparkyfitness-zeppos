@@ -38,7 +38,7 @@ Tela: 480×480, círculo de raio 240 centrado em (240, 240). Largura útil na al
 
 ## Contrato de dados
 
-**Sem mudança.** Continua `addOral(seconds, at, date)` para a escovação e
+**Fila e `Day.oral` sem mudança; o `config` ganha `oralGoalMinutes` (ver P3, `CONTRACT.md`).** Continua `addOral(seconds, at, date)` para a escovação e
 `addOralExtra(kind, at, date)` para cada complemento (`utils/queue.js` l. 80–101), com os
 mesmos itens `oral` na fila e o mesmo `Day.oral` do `CONTRACT.md`. A sessão só vai para a
 fila ao parar, como hoje.
@@ -79,7 +79,7 @@ fila ao parar, como hoje.
    - `GESTURE_RIGHT` em `history` → `open('menu')`, `return true`;
    - `GESTURE_RIGHT` em `timer` → pausa se estiver rodando, `showToast(t('oral.finishFirst'))`,
      `return true` (não descarta a sessão);
-   - qualquer outro caso (`menu`, `extras`) → `return false` (sistema volta; em `extras`
+   - qualquer outro caso (`menu`, `extras`) → `return false` (substituído por P2; sistema volta; em `extras`
      a escovação já está na fila — ver P2).
    - `onDestroy` chama `offGesture?.()`. Envolver em `try`, como o index.
 4. **Tela acesa durante o timer** (`@zos/display`, API ≥ 2.0/2.1; o modern é ≥ 3.0):
@@ -91,7 +91,7 @@ fila ao parar, como hoje.
      e https://docs.zepp.com/docs/reference/device-app-api/newAPI/display/pauseDropWristScreenOff/
      (a página do `pause...` cita `resetPalmScreenOff` para `duration: 0`; o par correto
      `resetDropWristScreenOff` deve ser confirmado na doc antes de codar).
-5. **Meta de 2 min**: no tick do `setInterval`, quando `seconds() >= GOAL_SECONDS` pela
+5. **Meta de 2 min** (substituído por P3: meta configurável via `oralGoalMinutes`): no tick do `setInterval`, quando `seconds() >= GOAL_SECONDS` pela
    primeira vez na sessão (`this.goalHit`), `vibe(VIBRATOR_SCENE_SHORT_MIDDLE)`. Não para
    a sessão (ver P3).
 6. **i18n**: chave nova `oral.finishFirst` em `page/i18n/pt-BR.po` ("Pare a sessão para
@@ -115,12 +115,12 @@ fila ao parar, como hoje.
 - Continuar/Parar: mesmo `y` do Pausar; `x` esquerdo de um = 480 − (x + w) do outro.
 - Toque curto (DOWN + UP) pausa uma vez; DOWN + 3 s para, vibra, e o UP depois não faz nada;
   UP sem DOWN (firmware não entrega DOWN) ainda pausa.
-- Gesto: direita no histórico volta ao menu (`true`); no timer pausa, mostra toast e
+- (substituído por P2) Gesto: direita no histórico volta ao menu (`true`); no timer pausa, mostra toast e
   devolve `true`, fila continua vazia; no menu/complementos devolve `false`;
   `onDestroy` chama `offGesture`.
 - Tela: `startSession` chama as duas funções de manter acesa; `stop` e `onDestroy`
   chamam os resets; exceção no fake não quebra a página.
-- Meta: tick em 119 s não vibra; em 120 s vibra uma vez; tick em 121 s não vibra de novo.
+- (substituído por P3) Meta: tick em 119 s não vibra; em 120 s vibra uma vez; tick em 121 s não vibra de novo.
 - Os testes atuais que conferem `y 70/190` mudam para os valores novos; os de fila e
   complementos ficam como estão (contrato igual).
 - Cobertura do arquivo ≥90% linhas / ≥80% branches (`npm test`).

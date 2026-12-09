@@ -164,7 +164,7 @@ test('oral care: sessão completa com pausa, continuar, parar e complementos', a
   }
 })
 
-test('oral care: toque de 3 s para e vibra; soltar antes cancela', async () => {
+test('oral care: toque curto pausa; segurar 3 s para e vibra', async () => {
   timers.clear(); timeouts.clear()
   const Z = reset()
   const Q = await import('../utils/queue.js')
