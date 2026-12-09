@@ -97,12 +97,12 @@ test('oral care: sessão completa com pausa, continuar, parar e complementos', a
     assert.equal(resumeBtn.props.y, 310)
     assert.equal(stopBtn.props.y, 310)
     const counter = Z.widgets.find((w) => w.props.text === '1:05')
-    assert.equal(counter.props.y, 70)
+    assert.equal(counter.props.y, 72)
     // continuar
     tap(Z, 'oral.resume')
     assert.ok(texts(Z).includes('oral.pause'))
     const counter2 = Z.widgets.find((w) => w.props.text === '1:05')
-    assert.equal(counter2.props.y, 190)
+    assert.equal(counter2.props.y, 192)
     // pausar de novo e parar
     tap(Z, 'oral.pause')
     tap(Z, 'oral.stop')
@@ -194,4 +194,44 @@ test('oral care: complementos sem marcação salvam só a escovação', async ()
   const all = JSON.parse(Z.storage.getItem('queue')).filter((x) => x.type === 'oral')
   assert.equal(all.length, 1)
   assert.equal(all[0].data.kind, 'brushing')
+})
+
+// Tela redonda de 480 px (raio 240): os cantos de botões e retângulos têm de ficar dentro do círculo.
+const inCircle = (x, y) => (x - 240) ** 2 + (y - 240) ** 2 <= 240 ** 2
+function assertRound(Z, screen) {
+  for (const w of Z.widgets.filter((x) => x.type === 'BUTTON' || x.type === 'FILL_RECT')) {
+    const { x, y, w: W, h: H } = w.props
+    for (const [px, py] of [[x, y], [x + W, y], [x, y + H], [x + W, y + H]]) {
+      assert.ok(inCircle(px, py), `${screen}: "${w.props.text}" sai do círculo em (${px}, ${py})`)
+    }
+  }
+}
+
+test('oral care: layout redondo — botões dentro do círculo e contador centralizado', async () => {
+  timers.clear(); timeouts.clear()
+  const Z = reset()
+  const Q = await import('../utils/queue.js')
+  const today = Q.todayStr()
+  const sessions = Array.from({ length: 6 }, (_, i) => ({ type: 'brushing', at: `0${i}:00`, duration: 120 }))
+  Q.saveDay({ ...fixture(), date: today, oral: { count: 6, last_at: '05:00', sessions } })
+  await load('page/oral-care.js')
+  const page = Z.page
+  page.onInit(); page.build()
+  assertRound(Z, 'menu')
+  tap(Z, 'oral.history')
+  assertRound(Z, 'histórico')
+  // histórico mostra só as 5 últimas sessões
+  assert.equal(texts(Z).filter((s) => s === 'oral.brushing').length, 5)
+  assert.ok(texts(Z).includes('01:00 · 2:00'))
+  assert.ok(!texts(Z).includes('00:00 · 2:00'))
+  tap(Z, 'oral.back')
+  tap(Z, 'oral.record')
+  assertRound(Z, 'timer rodando')
+  const counter = () => Z.widgets.find((w) => w.props.text_size === 72)
+  assert.equal(counter().props.y + counter().props.h / 2, 240)
+  tap(Z, 'oral.pause')
+  assertRound(Z, 'timer pausado')
+  assert.equal(counter().props.y + counter().props.h / 2, 120)
+  tap(Z, 'oral.stop')
+  assertRound(Z, 'complementos')
 })

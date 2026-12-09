@@ -78,12 +78,12 @@ Page({
     if (!sessions.length) {
       this.text(120, { text: D && D.oral ? this.countLabel(D) : t('oral.empty'), text_size: 22, color: theme.muted })
     } else {
-      sessions.slice(-6).forEach((s, i) => {
-        this.text(120 + i * 44, { x: 40, w: 220, align_h: hmUI.align.LEFT, text: t(TYPES[s.type] || 'oral.brushing'), text_size: 22 })
-        this.text(120 + i * 44, { x: 260, w: 180, align_h: hmUI.align.RIGHT, text: `${s.at}${s.duration != null ? ` · ${clock(s.duration)}` : ''}`, text_size: 22, color: theme.muted })
+      sessions.slice(-5).forEach((s, i) => {
+        this.text(116 + i * 44, { x: 70, w: 200, h: 40, align_h: hmUI.align.LEFT, text: t(TYPES[s.type] || 'oral.brushing'), text_size: 22 })
+        this.text(116 + i * 44, { x: 270, w: 140, h: 40, align_h: hmUI.align.RIGHT, text: `${s.at}${s.duration != null ? ` · ${clock(s.duration)}` : ''}`, text_size: 22, color: theme.muted })
       })
     }
-    this.add(hmUI.widget.BUTTON, { x: 50, y: 404, w: 380, h: 56, radius: theme.radius,
+    this.add(hmUI.widget.BUTTON, { x: 120, y: 380, w: 240, h: 56, radius: theme.radius,
       text: t('oral.back'), text_size: 22, color: theme.text, normal_color: theme.card, press_color: theme.track,
       click_func: () => this.open('menu') })
   },
@@ -97,16 +97,14 @@ Page({
     this.startTimer()
   },
   renderTimer() {
-    this.text(30, { text: t('oral.title'), text_size: 30 })
-    const counterY = this.running ? 190 : 70
-    this.timeTxt = this.text(counterY, { text: clock(this.seconds()), text_size: 72, color: theme.water })
+    this.timeTxt = this.text(this.running ? 192 : 72, { h: 96, text: clock(this.seconds()), text_size: 72, color: theme.water })
     if (this.running) {
       const pauseBtn = this.add(hmUI.widget.BUTTON, { x: 140, y: 310, w: 200, h: 80, radius: theme.radius,
         text: t('oral.pause'), text_size: 26, color: theme.text, normal_color: theme.brand, press_color: theme.track,
         click_func: () => this.pause() })
       pauseBtn.addEventListener(hmUI.event.CLICK_DOWN, () => this.holdStart())
       pauseBtn.addEventListener(hmUI.event.CLICK_UP, () => this.holdCancel())
-      this.text(400, { text: t('oral.hold'), text_size: 18, color: theme.muted })
+      this.text(398, { x: 90, w: 300, h: 30, text: t('oral.hold'), text_size: 18, color: theme.muted })
     } else {
       this.add(hmUI.widget.BUTTON, { x: 60, y: 310, w: 150, h: 80, radius: theme.radius,
         text: t('oral.resume'), text_size: 22, color: theme.text, normal_color: theme.success, press_color: theme.track,
@@ -185,7 +183,7 @@ Page({
         normal_color: on ? theme.success : theme.card, press_color: theme.track,
         click_func: () => this.toggleExtra('tongue_cleaning') })
     }
-    this.add(hmUI.widget.BUTTON, { x: 50, y: 350, w: 380, h: 70, radius: theme.radius,
+    this.add(hmUI.widget.BUTTON, { x: 100, y: 344, w: 280, h: 64, radius: theme.radius,
       text: t('oral.save'), text_size: 26, color: theme.text, normal_color: theme.brand, press_color: theme.track,
       click_func: () => this.save() })
   },
