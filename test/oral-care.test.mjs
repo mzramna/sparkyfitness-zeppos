@@ -246,3 +246,29 @@ test('oral care: layout redondo — botões dentro do círculo e contador centra
   tap(Z, 'oral.stop')
   assertRound(Z, 'complementos')
 })
+
+test('oral care: gesto de voltar por tela e offGesture no onDestroy', async () => {
+  timers.clear(); timeouts.clear()
+  const Z = reset()
+  const Q = await import('../utils/queue.js')
+  Q.saveDay({ ...fixture(), date: Q.todayStr(), oral: { count: 0, last_at: null, sessions: [] } })
+  await load('page/oral-care.js')
+  const page = Z.page
+  page.onInit(); page.build()
+  const swipe = (e) => Z.gesture.callback(e)
+  assert.equal(swipe(3), false)
+  assert.equal(swipe(4), false) // menu: sistema volta
+  tap(Z, 'oral.history')
+  assert.equal(swipe(4), true)
+  assert.equal(page.screen, 'menu')
+  tap(Z, 'oral.record')
+  assert.equal(swipe(4), true)
+  assert.equal(page.running, false)
+  assert.equal(page.screen, 'timer')
+  assert.ok(Z.calls.some((c) => c[0] === 'toast' && c[1] === 'oral.finishFirst'))
+  assert.equal(JSON.parse(Z.storage.getItem('queue', '[]')).length, 0)
+  page.screen = 'extras'
+  assert.equal(swipe(4), false)
+  page.onDestroy()
+  assert.ok(Z.calls.some((c) => c[0] === 'offGesture'))
+})

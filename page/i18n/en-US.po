@@ -327,3 +327,6 @@ msgstr "Brushing is only logged today"
 
 msgid "widget.open"
 msgstr "Open app"
+
+msgid "oral.finishFirst"
+msgstr "Stop the session to save"

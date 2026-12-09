@@ -327,3 +327,6 @@ msgstr "A escovação só é registrada hoje"
 
 msgid "widget.open"
 msgstr "Abrir app"
+
+msgid "oral.finishFirst"
+msgstr "Pare a sessão para salvar"

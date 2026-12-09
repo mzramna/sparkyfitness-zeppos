@@ -5,6 +5,7 @@ import { replace } from '@zos/router'
 import { getText as t } from '@zos/i18n'
 import { loadDay, addOral, addOralExtra, selectedDate, dayRelation } from '../utils/queue'
 import { theme } from '../utils/theme'
+import { showToast, onGesture, offGesture, GESTURE_RIGHT } from '@zos/interaction'
 import { Vibrator, VIBRATOR_SCENE_SHORT_MIDDLE, VIBRATOR_SCENE_DURATION_LONG } from '@zos/sensor'
 
 const GOAL_SECONDS = 120
@@ -33,7 +34,17 @@ Page({
     this.pending = null
     this.extras = {}
   },
-  build() { this.render() },
+  build() {
+    try { onGesture?.({ callback: (e) => this.onSwipe(e) }) } catch (e) {}
+    this.render()
+  },
+  // Deslizar à direita: histórico volta ao menu; timer só pausa e avisa (não descarta a sessão).
+  onSwipe(e) {
+    if (e !== GESTURE_RIGHT) return false
+    if (this.screen === 'history') { this.open('menu'); return true }
+    if (this.screen === 'timer') { this.pause(); showToast({ content: t('oral.finishFirst') }); return true }
+    return false
+  },
   render() {
     this.clear()
     if (this.screen === 'menu') this.renderMenu()
@@ -207,6 +218,7 @@ Page({
   onDestroy() {
     this.stopTimer()
     this.holdCancel()
+    try { offGesture?.() } catch (e) {}
   }
 })
 
