@@ -1,6 +1,8 @@
-# Plano: permissões dos sensores e `debug` do legacy
+# Plano: permissões dos sensores
 
 Status: planejado · Branch: `fix/sensor-permissions` · Origem: review do PR #26 (publicação na loja Zepp)
+
+Fora do escopo: `debug: false` do legacy e appId (usuário tratará depois).
 
 ## Problema
 
@@ -8,10 +10,7 @@ Status: planejado · Branch: `fix/sensor-permissions` · Origem: review do PR #2
    `@zos/sensor`, mas `MODERN_PERMISSIONS` (`build.config.js`) não declara as permissões deles.
    Desde a API 2.0 a permissão que não está em `app.json.permissions` é negada; a leitura cai no
    `try/catch` de `read()` e o dado some em silêncio (no modo `direct`).
-2. `legacy/app.json` tem `"debug": true`. O build 1.0 copia o `legacy/` inteiro, então o pacote
-   da loja sai com depuração ligada. O modern já sai com `debug: false` (`scripts/build.js`,
-   só liga com `--debug`).
-3. `data:os.device.info` está declarada mas nenhum arquivo do modern importa `@zos/device`
+2. `data:os.device.info` está declarada mas nenhum arquivo do modern importa `@zos/device`
    (grep em `page/ utils/ app-service/ secondary-widget/ app.js`). Permissão sobrando também é
    apontada pela revisão da loja.
 
@@ -37,9 +36,8 @@ Outras permissões do modern continuam: `device:os.local_storage` (`@zos/storage
 
 **API 1.0 (`legacy/`)**: a doc do `app.json` 1.0 só mostra `"permissions": []` e a doc de
 `hmSensor` (ex.: `STEP`) não cita permissão; o guia de permissões diz que o controle de
-permissões chegou no Zepp OS 2.0. Portanto `legacy/app.json` fica com `permissions: []`.
-
-**`debug`**: doc do `app.json` (1.0 e v3+): `boolean`, opcional, padrão `false`.
+permissões chegou no Zepp OS 2.0. Portanto `legacy/app.json` fica com `permissions: []`
+(nada muda no legacy neste plano).
 
 Resultado esperado:
 
@@ -51,34 +49,25 @@ const MODERN_PERMISSIONS = [
   "device:os.alarm", "device:os.notification", "device:os.bg_service",
 ];
 ```
-`legacy/app.json`: `"debug": false`.
 
 ## Passos
 
 1. `build.config.js`: acrescentar `data:user.hd.distance`, `data:user.hd.spo2`,
-   `data:user.hd.stress`; remover `data:os.device.info` (sem uso).
-2. `legacy/app.json`: `"debug": false`.
-3. `scripts/build.js`: `verifyStage(dir, args = {})` acusa `app.json: debug is true` quando
-   `json.debug` e não foi pedido `--debug` (`main` passa `args`). Assim `npm run verify` (CI)
-   pega o legacy e qualquer regressão.
-4. Teste novo `test/permissions.test.mjs`:
+   `data:user.hd.stress`; remover `data:os.device.info` (se o grep confirmar que não há uso).
+2. Teste novo `test/permissions.test.mjs`:
    - lê os `import { ... } from '@zos/sensor'` de todos os `.js` do modern (sem `legacy/`,
      `test/`, `node_modules/`) e exige que cada classe da tabela acima tenha a permissão em
      `MODERN_PERMISSIONS`; classe desconhecida (fora da tabela) falha o teste, para forçar
      atualizar a tabela;
    - o mesmo para `@zos/alarm`, `@zos/notification`, `@zos/app-service`, `@zos/storage`;
-   - nenhuma permissão declarada sem import correspondente (pega o `data:os.device.info`);
-   - `legacy/app.json`: `debug === false` e `permissions` vazio;
-   - `verifyStage` num diretório temporário com `debug: true` devolve o problema, e com
-     `{ debug: true }` em `args` não devolve.
-5. Rodar `npm test` e `node scripts/build.js --api all --verify`; conferir no
-   `build/api-*/app.json` as permissões e `debug: false`.
-6. `docs/plans/README.md`: status → implementado.
+   - nenhuma permissão declarada sem import correspondente (pega o `data:os.device.info`).
+3. Rodar `npm test` e `node scripts/build.js --api all --verify`; conferir as permissões nos
+   `build/api-*/app.json`.
+4. `docs/plans/README.md`: status → implementado.
 
 ## Testes
 
 - `npm test` (cobertura ≥90% linhas / ≥80% branches por arquivo continua valendo).
-- `npm run verify` falha se o legacy voltar a `debug: true`.
 - `test/permissions.test.mjs` falha se alguém importar um sensor novo sem declarar a permissão.
 
 ## Só valida no relógio / console da Zepp
@@ -87,7 +76,7 @@ const MODERN_PERMISSIONS = [
 - Com a permissão, `Distance/BloodOxygen/Stress` devolvem leitura e o sync (`sensorMode: direct`)
   envia `distance`, `oxygen_saturation` e `Stress`.
 - Se o Zepp Developer Console / revisão da loja aceita o pacote sem apontar permissão faltando
-  ou sobrando, e o pacote 1.0 sem depuração.
+  ou sobrando.
 - Que remover `data:os.device.info` não quebra nada no aparelho (nenhum import, mas confirmar).
 
 ## Não verificado
@@ -102,4 +91,4 @@ const MODERN_PERMISSIONS = [
 
 ## `legacy/` (API 1.0)
 
-Entra no plano só com `debug: false`; permissões não se aplicam (ver contrato).
+Fora deste plano: permissões não se aplicam (ver contrato) e o `debug` será tratado depois.
