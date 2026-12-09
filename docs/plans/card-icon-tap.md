@@ -70,15 +70,16 @@ desde o DOWN (não implementar antes de ver o problema).
 
 ## Contrato de dados
 
-Nenhum. Só UI; `click` é o mesmo callback do BUTTON. `card()` continua devolvendo o BUTTON
+Nenhum. Só UI; fundo, ícone e BUTTON chamam o mesmo `once` (trava de 300 ms em volta de `click`). `card()` continua devolvendo o BUTTON
 (o `syncBtn` usa `setProperty(TEXT)` nele).
 
 ## Passos
 
 1. `page/index.js` `card()`: guardar o FILL_RECT e o IMG e chamar
-   `addEventListener(hmUI.event.CLICK_UP, click)` em ambos; trocar o comentário `shortcut:`
+   `addEventListener(hmUI.event.CLICK_UP, once)` em ambos (`once` = trava de 300 ms em volta de
+   `click`); o BUTTON também passa por `once`; trocar o comentário `shortcut:`
    por uma linha explicando por que o toque está no fundo e no ícone.
-2. `legacy/page/index.js` `card()`: o mesmo, com `addEventListener?.(...)` (padrão do legacy).
+2. `legacy/page/index.js` `card()`: o mesmo, com `addEventListener?.(CLICK_UP, once)` (padrão do legacy); o BUTTON também passa por `once`.
 3. Testes (abaixo).
 4. `docs/plans/README.md`: linha na tabela (feita neste plano).
 
@@ -91,8 +92,12 @@ em `Z.calls` via `pushes(Z)`):
 - Cartão de cuidado bucal: toque no ícone faz `push` para `page/oral-care`.
 - Cartão Sincronizar: toque no ícone chama o mesmo fluxo do botão (sync).
 - O teste existente `icon.props.x < meds.props.x` continua passando (layout inalterado).
+- Trava: ícone→fundo em 50 ms conta uma vez; botão→fundo e fundo→botão contam uma vez.
+- Os testes de sync existentes ganharam `Z.clock.advance(1000)` entre toques, para sair da
+  trava de 300 ms.
 
-`test/legacy.test.mjs`: o mesmo para um cartão (remédios) e o Sincronizar.
+`test/legacy.test.mjs`: o mesmo (inclusive os casos da trava) para um cartão (remédios) e o
+Sincronizar.
 
 Cobertura por arquivo ≥90% linhas / ≥80% branches; `npm test` e
 `node scripts/build.js --api all --verify`.
