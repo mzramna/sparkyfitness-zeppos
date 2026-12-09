@@ -25,7 +25,7 @@ test('widget com o dia em cache: resumo, anel, água, dose e o botão que abre o
   for (const x of ['SparkyFitness', '800', 'dash.remaining', 'dash.eaten 1200', 'dash.burned 300',
     '500/2000 ml', 'widget.open']) assert.ok(t.includes(x), x)
   const dose = t.find((x) => x.startsWith('dash.meds: '))
-  assert.ok(dose && dose.includes('Vitamina'), dose)
+  assert.ok(dose && dose.includes('Vitamina D'), dose)
   const ring = Z.widgets.find((w) => w.type === 'ARC_PROGRESS')
   assert.equal(ring.props.level, 60)
   assert.equal(ring.props.color, theme.calories)
@@ -140,18 +140,11 @@ test('botão Abrir app cabe no círculo 480, com e sem dia', async () => {
   }
 })
 
-test('linha da dose cabe no círculo 480 com w ≤ 340 e é cortada com …', async () => {
+test('linha da dose cabe no círculo 480 com w ≤ 340 e reticências pela largura (ELLIPSIS)', async () => {
   const { Z } = await open(fixture())
   const dose = Z.widgets.find((w) => w.type === 'TEXT' && String(w.props.text).startsWith('dash.meds: '))
   assert.ok(dose, 'linha da dose existe')
   assert.ok(insideCircle(dose.props), JSON.stringify(dose.props))
   assert.ok(dose.props.w <= 340, String(dose.props.w))
-  assert.equal(dose.props.text_style, undefined)
-  assert.ok(dose.props.text.length <= 26)
-  // rótulo longo: corta em 26 caracteres terminando em …
-  const D = fixture()
-  D.doses[0].label = 'Medicamento com nome muito comprido'
-  const long = (await open(D)).Z.widgets.find((w) => String(w.props.text).startsWith('dash.meds: '))
-  assert.equal(long.props.text.length, 26)
-  assert.ok(long.props.text.endsWith('…'), long.props.text)
+  assert.equal(dose.props.text_style, 'ELLIPSIS')
 })

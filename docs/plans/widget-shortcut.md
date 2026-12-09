@@ -43,9 +43,8 @@ Nenhum campo novo no `Day`, na fila ou no `CONTRACT.md`.
    (cache + fila) e conferir que o widget mostra o volume **uma vez**. Sem mudança de código.
 2. **Layout no círculo** (`secondary-widget/index.js`), mantendo a ordem dos elementos:
    - subir anel, comidos/gastos, água e barra ~16 px (anel em y 80);
-   - dose em `x 70, w 340, y ~352–380`, uma linha, corte próprio `clip` (26 caracteres + …; ELLIPSIS não existe nos typings)
-     (enum a confirmar na [doc do TEXT](https://docs.zepp.com/docs/reference/device-app-api/newAPI/ui/widget/TEXT/);
-     se não existir na API 3.0, usar `w 340` sem `WRAP`);
+   - dose em `x 70, w 340, y ~352–380`, uma linha com `text_style.ELLIPSIS` (existe em `@zos/ui`, `IHmUIWrapTextStyle` do `@zeppos/device-types`; corta pela largura real em px;
+     [doc do TEXT](https://docs.zepp.com/docs/reference/device-app-api/newAPI/ui/widget/TEXT/));
    - botão em `x 130, w 220, y 392–436` (canto a ~225 px do centro, 15 px de folga).
 3. **(Só se o usuário pedir)** segundo botão para `page/oral-care` — ver pergunta 1.
 4. `docs/plans/watch-widget.md`: uma linha em "Fora do escopo"/notas apontando para este plano
