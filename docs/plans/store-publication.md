@@ -30,7 +30,7 @@ Fonte principal: <https://docs.zepp.com/docs/distribute/> (lida em 2026-12-09).
 | Console: <https://console.zepp.com/>; "Create App" na lista de apps, nome + "Submit" | distribute |
 | O `appId` é gerado ao criar o app e deve ir em `app.json` → `app.appId` | distribute |
 | Upload de pacote **ZAB**; o `appId` do pacote **tem de ser igual** ao do app no console | distribute |
-| Dispositivos suportados, versão e idioma são lidos do pacote | distribute |
+| Dispositivos suportados e versão são lidos do pacote; os idiomas são selecionados no formulário | distribute |
 | Ícone: 240×240 px PNG, círculo sobre fundo transparente, centralizado, sem margem | distribute |
 | Capturas: 360×360 px PNG, fundo transparente; ≥3 recomendadas; tela redonda centralizada sem margem; tela quadrada centralizada com margens laterais iguais | distribute |
 | Por idioma: nome, perfil (resumo), detalhes e imagem de prévia do perfil | distribute |
@@ -64,7 +64,7 @@ e a tabela "fatos × fonte × verificado?". Linka a partir do `README.md` (troca
 Pela regra de compatibilidade (API maior roda app de API menor), o recomendado é:
 - **Primeiro upload:** o pacote **3.0** (cobre todos os aparelhos API ≥ 3.0, incluindo 3.6/4.0).
 - **Se o console aceitar vários pacotes por versão** (NÃO verificado): enviar também o **1.0**
-  (`legacy/`, aparelhos antigos). 3.6 e 4.0 são o mesmo código com `apiVersion` diferente e só
+  (`legacy/`, aparelhos antigos). 3.6 tem `apiVersion` igual ao 3.0 (`build.config.js:36-43`); 4.0 é o mesmo código com `minVersion` 4.0. Só
   valem se o console exigir pacote por faixa de API.
 - **Se aceitar só um:** 3.0 na loja; o 1.0 continua no GitHub Release para instalação por QR.
 O guia registra isso como hipótese e pede ao usuário anotar o comportamento real do console.
@@ -73,7 +73,7 @@ O guia registra isso como hipótese e pede ao usuário anotar o comportamento re
 Fonte única: **`build.config.js` → `appId`**. Hoje o `legacy/` é copiado inteiro
 (`stage()` em `scripts/build.js`) e tem o número em 3 arquivos, então a fonte única precisa de
 código. Para não misturar com esta branch de documentação, isso vira **outra branch**:
-`feat/app-id-single-source` (ver "Passo de código isolado"). Esta branch só documenta.
+`feat/app-id-single-source` (ver "Fora do escopo: `appId` único e `debug: false`"). Esta branch só documenta.
 
 Riscos da troca (o guia explica ao usuário):
 - O `appId` identifica o app. Com valor novo, o relógio/celular tratam como **outro app**
@@ -100,8 +100,7 @@ widget. Como gerar: `zeus dev` no simulador (perfil 480 redondo, idioma PT-BR e 
 → botão de captura do simulador; ou Zepp App em modo dev no relógio real. Os prints saem em
 480×480 e são **redimensionados para 360×360 com máscara circular transparente** — passo manual
 (qualquer editor) ou o mesmo PIL já usado por `scripts/icons.py`. Não se cria script novo nesta
-branch; se o usuário quiser automatizar, vira outro plano. Ícone: recortar o `icon.png` (248, ~1 px de
-margem transparente) na caixa do alfa e reduzir para 240, sem margem. `docs/` já está no `SKIP` do build, então nada disso
+branch; se o usuário quiser automatizar, vira outro plano. Ícone: recortar o `icon.png` (248, anel de alfa quase nulo) na caixa do alfa com limiar >127 e reduzir para 240, sem margem. `docs/` já está no `SKIP` do build, então nada disso
 entra nos `.zab`.
 
 ### D5 — Testar o caminho por tag sem poluir releases
@@ -113,7 +112,7 @@ Se o usuário quiser validar antes, roteiro de tag descartável (documentado, ex
 usuário**):
 1. `git tag v0.0.0-ci-tag-test main && git push origin v0.0.0-ci-tag-test` (push por pessoa:
    tags empurradas pelo `GITHUB_TOKEN` de outro workflow **não** disparam workflows).
-2. Conferir em Actions o job `release-assets` com evento `push` e os 4 `.zab` anexados.
+2. Conferir em Actions o workflow `release-assets` (job `assets`) com evento `push` e os 4 `.zab` anexados.
 3. Limpar: `gh release delete v0.0.0-ci-tag-test --cleanup-tag --yes`.
 O release de teste nasce público com "generate-notes"; por isso fica como opção, não padrão.
 
@@ -138,8 +137,7 @@ Dados que a política de privacidade precisa citar (para o usuário redigir; o g
 não o texto jurídico): passos, calorias, FC, sono, SpO₂, estresse, distância, água, remédios,
 ciclo menstrual, humor, sintomas, alimentação, peso, glicemia, cuidado bucal; vão **somente** ao
 servidor SparkyFitness configurado pelo próprio usuário (via celular/BLE ou Wi-Fi direto),
-com a API key guardada no app Zepp; o app não envia dados a terceiros. A política precisa estar
-em uma URL pública (ex.: GitHub Pages ou arquivo no repositório) — decisão do usuário.
+com a API key guardada no app Zepp; o app não envia dados a terceiros. O console pede o **texto** da política (distribute); URL pública é opcional (NÃO verificado como exigência) — decisão do usuário.
 
 ## Passos (esta branch: só documentação)
 
@@ -180,7 +178,7 @@ Esta branch não tem código de produção → sem teste novo. Verificação:
 - [ ] Criar/entrar na conta de desenvolvedor em <https://console.zepp.com/>.
 - [ ] Criar o app "SparkyFitness" e copiar o `appId` gerado.
 - [ ] Passar o `appId` para a branch `feat/app-id-single-source` (o agente não inventa).
-- [ ] Publicar a política de privacidade em URL pública.
+- [ ] Preparar o texto da política de privacidade (e URL pública, se quiser).
 - [ ] Escolher países/regiões e categoria.
 - [ ] Revisar textos PT-BR/EN e capturas em `docs/store/`.
 - [ ] Gerar a release com o appId novo (tag `v1.1.1`) e conferir os 4 `.zab` anexados.

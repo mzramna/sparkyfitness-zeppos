@@ -14,7 +14,7 @@ Fonte: `README.md` e a `description` do `app.template.json`. Revisar antes de en
 | `appId` | `<PREENCHER: appId do console Zepp>` | Pendência do usuário (ver `docs/publicacao-loja.md`) |
 | Países/regiões | `<PREENCHER: países/regiões>` | Pendência do usuário |
 | Categoria | `<PREENCHER: categoria no console>` | Pendência do usuário; sugestão "Health & Fitness" (**NÃO verificado**: nome exato da categoria no console Zepp não foi conferido) |
-| Política de privacidade (URL) | `<PREENCHER: URL pública da política de privacidade>` | Pendência do usuário |
+| Política de privacidade (texto; o console pede o texto, URL opcional) | `<PREENCHER: política de privacidade>` | Pendência do usuário |
 
 ## Português (PT-BR)
 
@@ -60,7 +60,7 @@ What you can log on the watch:
 - Menstrual cycle: flow level for the day.
 - Mood, symptoms and food: recent and most-used foods, with your meal types.
 - Fasting and oral care: simple tracking on the watch.
-- Widget: see the day's summary on the watch face.
+- Widget: see the day's summary on the watch's widget screen.
 - Sync: sends pending entries and downloads the latest catalog (containers, medicines, foods and meal types). Only entries the server confirmed leave the queue.
 
 Getting started:

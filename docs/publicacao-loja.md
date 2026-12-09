@@ -17,7 +17,7 @@ Hoje `1099001` está escrito em 5 arquivos: `app.template.json`, `app.json`, `le
 A troca é código e fica na branch `feat/app-id-single-source` (fonte única em `build.config.js`), só depois que o usuário informar o `appId`.
 
 Quem instalou por QR com 1099001: o `appId` identifica o app (<https://docs.zepp.com/docs/reference/app-json/>), então um valor novo é, por inferência, **outro app** (**NÃO verificado**): o `localStorage` do relógio não migra (fila offline e cache do dia ficam no app antigo) e as configurações do app Zepp precisam ser refeitas. Procedimento:
-1. Sincronizar no app antigo (esvazia a fila offline).
+1. Sincronizar no app antigo e conferir que não ficou nada pendente (só sai da fila o que o servidor confirmou; o que sobrar se perde na troca).
 2. Anotar servidor e API key (a API key nunca vai em issue/PR).
 3. Desinstalar o app 1099001.
 4. Instalar o da loja.
@@ -28,18 +28,18 @@ Quem instalou por QR com 1099001: o `appId` identifica o app (<https://docs.zepp
 ## 4. Qual `.zab` enviar (D2)
 Pela regra "API maior roda app de API menor; `minVersion` define o piso" (<https://docs.zepp.com/docs/guides/framework/device/compatibility/>):
 - Primeiro upload: o pacote **3.0**.
-- Se o console aceitar vários pacotes por versão (**NÃO verificado**): enviar também o **1.0** (`legacy/`). 3.6 e 4.0 são o mesmo código com outro `apiVersion`; só valem se o console exigir pacote por faixa de API.
+- Se o console aceitar vários pacotes por versão (**NÃO verificado**): enviar também o **1.0** (`legacy/`). O 3.6 tem `apiVersion` igual ao 3.0 (`build.config.js:36-43`); o 4.0 é o mesmo código com `minVersion` 4.0. Só valem se o console exigir pacote por faixa de API.
 - Se aceitar só um: 3.0 na loja; o 1.0 segue no GitHub Release para QR.
-- Dispositivos, versão e idioma são lidos do pacote (distribute). Como a loja escolhe o pacote por aparelho: **NÃO verificado**. Anote o que o console fizer.
+- Dispositivos e versão são lidos do pacote; os idiomas são selecionados no formulário do console (distribute). Como a loja escolhe o pacote por aparelho: **NÃO verificado**. Anote o que o console fizer.
 
 ## 5. Ícone e capturas
-Regras (distribute): ícone 240x240 PNG, círculo sobre fundo transparente, centralizado, sem margem; capturas 360x360 PNG, fundo transparente, >= 3 recomendadas, tela redonda centralizada sem margem. Tamanho para aparelhos 390 px/quadrados além disso: **NÃO verificado**.
+Regras (distribute): ícone 240x240 PNG, círculo sobre fundo transparente, centralizado, sem margem; capturas 360x360 PNG, fundo transparente, >= 3 recomendadas, tela redonda centralizada sem margem; tela quadrada centralizada, com margens iguais à esquerda e à direita e sem margem em cima e embaixo (distribute, "Rectangular Screen Devices"). Se é preciso um conjunto de capturas por formato de tela (redonda/quadrada/390 px): **NÃO verificado**.
 
 Local: `docs/store/` (`icon-240.png`, `screenshots/{pt-BR,en-US}/`). Estado atual: `icon-240.png` gerado; as capturas em `docs/store/screenshots/` ainda não existem (dependem de simulador/relógio e são passo do usuário; ver roteiro abaixo e checklist da seção 10).
 
-Regenerar o ícone (o `icon.png` de 248 tem ~1 px de margem transparente; recorta-se na caixa do alfa para ficar sem margem):
+Regenerar o ícone (o `icon.png` de 248 tem um anel de alfa quase nulo em volta do círculo; recorta-se na caixa do alfa com limiar >127, que dá exatamente o círculo opaco de 240 px, sem margem):
 ```bash
-python3 -I -c "from PIL import Image; (lambda i: i.crop(i.getchannel('A').getbbox()).resize((240,240), Image.LANCZOS).save('docs/store/icon-240.png'))(Image.open('assets/common.r/icon.png').convert('RGBA'))"
+python3 -I -c "from PIL import Image; (lambda i: i.crop(i.getchannel('A').point(lambda v: 255*(v>127)).getbbox()).resize((240,240), Image.LANCZOS).save('docs/store/icon-240.png'))(Image.open('assets/common.r/icon.png').convert('RGBA'))"
 file docs/store/icon-240.png   # 240 x 240, RGBA
 ```
 Capturas (telas: `01-dashboard`, `02-agua`, `03-remedios`, `04-jejum`, `05-widget`):
@@ -58,7 +58,7 @@ Permissões do pacote moderno (`build.config.js` `MODERN_PERMISSIONS`): `data:os
 Atenção: `utils/sensors.js` também lê SpO2 (`BloodOxygen`), estresse (`Stress`) e distância (`Distance`), mas `MODERN_PERMISSIONS` não declara permissão para eles. Se esses sensores exigem permissão própria: **NÃO verificado**. Conferir antes de enviar; a correção, se houver, está no PR #28 (branch `fix/sensor-permissions`); resolver antes de enviar à loja.
 
 Dados que a política deve citar (roteiro, não texto jurídico): passos, calorias, FC, sono, SpO2, estresse, distância, água, remédios, ciclo menstrual, humor, sintomas, alimentação, peso, glicemia, cuidado bucal. Vão **somente** ao servidor SparkyFitness configurado pelo próprio usuário (via celular/BLE ou Wi-Fi direto); a API key fica no app Zepp; nenhum dado vai a terceiros.
-A política precisa de URL pública: `<PREENCHER: URL da política de privacidade>`.
+O console pede o **texto** da política (distribute: "Please provide the text content of this application's privacy policy"); URL pública é opcional e **NÃO verificada** como exigência. Texto/URL: `<PREENCHER: política de privacidade>`.
 País/região: `<PREENCHER: países/regiões>`. Categoria sugerida "Health & Fitness": `<PREENCHER: categoria no console>` (nome exato **NÃO verificado**).
 
 ## 8. Revisão
@@ -85,17 +85,24 @@ País/região: `<PREENCHER: países/regiões>`. Categoria sugerida "Health & Fit
 | Vários `.zab` por versão; escolha por aparelho | nenhuma | NÃO verificado |
 | `version.code` por upload ou por versão aprovada | nenhuma | NÃO verificado |
 | Comportamento do app 1099001 após troca de `appId` | nenhuma | NÃO verificado |
-| Capturas para 390 px/quadrados | nenhuma | NÃO verificado |
+| Capturas: conjunto por formato de tela (redonda/quadrada/390 px) | nenhuma | NÃO verificado |
+| Versão mínima do Zepp App | nenhuma | NÃO verificado |
+| Loja exige `version.code` > 110 | nenhuma | NÃO verificado |
+| Nomes das permissões no console e mapeamento para `MODERN_PERMISSIONS` | nenhuma | NÃO verificado |
+| Permissão própria para SpO2/estresse/distância | nenhuma | NÃO verificado |
+| Nome exato da categoria no console | nenhuma | NÃO verificado |
+| Limites de caracteres dos textos | nenhuma | NÃO verificado |
 | Tag criada pela UI dispara o workflow | nenhuma | NÃO verificado |
 
 Checklist do usuário:
 - [ ] Conta de desenvolvedor em <https://console.zepp.com/>.
 - [ ] Criar o app "SparkyFitness" e copiar o `appId`.
 - [ ] Passar o `appId` para a branch `feat/app-id-single-source`.
-- [ ] Publicar a política de privacidade em URL pública.
+- [ ] Preparar o texto da política de privacidade (e URL pública, se quiser).
 - [ ] Escolher países/regiões e categoria.
 - [ ] Revisar textos PT-BR/EN e capturas em `docs/store/`.
 - [ ] Gerar a release com o appId novo (tag `v1.1.1`) e conferir os 4 `.zab`.
+- [ ] Resolver as permissões dos sensores (PR #28, branch `fix/sensor-permissions`) antes de enviar à loja.
 - [ ] Enviar o `.zab` (seção 4), marcar as permissões, "Submit for Approval".
 - [ ] Acompanhar a revisão; se reprovar, corrigir e reenviar.
 - [ ] Testar a versão da loja em relógio real (alarme/notificação de remédio, BLE, widget, sync Wi-Fi) e desinstalar a de QR.

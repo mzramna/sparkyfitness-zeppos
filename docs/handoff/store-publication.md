@@ -37,7 +37,7 @@ Nome (SparkyFitness), resumo (≤1 linha) e detalhes em PT-BR e EN-US, baseados 
 
 ### 3. `docs/store/icon-240.png` — Haiku
 ```bash
-python3 -I -c "from PIL import Image; (lambda i: i.crop(i.getchannel('A').getbbox()).resize((240,240), Image.LANCZOS).save('docs/store/icon-240.png'))(Image.open('assets/common.r/icon.png').convert('RGBA'))"
+python3 -I -c "from PIL import Image; (lambda i: i.crop(i.getchannel('A').point(lambda v: 255*(v>127)).getbbox()).resize((240,240), Image.LANCZOS).save('docs/store/icon-240.png'))(Image.open('assets/common.r/icon.png').convert('RGBA'))"
 file docs/store/icon-240.png   # 240 x 240, RGBA
 ```
 
