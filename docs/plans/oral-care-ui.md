@@ -79,8 +79,9 @@ fila ao parar, como hoje.
    - `GESTURE_RIGHT` em `history` → `open('menu')`, `return true`;
    - `GESTURE_RIGHT` em `timer` → pausa se estiver rodando, `showToast(t('oral.finishFirst'))`,
      `return true` (não descarta a sessão);
-   - qualquer outro caso (`menu`, `extras`) → `return false` (substituído por P2; sistema volta; em `extras`
-     a escovação já está na fila — ver P2).
+   - qualquer outro caso (`menu`, `extras`) → `return false` (sistema volta; em `extras` com algum
+     complemento marcado, substituído por P2: salva e devolve `true`; sem marcados, a escovação já
+     está na fila — ver P2).
    - `onDestroy` chama `offGesture?.()`. Envolver em `try`, como o index.
 4. **Tela acesa durante o timer** (`@zos/display`, API ≥ 2.0/2.1; o modern é ≥ 3.0):
    - em `startSession()`: `setPageBrightTime({ brightTime: 3600000 })` e
@@ -90,7 +91,7 @@ fila ao parar, como hoje.
    - Docs: https://docs.zepp.com/docs/reference/device-app-api/newAPI/display/setPageBrightTime/
      e https://docs.zepp.com/docs/reference/device-app-api/newAPI/display/pauseDropWristScreenOff/
      (a página do `pause...` cita `resetPalmScreenOff` para `duration: 0`; o par correto
-     `resetDropWristScreenOff` deve ser confirmado na doc antes de codar).
+     `resetDropWristScreenOff` confirmado (ver seção de verificação); no firmware, só no relógio).
 5. **Meta de 2 min** (substituído por P3: meta configurável via `oralGoalMinutes`): no tick do `setInterval`, quando `seconds() >= GOAL_SECONDS` pela
    primeira vez na sessão (`this.goalHit`), `vibe(VIBRATOR_SCENE_SHORT_MIDDLE)`. Não para
    a sessão (ver P3).
@@ -115,8 +116,9 @@ fila ao parar, como hoje.
 - Continuar/Parar: mesmo `y` do Pausar; `x` esquerdo de um = 480 − (x + w) do outro.
 - Toque curto (DOWN + UP) pausa uma vez; DOWN + 3 s para, vibra, e o UP depois não faz nada;
   UP sem DOWN (firmware não entrega DOWN) ainda pausa.
-- (substituído por P2) Gesto: direita no histórico volta ao menu (`true`); no timer pausa, mostra toast e
-  devolve `true`, fila continua vazia; no menu/complementos devolve `false`;
+- Gesto: direita no histórico volta ao menu (`true`); no timer pausa, mostra toast e
+  devolve `true`, fila continua vazia; no menu devolve `false`; nos complementos (substituído por P2):
+  com algum marcado salva e devolve `true`, sem marcados devolve `false`;
   `onDestroy` chama `offGesture`.
 - Tela: `startSession` chama as duas funções de manter acesa; `stop` e `onDestroy`
   chamam os resets; exceção no fake não quebra a página.
