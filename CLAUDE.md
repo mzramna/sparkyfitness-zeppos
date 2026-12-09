@@ -45,7 +45,7 @@ Em `feat/`:
 - Workflows de branches diferentes podem rodar em paralelo, mas só se encontram na `main`, via PR.
 
 ### Subagentes (todas as etapas são feitas por subagentes)
-Ative o advisor Opus na sessão (`/advisor opus`, ou `advisorModel: "opus"` nas settings do usuário, ou `claude --advisor opus`); os subagentes o herdam quando o pareamento permitir (advisor no mesmo nível ou acima do modelo do agente; Haiku 4.5 não atua como advisor). Segundo a doc, o advisor Opus não é aplicado quando o modelo principal é Fable. O recurso é experimental e cada consulta gasta tokens do modelo advisor (https://code.claude.com/docs/en/advisor.md).
+Ative o advisor Opus na sessão (`/advisor opus`, ou `advisorModel: "opus"` nas settings do usuário, ou `claude --advisor opus`); os subagentes o herdam quando o pareamento permitir (advisor no mesmo nível ou acima do modelo do agente; Haiku 4.5 não atua como advisor). O recurso é experimental e cada consulta gasta tokens do modelo advisor (https://code.claude.com/docs/en/advisor.md).
 
 **Premissa padrão de todo subagente (qualquer modelo, qualquer etapa):** seguir a skill `andrej-karpathy-skills:karpathy-guidelines` (pensar antes de codar e explicitar premissas, simplicidade, mudanças cirúrgicas, critérios de sucesso verificáveis). Todo prompt de subagente deve mandar carregá-la (`Skill` → `andrej-karpathy-skills:karpathy-guidelines`; o nome curto é ambíguo nesta instalação).
 
