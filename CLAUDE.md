@@ -1,6 +1,6 @@
 # CLAUDE.md — sparkyfitness-zeppos (SparkyFitness para Zepp OS)
 
-Leia também `HANDOFF.md` (estado atual), `CONTRACT.md` (contrato relógio↔celular↔servidor) e `README.md`.
+Leia também `HANDOFF.md` (estado geral), o handoff da branch em `docs/handoff/<slug>.md` (se estiver numa branch), `CONTRACT.md` (contrato relógio↔celular↔servidor) e `README.md`.
 
 ## Regras gerais
 - Responder ao usuário em **português (PT-BR)**.
@@ -26,8 +26,12 @@ Leia também `HANDOFF.md` (estado atual), `CONTRACT.md` (contrato relógio↔cel
   cd ../sparkyfitness-zeppos-worktrees/<slug> && npm ci
   ```
 - Cada branch tem um **handoff** em `docs/handoff/<slug>.md` (escopo, passos, pendências), criado no primeiro commit. O `HANDOFF.md` da raiz continua sendo o estado geral do projeto; o plano continua em `docs/plans/<slug>.md`.
-- O handoff da branch **não chega à `main`**: o último commit do PR remove `docs/handoff/<slug>.md` (o CI e o review valem para esse commit final).
-- Depois do merge: `git worktree remove ../sparkyfitness-zeppos-worktrees/<slug>` e apague a branch local.
+- O handoff da branch **não chega à `main`**: o último commit do PR só apaga `docs/handoff/<slug>.md`. Faça esse commit depois de tratar os achados do code review; se ainda entrar correção depois dele, recrie o handoff se precisar e repita a remoção no fim. O CI precisa estar verde nesse commit final.
+- Depois do merge, a partir do checkout principal:
+  ```bash
+  git worktree remove ../sparkyfitness-zeppos-worktrees/<slug>
+  git pull --ff-only && git branch -d <tipo>/<slug>
+  ```
 
 ### Um workflow por branch (isolamento)
 - Cada branch/worktree tem o **seu próprio workflow** (plano → implementação → testes → code review), com subagentes que trabalham só dentro daquele worktree.
