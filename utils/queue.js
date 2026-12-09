@@ -76,14 +76,29 @@ export function addWeight(kg, date = selectedDate()) {
   return push('weight', { weight_kg: value, unit: 'kg' }, date)
 }
 
-// Escovação concluída: `completed_at` é ISO; o cartão mostra a hora local.
+// Escovação concluída: `completed_at` é ISO; o cartão mostra a hora local. Grava também a sessão.
 export function addOral(durationSeconds, completedAt = new Date().toISOString(), date = selectedDate()) {
   const day = loadDay(date)
+  const session = { type: 'brushing', at: hhmm(completedAt), duration: Math.round(Number(durationSeconds) || 0) }
   if (day) {
-    day.oral = { count: (Number(day.oral?.count) || 0) + 1, last_at: hhmm(completedAt) }
+    day.oral = day.oral || { count: 0, last_at: null, sessions: [] }
+    day.oral.count = (Number(day.oral.count) || 0) + 1
+    day.oral.last_at = session.at
+    day.oral.sessions = [...(day.oral.sessions || []), session]
     saveDay(day)
   }
   return push('oral', { kind: 'brushing', duration_seconds: durationSeconds, completed_at: completedAt }, date)
+}
+
+// Complemento (fio dental, enxaguante, língua): entrada `oral` própria, sem duração, não mexe na contagem.
+export function addOralExtra(kind, completedAt = new Date().toISOString(), date = selectedDate()) {
+  const day = loadDay(date)
+  if (day) {
+    day.oral = day.oral || { count: 0, last_at: null, sessions: [] }
+    day.oral.sessions = [...(day.oral.sessions || []), { type: kind, at: hhmm(completedAt), duration: null }]
+    saveDay(day)
+  }
+  return push('oral', { kind, completed_at: completedAt }, date)
 }
 
 // Marca a dose no cache do dia. Não enfileira: quem registra a tomada chama push('meds', ...).
@@ -122,7 +137,14 @@ export function applyPending(day, queue = load()) {
         if (!out.symptoms.some((s) => s.id === data.symptom_id)) out.symptoms.push({ id: data.symptom_id, name: data.name })
         break
       case 'weight': out.weight = { value: Number(data.weight_kg), date: day.date, last: Number(data.weight_kg) }; break
-      case 'oral': out.oral = { count: (Number(out.oral?.count) || 0) + 1, last_at: hhmm(data.completed_at) }; break
+      case 'oral': {
+        const kind = data.kind || 'brushing'
+        const session = { type: kind, at: hhmm(data.completed_at), duration: kind === 'brushing' ? (Number(data.duration_seconds) || null) : null }
+        out.oral = out.oral || { count: 0, last_at: null, sessions: [] }
+        out.oral.sessions = [...(out.oral.sessions || []), session]
+        if (kind === 'brushing') { out.oral.count = (Number(out.oral.count) || 0) + 1; out.oral.last_at = session.at }
+        break
+      }
       case 'fast_start':
         if (isToday) out.fasting = { start_time: e.ts, target_end_time: data.target_end_time, fasting_type: data.fasting_type, status: 'active' }
         break

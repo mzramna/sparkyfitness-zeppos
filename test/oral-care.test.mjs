@@ -6,84 +6,192 @@ import { load, reset, tap } from './helpers.mjs'
 const fixture = () => JSON.parse(readFileSync(new URL('./fixtures/day.json', import.meta.url)))
 const texts = (Z) => Z.widgets.map((w) => w.props.text).filter(Boolean)
 
-// Timers falsos: o timer de escovação usa setInterval.
+// Timers falsos: o timer de escovação usa setInterval e o toque de 3 s usa setTimeout.
 const timers = new Map()
+const timeouts = new Map()
 let nextTimer = 1
+let nextTimeout = 1
 globalThis.setInterval = (fn, ms) => { const id = nextTimer++; timers.set(id, { fn, ms }); return id }
 globalThis.clearInterval = (id) => { timers.delete(id) }
+globalThis.setTimeout = (fn, ms) => { const id = nextTimeout++; timeouts.set(id, { fn, ms }); return id }
+globalThis.clearTimeout = (id) => { timeouts.delete(id) }
 
-test('oral care: outro dia mostra o registro dele e não deixa escovar', async () => {
-  timers.clear()
+const runTimeouts = () => { for (const t of [...timeouts.values()]) t.fn(); timeouts.clear() }
+
+test('oral care: outro dia mostra o histórico e não deixa registrar', async () => {
+  timers.clear(); timeouts.clear()
   const Z = reset()
   const Q = await import('../utils/queue.js')
   const today = Q.todayStr()
   const yesterday = Q.shiftDate(today, -1)
-  Q.saveDay({ ...fixture(), date: yesterday, oral: { count: 3, last_at: '08:15' } })
+  Q.saveDay({ ...fixture(), date: yesterday, oral: { count: 3, last_at: '08:15', sessions: [{ type: 'brushing', at: '08:00', duration: 120 }] } })
   Q.setSel(yesterday)
   await load('page/oral-care.js')
   const page = Z.page
   page.onInit(); page.build()
-  assert.ok(texts(Z).includes('oral.count: 3 · 08:15'))
-  assert.ok(texts(Z).includes('oral.onlyToday'))
+  assert.ok(texts(Z).includes('oral.history'))
+  tap(Z, 'oral.history')
+  assert.ok(texts(Z).includes('oral.brushing'))
+  assert.ok(texts(Z).includes('08:00 · 2:00'))
+  assert.ok(!texts(Z).includes('oral.record'))
   assert.ok(!texts(Z).includes('oral.start'))
-  assert.equal(timers.size, 0)
 })
 
-// Última carga do arquivo: é a instância que a cobertura mede, então cobre o timer inteiro.
-test('oral care: conta do dia, inicia, conta o tempo, conclui e enfileira; fechar antes descarta', async () => {
-  timers.clear()
+test('oral care: menu de hoje, histórico vazio e dia sem cache', async () => {
+  timers.clear(); timeouts.clear()
   const Z = reset()
   const Q = await import('../utils/queue.js')
   const today = Q.todayStr()
-  const D = { ...fixture(), date: today, oral: { count: 2, last_at: '07:30' } }
+  Q.saveDay({ ...fixture(), date: today, oral: { count: 1, last_at: '07:00', sessions: [] } })
+  await load('page/oral-care.js')
+  const page = Z.page
+  page.onInit(); page.build()
+  assert.ok(texts(Z).includes('oral.history'))
+  assert.ok(texts(Z).includes('oral.record'))
+  assert.ok(texts(Z).includes('oral.count: 1 · 07:00'))
+  tap(Z, 'oral.history')
+  assert.ok(texts(Z).includes('oral.count: 1 · 07:00'))
+  assert.ok(texts(Z).includes('oral.back'))
+  tap(Z, 'oral.back')
+  assert.ok(texts(Z).includes('oral.record'))
+  // dia sem cache
+  Z.storage.setItem('days', '{}')
+  page.onInit(); page.build()
+  tap(Z, 'oral.history')
+  assert.ok(texts(Z).includes('oral.empty'))
+})
+
+test('oral care: sessão completa com pausa, continuar, parar e complementos', async () => {
+  timers.clear(); timeouts.clear()
+  const Z = reset()
+  const Q = await import('../utils/queue.js')
+  const today = Q.todayStr()
+  const D = { ...fixture(), date: today, oral: { count: 2, last_at: '07:30', sessions: [] } }
   Q.saveDay(D)
   await load('page/oral-care.js')
   const page = Z.page
-  page.onInit()
-  const realNow = Date.now
   const now = Date.parse('2026-12-03T10:00:00Z')
+  const realNow = Date.now
   Date.now = () => now
   try {
-    page.build()
-    assert.ok(texts(Z).includes('oral.title'))
+    page.onInit(); page.build()
     assert.ok(texts(Z).includes('oral.count: 2 · 07:30'))
-    // iniciar e fechar sem concluir: nada vai para a fila
-    tap(Z, 'oral.start')
-    assert.equal(timers.size, 1)
-    page.onDestroy()
-    assert.equal(timers.size, 0)
-    assert.equal(JSON.parse(Z.storage.getItem('queue', '[]')).length, 0)
-    // escovação anterior sem horário conhecido: mostra só a contagem
-    Q.saveDay({ ...D, oral: { count: 1 } })
-    page.onInit() // como um replace(): a sessão de antes não continua
-    page.build()
-    assert.ok(texts(Z).includes('oral.count: 1'))
-    // concluir atualiza a contagem do dia e o horário local do relógio
-    tap(Z, 'oral.start')
-    assert.equal(page.btn.props.text, 'oral.done')
+    tap(Z, 'oral.record')
+    assert.ok(texts(Z).includes('oral.pause'))
+    assert.ok(texts(Z).includes('0:00'))
+    assert.equal(Z.vibrations.length, 1)
     assert.equal(timers.size, 1)
     Date.now = () => now + 65_000
     const [tm] = timers.values()
     tm.fn()
     assert.ok(texts(Z).includes('1:05'))
-    tap(Z, 'oral.done')
+    // pausa
+    tap(Z, 'oral.pause')
+    assert.ok(!texts(Z).includes('oral.pause'))
+    assert.ok(texts(Z).includes('oral.resume'))
+    assert.ok(texts(Z).includes('oral.stop'))
+    const resumeBtn = Z.widgets.find((w) => w.props.text === 'oral.resume')
+    const stopBtn = Z.widgets.find((w) => w.props.text === 'oral.stop')
+    assert.equal(resumeBtn.props.x, 60)
+    assert.equal(stopBtn.props.x, 270)
+    assert.equal(resumeBtn.props.y, 310)
+    assert.equal(stopBtn.props.y, 310)
+    const counter = Z.widgets.find((w) => w.props.text === '1:05')
+    assert.equal(counter.props.y, 70)
+    // continuar
+    tap(Z, 'oral.resume')
+    assert.ok(texts(Z).includes('oral.pause'))
+    const counter2 = Z.widgets.find((w) => w.props.text === '1:05')
+    assert.equal(counter2.props.y, 190)
+    // pausar de novo e parar
+    tap(Z, 'oral.pause')
+    tap(Z, 'oral.stop')
     assert.equal(timers.size, 0)
+    assert.equal(Z.vibrations.length, 2)
+    assert.ok(texts(Z).includes('oral.extras'))
     const e = JSON.parse(Z.storage.getItem('queue')).filter((x) => x.type === 'oral').pop()
-    assert.deepEqual([e.type, e.data.kind, e.data.duration_seconds], ['oral', 'brushing', 65])
-    assert.match(e.data.completed_at, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)
-    assert.equal(e.date, today)
+    // a escovação foi a primeira enfileirada nesta sessão
+    const orals = JSON.parse(Z.storage.getItem('queue')).filter((x) => x.type === 'oral')
+    assert.equal(orals[0].data.kind, 'brushing')
+    assert.equal(orals[0].data.duration_seconds, 65)
+    // complementos: marcar dois
+    tap(Z, 'oral.floss')
+    tap(Z, 'oral.mouthwash')
+    tap(Z, 'oral.save')
     assert.deepEqual(Z.calls.find((c) => c[0] === 'replace')[1], { url: 'page/index' })
+    const all = JSON.parse(Z.storage.getItem('queue')).filter((x) => x.type === 'oral')
+    assert.equal(all.length, 3)
+    assert.deepEqual(all.map((x) => x.data.kind), ['brushing', 'flossing', 'mouthwash'])
+    assert.equal(all[1].data.duration_seconds, undefined)
+    assert.equal(all[2].data.duration_seconds, undefined)
     const stored = Q.loadDay(today)
-    assert.equal(stored.oral.count, 2)
-    const d = new Date(e.data.completed_at)
-    assert.equal(stored.oral.last_at,
-      `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`)
-    // dia sem cache: a contagem cai no texto de vazio
-    Z.storage.setItem('days', '{}')
-    page.onInit()
-    page.build()
-    assert.ok(texts(Z).includes('oral.none'))
+    assert.equal(stored.oral.count, 3)
+    assert.equal(stored.oral.sessions.length, 3)
+    assert.equal(stored.oral.sessions[0].type, 'brushing')
+    assert.equal(stored.oral.sessions[1].type, 'flossing')
   } finally {
     Date.now = realNow
   }
+})
+
+test('oral care: toque de 3 s para e vibra; soltar antes cancela', async () => {
+  timers.clear(); timeouts.clear()
+  const Z = reset()
+  const Q = await import('../utils/queue.js')
+  const today = Q.todayStr()
+  Q.saveDay({ ...fixture(), date: today, oral: { count: 0, last_at: null, sessions: [] } })
+  await load('page/oral-care.js')
+  const page = Z.page
+  page.onInit(); page.build()
+  tap(Z, 'oral.record')
+  assert.equal(Z.vibrations.length, 1)
+  const pauseBtn = Z.widgets.find((w) => w.props.text === 'oral.pause')
+  pauseBtn.props.on_CLICK_DOWN()
+  assert.equal(timeouts.size, 1)
+  // soltar antes: cancela, não para
+  pauseBtn.props.on_CLICK_UP()
+  assert.equal(timeouts.size, 0)
+  assert.ok(texts(Z).includes('oral.pause'))
+  // segurar 3 s: para
+  pauseBtn.props.on_CLICK_DOWN()
+  runTimeouts()
+  assert.ok(texts(Z).includes('oral.extras'))
+  assert.equal(Z.vibrations.length, 2)
+  assert.equal(timers.size, 0)
+})
+
+test('oral care: fechar antes de parar descarta; onDestroy limpa o timer', async () => {
+  timers.clear(); timeouts.clear()
+  const Z = reset()
+  const Q = await import('../utils/queue.js')
+  const today = Q.todayStr()
+  Q.saveDay({ ...fixture(), date: today, oral: { count: 0, last_at: null, sessions: [] } })
+  await load('page/oral-care.js')
+  const page = Z.page
+  page.onInit(); page.build()
+  tap(Z, 'oral.record')
+  assert.equal(timers.size, 1)
+  page.onDestroy()
+  assert.equal(timers.size, 0)
+  assert.equal(timeouts.size, 0)
+  assert.equal(JSON.parse(Z.storage.getItem('queue', '[]')).length, 0)
+})
+
+test('oral care: complementos sem marcação salvam só a escovação', async () => {
+  timers.clear(); timeouts.clear()
+  const Z = reset()
+  const Q = await import('../utils/queue.js')
+  const today = Q.todayStr()
+  Q.saveDay({ ...fixture(), date: today, oral: { count: 0, last_at: null, sessions: [] } })
+  await load('page/oral-care.js')
+  const page = Z.page
+  page.onInit(); page.build()
+  tap(Z, 'oral.record')
+  tap(Z, 'oral.pause')
+  tap(Z, 'oral.stop')
+  assert.ok(texts(Z).includes('oral.extras'))
+  tap(Z, 'oral.save')
+  const all = JSON.parse(Z.storage.getItem('queue')).filter((x) => x.type === 'oral')
+  assert.equal(all.length, 1)
+  assert.equal(all[0].data.kind, 'brushing')
 })

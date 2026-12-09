@@ -34,6 +34,7 @@ tabela abaixo cita o arquivo pelo nome — os planos ainda não abertos não exi
 | `day-selection.md` | Um dia por vez no relógio: catálogo + `days[date]`, `fetchDay` | PR #5 (dia selecionado), reaplicado sobre a `main` | `feat/day-selection` | implementado |
 | `watch-health-metrics.md` | Todos os dados automáticos do relógio no botão Sincronizar (distância, FC, SpO₂, estresse) | `POST /api/health-data` | `feat/watch-health-metrics` | implementado |
 | `watch-widget.md` | Atalho no mostrador (widget) com resumo do dia e botão para abrir o app | v1.1 — pedido do usuário | `feat/watch-widget` | implementado |
+| `oral-care-recording.md` | Histórico + gravação de sessão (pausa, 3 s, vibração, complementos) | pedido do usuário | `feat/oral-care-recording` | implementado |
 
 ## Análise: planejado × implementado × novidades do SparkyFitness
 

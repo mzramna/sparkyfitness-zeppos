@@ -31,7 +31,7 @@ Só lê as preferências, sem chamar a API. Resposta: `{ config: Config }`. É o
 | mood | `{ mood_value: 1..5 }` — o celular converte para a escala do servidor: `v * 20 - 10` (10, 30, 50, 70, 90) |
 | symptom | `{ symptom_id, name, severity?: 1..5 }` |
 | weight | `{ weight_kg, unit: 'kg' }` |
-| oral | `{ kind: 'brushing', duration_seconds, completed_at }` |
+| oral | `{ kind: 'brushing' | 'flossing' | 'mouthwash' | 'tongue_cleaning', duration_seconds?, completed_at }` |
 | fast_start | `{ fasting_type, target_end_time }` (só hoje) |
 | fast_end | `{}` (só hoje) |
 | health | `{ type: 'steps'\|'active_calories'\|'distance'\|'heart_rate'\|'resting_heart_rate'\|'oxygen_saturation'\|'Stress'\|'SleepSession', value, ...extra }` — tipos aceitos por `POST /api/health-data` (distância em metros, FC/FC de repouso em bpm, SpO2 em %, estresse 1–100 e sono com `duration_in_seconds`). Só é enfileirado com `catalog.sensorMode === 'direct'`; fora dele o celular não envia, mas confirma o id |
@@ -65,7 +65,7 @@ Só lê as preferências, sem chamar a API. Resposta: `{ config: Config }`. É o
   fasting: { start_time, target_end_time, fasting_type, status } | null  // hoje: jejum atual; outros dias: o jejum do dia
   glucose: { value, unit: 'mg/dL' | 'mmol/L', at, trend: 'up'|'down'|'flat'|null } | null,  // última leitura do dia
   weight: { value, date, last } | null,                   // valor do dia (ou null) e último peso conhecido
-  oral: { count, last_at } | null                         // escovações do dia e horário local (HH:mm) da última
+  oral: { count, last_at, sessions: [{ type, at, duration }] } | null  // sessões do dia (type=care_type, at=HH:mm local, duration=null fora da escovação)
 }
 ```
 
