@@ -291,3 +291,6 @@ msgstr "set"
 
 msgid "oral.onlyToday"
 msgstr "A escovação só é registrada hoje"
+
+msgid "widget.open"
+msgstr "Abrir app"

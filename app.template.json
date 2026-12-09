@@ -36,6 +36,27 @@
         "app-side": {
           "path": "app-side/index"
         },
+        "secondary-widget": {
+          "widgets": [
+            {
+              "path": "secondary-widget/index",
+              "icon": "icon.png",
+              "preview": "preview.png",
+              "runtime": {
+                "type": "js"
+              },
+              "name": "SparkyFitness",
+              "i18n": {
+                "pt-BR": {
+                  "name": "SparkyFitness"
+                },
+                "en-US": {
+                  "name": "SparkyFitness"
+                }
+              }
+            }
+          ]
+        },
         "setting": {
           "path": "setting/index"
         }
