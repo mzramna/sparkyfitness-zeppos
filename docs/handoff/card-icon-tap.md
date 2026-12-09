@@ -59,5 +59,5 @@ node scripts/build.js --api all --verify
    Se abrir: ignorar o `CLICK_UP` quando houver `MOVE` desde o `CLICK_DOWN` (nova iteração
    nesta mesma branch, com teste).
 3. Tocar no ícone **não** abre a página nem sincroniza duas vezes (trava de 300 ms por cartão em
-   `card()`: fundo/ícone ignoram 2º clique; o botão só carimba o tempo). Se o firmware não propagar
+   `card()`: fundo, ícone e botão passam pela mesma trava, em qualquer ordem). Se o firmware não propagar
    o evento, a trava é inócua; se o toque legítimo repetido em <300 ms for necessário, ajustar.
