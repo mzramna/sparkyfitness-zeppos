@@ -199,20 +199,53 @@ msgstr "Cuidado bucal"
 msgid "oral.title"
 msgstr "Escovação"
 
-msgid "oral.start"
-msgstr "Iniciar"
-
-msgid "oral.done"
-msgstr "Concluir"
-
 msgid "oral.none"
 msgstr "Sem escovação neste dia"
 
 msgid "oral.count"
 msgstr "Hoje"
 
-msgid "oral.hint"
-msgstr "Escove por 2 minutos; o registro só é enviado ao concluir."
+msgid "oral.brushing"
+msgstr "Escovação"
+
+msgid "oral.history"
+msgstr "Histórico"
+
+msgid "oral.record"
+msgstr "Registrar"
+
+msgid "oral.back"
+msgstr "Voltar"
+
+msgid "oral.empty"
+msgstr "Sem registros neste dia"
+
+msgid "oral.pause"
+msgstr "Pausar"
+
+msgid "oral.resume"
+msgstr "Continuar"
+
+msgid "oral.stop"
+msgstr "Parar"
+
+msgid "oral.hold"
+msgstr "Segure 3 s para parar"
+
+msgid "oral.extras"
+msgstr "Complementar"
+
+msgid "oral.floss"
+msgstr "Fio dental"
+
+msgid "oral.mouthwash"
+msgstr "Enxaguante bucal"
+
+msgid "oral.tongue"
+msgstr "Limpeza de língua"
+
+msgid "oral.save"
+msgstr "Salvar"
 
 msgid "dash.loading"
 msgstr "Carregando..."

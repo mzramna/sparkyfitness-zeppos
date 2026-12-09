@@ -162,7 +162,11 @@ async function fetchDay(call, date) {
       count: Number(oral.brushing_count) || 0,
       last_at: oral.sessions && oral.sessions.length
         ? hhmmOf(oral.sessions[oral.sessions.length - 1].end_time || oral.sessions[oral.sessions.length - 1].start_time)
-        : null
+        : null,
+      sessions: ((oral.sessions) || []).map((x) => {
+        const at = hhmmOf(x.end_time || x.start_time)
+        return at ? { type: x.care_type || 'brushing', at, duration: x.duration_seconds != null ? Number(x.duration_seconds) : null } : null
+      }).filter(Boolean)
     } : null
   }
 }
@@ -244,10 +248,11 @@ export async function directSync(entries = [], date = todayStr()) {
       } else if (e.type === 'weight') {
         await call('POST', '/api/measurements/check-in', { entry_date: e.date, weight: e.data.weight_kg })
       } else if (e.type === 'oral') {
+        const kind = e.data.kind || 'brushing'
         await call('POST', '/api/v2/oral-care/entries', {
           entry_date: e.date,
-          care_type: 'brushing',
-          duration_seconds: Math.min(3600, Math.max(1, Math.round(Number(e.data.duration_seconds) || 0))),
+          care_type: kind,
+          ...(kind === 'brushing' ? { duration_seconds: Math.min(3600, Math.max(1, Math.round(Number(e.data.duration_seconds) || 0))) } : {}),
           end_time: e.data.completed_at || null
         })
       } else if (e.type === 'symptom') {

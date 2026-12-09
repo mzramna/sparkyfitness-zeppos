@@ -199,20 +199,53 @@ msgstr "Oral care"
 msgid "oral.title"
 msgstr "Brushing"
 
-msgid "oral.start"
-msgstr "Start"
-
-msgid "oral.done"
-msgstr "Finish"
-
 msgid "oral.none"
 msgstr "No brushing on this day"
 
 msgid "oral.count"
 msgstr "Today"
 
-msgid "oral.hint"
-msgstr "Brush for 2 minutes; the log is sent only when you finish."
+msgid "oral.brushing"
+msgstr "Brushing"
+
+msgid "oral.history"
+msgstr "History"
+
+msgid "oral.record"
+msgstr "Record"
+
+msgid "oral.back"
+msgstr "Back"
+
+msgid "oral.empty"
+msgstr "No records on this day"
+
+msgid "oral.pause"
+msgstr "Pause"
+
+msgid "oral.resume"
+msgstr "Resume"
+
+msgid "oral.stop"
+msgstr "Stop"
+
+msgid "oral.hold"
+msgstr "Hold 3 s to stop"
+
+msgid "oral.extras"
+msgstr "Complement"
+
+msgid "oral.floss"
+msgstr "Dental floss"
+
+msgid "oral.mouthwash"
+msgstr "Mouthwash"
+
+msgid "oral.tongue"
+msgstr "Tongue cleaning"
+
+msgid "oral.save"
+msgstr "Save"
 
 msgid "dash.loading"
 msgstr "Loading..."

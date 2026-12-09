@@ -78,6 +78,7 @@ export function reset({ settings = {}, routes = {}, sensors = {}, now = DEFAULT_
     alarm: { set: (o) => { const id = nextAlarm++; alarms.set(id, o); return id }, cancel: (id) => alarms.delete(id), _map: alarms },
     notified: [],
     notify: (o) => { Z.notified.push(o); return Z.notified.length },
+    vibrations: [],
     settings: { getItem: (k) => settings[k], setItem: (k, v) => { settings[k] = v } },
     fetched: [],
     routes

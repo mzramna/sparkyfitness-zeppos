@@ -20,7 +20,7 @@ const FAKE = {
     export const onGesture = (o) => { Z.gesture = o; Z.calls.push(["onGesture", o]) }
     export const offGesture = () => { Z.gesture = null; Z.calls.push(["offGesture"]) }
     export const GESTURE_UP = 1, GESTURE_DOWN = 2, GESTURE_LEFT = 3, GESTURE_RIGHT = 4`,
-  '@zos/sensor': 'const mk = (n) => class { constructor(...a) { return new Z.sensors[n](...a) } }; export const Step = mk("Step"), Calorie = mk("Calorie"), HeartRate = mk("HeartRate"), Sleep = mk("Sleep"), Distance = mk("Distance"), BloodOxygen = mk("BloodOxygen"), Stress = mk("Stress")',
+  '@zos/sensor': 'const mk = (n) => class { constructor(...a) { return new Z.sensors[n](...a) } }; export const Step = mk("Step"), Calorie = mk("Calorie"), HeartRate = mk("HeartRate"), Sleep = mk("Sleep"), Distance = mk("Distance"), BloodOxygen = mk("BloodOxygen"), Stress = mk("Stress"); export const VIBRATOR_SCENE_SHORT_MIDDLE = 1, VIBRATOR_SCENE_DURATION = 2, VIBRATOR_SCENE_DURATION_LONG = 3; export class Vibrator { start(o) { Z.vibrations.push(o || {}) } }',
   '@zos/alarm': 'export const set = (o) => Z.alarm.set(o); export const cancel = (id) => Z.alarm.cancel(id)',
   '@zos/notification': 'export const notify = (o) => Z.notify(o)',
   '@zos/app-service': 'export const exit = () => Z.calls.push(["exit"])',
