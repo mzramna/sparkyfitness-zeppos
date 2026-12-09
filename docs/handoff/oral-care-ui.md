@@ -66,7 +66,10 @@ Arquivos: `page/oral-care.js`, `test/hooks.mjs`.
 Testes: chamadas na ordem certa; com o fake lançando exceção (flag `Z.throwDisplay = true`
 lida pelo fake em `test/hooks.mjs`), a página não quebra.
 
-## Passo 5 — Vibração aos 2 min (Haiku)
+## Passo 5 — Vibração na meta (Haiku) — ATUALIZADO: meta configurável
+Implementado como configuração (`oralGoalMinutes`: 0=desligada,1,2 padrão,3), ver P3 no
+plano; `GOAL_SECONDS` não existe mais, a página usa `this.goalSeconds` (lido no
+`startSession`). Texto original abaixo para referência:
 - `startSession`: `this.goalHit = false`.
 - No tick do `setInterval`: `if (!this.goalHit && this.seconds() >= GOAL_SECONDS) { this.goalHit = true; vibe(VIBRATOR_SCENE_SHORT_MIDDLE) }`.
 Testes: com `Z.clock.advance`/`Date.now`, tick em 119 s (sem vibração extra), 120 s

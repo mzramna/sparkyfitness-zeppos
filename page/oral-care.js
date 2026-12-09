@@ -5,13 +5,19 @@ import * as hmUI from '@zos/ui'
 import { replace } from '@zos/router'
 import { getText as t } from '@zos/i18n'
 import { loadDay, addOral, addOralExtra, selectedDate, dayRelation } from '../utils/queue'
+import { localStorage } from '@zos/storage'
+import { ORAL_GOAL_DEFAULT, clampOralGoal } from '../utils/oral-goal'
 import { theme } from '../utils/theme'
 import { showToast, onGesture, offGesture, GESTURE_RIGHT } from '@zos/interaction'
 import { setPageBrightTime, pauseDropWristScreenOff, resetPageBrightTime, resetDropWristScreenOff } from '@zos/display'
 import { Vibrator, VIBRATOR_SCENE_SHORT_MIDDLE, VIBRATOR_SCENE_DURATION_LONG } from '@zos/sensor'
 
-const GOAL_SECONDS = 120
 const HOLD_MS = 3000
+
+// Meta de vibração em segundos (config em localStorage['config']); 0 = sem aviso.
+const configuredOralGoalSeconds = () => {
+  try { return clampOralGoal(JSON.parse(localStorage.getItem('config', '')).oralGoalMinutes) * 60 } catch (e) { return ORAL_GOAL_DEFAULT * 60 }
+}
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 
@@ -115,6 +121,7 @@ Page({
     this.elapsedMs = 0
     this.running = true
     this.goalHit = false
+    this.goalSeconds = configuredOralGoalSeconds() // lido uma vez por sessão, fora do tick
     vibe(VIBRATOR_SCENE_SHORT_MIDDLE)
     keepOn()
     this.render()
@@ -150,8 +157,8 @@ Page({
     this.timer = setInterval(() => {
       const s = this.seconds()
       if (this.timeTxt) this.timeTxt.setProperty(hmUI.prop.TEXT, clock(s))
-      // Meta de 2 min: vibra uma vez por sessão e não para o registro.
-      if (!this.goalHit && s >= GOAL_SECONDS) { this.goalHit = true; vibe(VIBRATOR_SCENE_SHORT_MIDDLE) }
+      // Meta configurada no celular (0 = desligada): vibra uma vez por sessão e não para o registro.
+      if (!this.goalHit && this.goalSeconds > 0 && s >= this.goalSeconds) { this.goalHit = true; vibe(VIBRATOR_SCENE_SHORT_MIDDLE) }
     }, 1000)
   },
   stopTimer() { if (this.timer) clearInterval(this.timer); this.timer = null },
@@ -240,4 +247,4 @@ Page({
   }
 })
 
-export { GOAL_SECONDS, HOLD_MS, clock }
+export { HOLD_MS, clock, configuredOralGoalSeconds }

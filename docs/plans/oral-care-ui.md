@@ -158,5 +158,12 @@ fila ao parar, como hoje.
 - **P2**: deslizar para voltar nos complementos deve **salvar** os marcados (como o
   botão Salvar) ou só sair (escovação já salva, complementos perdidos)? O plano escolhe
   "só sair".
-- **P3**: vibrar aos 2 min é desejado? (a especificação só pede início e fim; a constante
-  já existia). Se não, apagar `GOAL_SECONDS`.
+- **P3** (decidida): a vibração na meta **não é fixa**. É configurável no app do celular
+  (`setting/index.js`, Select "Vibrar ao atingir": Desligada / 1 / 2 (padrão) / 3 min),
+  gravada como `oralGoalMinutes`, validada por `clampOralGoal` (`utils/oral-goal.js`,
+  0..3, lixo → 2), repassada pelo `app-side` em `config` e lida por `page/oral-care.js` ao
+  iniciar a sessão (`configuredOralGoalSeconds`; `GOAL_SECONDS` foi removida). 0 = sem
+  vibração. Contrato em `CONTRACT.md`. Testes: `test/oral-goal.test.mjs`, `setting`,
+  `side` e `oral-care` (1/2/3 min, desligada, config inválida). `legacy/` não muda (sem
+  página de cuidado bucal). Só no relógio: sentir a vibração na meta escolhida e que a
+  nova meta vale só depois de sincronizar.

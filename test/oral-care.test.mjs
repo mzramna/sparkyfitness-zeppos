@@ -61,6 +61,33 @@ test('oral care: menu de hoje, histórico vazio e dia sem cache', async () => {
   assert.ok(texts(Z).includes('oral.empty'))
 })
 
+test('oral care: meta configurada no celular (1 min, 3 min, desligada, config inválida)', async () => {
+  const Z = reset()
+  const Q = await import('../utils/queue.js')
+  const run = async (cfg) => {
+    timers.clear(); timeouts.clear()
+    if (cfg !== undefined) Z.storage.setItem('config', cfg)
+    Q.saveDay({ ...fixture(), date: Q.todayStr(), oral: { count: 0, last_at: null, sessions: [] } })
+    await load('page/oral-care.js')
+    const now = Date.parse('2026-12-03T10:00:00Z'); const realNow = Date.now
+    Date.now = () => now
+    try {
+      Z.page.onInit(); Z.page.build(); tap(Z, 'oral.record')
+      const base = Z.vibrations.length
+      const [tm] = timers.values()
+      const at = (s) => { Date.now = () => now + s * 1000; tm.fn(); return Z.vibrations.length - base }
+      return { at }
+    } finally { Date.now = realNow }
+  }
+  const mk = async (cfg, secs) => { const r = await run(cfg); return secs.map((s) => r.at(s)) }
+  assert.deepEqual(await mk(JSON.stringify({ oralGoalMinutes: 1 }), [59, 60, 61]), [0, 1, 1])
+  assert.deepEqual(await mk(JSON.stringify({ oralGoalMinutes: 3 }), [120, 179, 180]), [0, 0, 1])
+  assert.deepEqual(await mk(JSON.stringify({ oralGoalMinutes: 0 }), [60, 120, 600]), [0, 0, 0]) // desligada
+  assert.deepEqual(await mk('{ruim', [119, 120]), [0, 1]) // config ilegível → 2 min
+  assert.deepEqual(await mk(JSON.stringify({ oralGoalMinutes: 77 }), [119, 120]), [0, 1])
+  assert.deepEqual(await mk(JSON.stringify({}), [119, 120]), [0, 1])
+})
+
 test('oral care: sessão completa com pausa, continuar, parar e complementos', async () => {
   timers.clear(); timeouts.clear()
   const Z = reset()

@@ -110,6 +110,22 @@ test('adiamento configurável no app do celular: 5/10/15/30, padrão 10 e grava 
   assert.equal(findDescendants(Z.setting.build({ settingsStorage }), (n) => n.type === 'TextInput').length, 2)
 })
 
+test('meta de vibração da escovação: desligada/1/2/3, padrão 2, valida o valor salvo', async () => {
+  const Z = reset()
+  const m = new Map([['oralGoalMinutes', '99']])
+  const settingsStorage = { getItem: (k) => m.get(k), setItem: (k, v) => m.set(k, v) }
+  await load('setting/index.js')
+  const sel = () => findDescendants(Z.setting.build({ settingsStorage }), (n) => n.type === 'Select')
+    .map((n) => n.props).find((p) => p.label === 'Vibrar ao atingir')
+  assert.equal(sel().value, '2') // valor salvo inválido → padrão
+  assert.deepEqual(sel().options.map((o) => o.value), ['0', '1', '2', '3'])
+  sel().onChange('0')
+  assert.equal(m.get('oralGoalMinutes'), '0')
+  assert.equal(sel().value, '0')
+  sel().onChange('9') // valor fora da faixa nunca é gravado como está
+  assert.equal(m.get('oralGoalMinutes'), '2')
+})
+
 test('estética do tema escuro: cartões estilizados, cabeçalho e dicas', async () => {
   const Z = reset()
   const m = new Map([['server', 'https://sparky.io'], ['apiKey', 'sec-123'], ['sensorMode', 'direct']])
@@ -128,7 +144,7 @@ test('estética do tema escuro: cartões estilizados, cabeçalho e dicas', async
   // Página raiz com fundo escuro e padding confortável
   assert.equal(root.props.style.backgroundColor, '#0f172a')
   assert.ok(Array.isArray(root.children))
-  assert.equal(root.children.length, 5)
+  assert.equal(root.children.length, 6)
 
   // 1. Header Card
   const headerCard = root.children[0]
@@ -156,7 +172,7 @@ test('estética do tema escuro: cartões estilizados, cabeçalho e dicas', async
   assert.ok(remindersTexts.some((t) => typeof t.children === 'string' && t.children.includes('app do celular')))
 
   // 5. Tips Card
-  const tipsCard = root.children[4]
+  const tipsCard = root.children[5]
   assert.equal(tipsCard.props.style.backgroundColor, '#1e293b')
   const tipsTexts = findDescendants(tipsCard, (n) => n.type === 'Text')
   assert.ok(tipsTexts.some((t) => typeof t.children === 'string' && t.children.includes('Configurações Móveis')))
