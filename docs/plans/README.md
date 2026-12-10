@@ -36,6 +36,7 @@ a tabela abaixo cita o arquivo pelo nome, e plano de branch ainda não mergeada 
 | `watch-health-metrics.md` | Todos os dados automáticos do relógio no botão Sincronizar (distância, FC, SpO₂, estresse) | `POST /api/health-data` | `feat/watch-health-metrics` | implementado |
 | `watch-widget.md` | Atalho no mostrador (widget) com resumo do dia e botão para abrir o app | v1.1 — pedido do usuário | `feat/watch-widget` | implementado |
 | `oral-care-recording.md` | Histórico + gravação de sessão (pausa, 3 s, vibração, complementos) | pedido do usuário | `feat/oral-care-recording` | implementado |
+| `sensor-permissions.md` | Permissões de distância/SpO₂/estresse no `app.json` | review do PR #26 (loja) | `fix/sensor-permissions` | planejado |
 
 ## Análise: planejado × implementado × novidades do SparkyFitness
 
