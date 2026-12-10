@@ -44,6 +44,7 @@ a tabela abaixo cita o arquivo pelo nome, e plano de branch ainda não mergeada 
 | `sensor-permissions.md` | Permissões de distância/SpO₂/estresse no `app.json` | review do PR #26 (loja) | `fix/sensor-permissions-impl` | implementado (pendente de validação no relógio) |
 | `widget-black-screen.md` | Widget do mostrador abre só tela preta: parte fixa antes da variável, `try/catch` com o erro na tela, `onCreate` do `app.js` protegido | relato do usuário ("atalho" = widget, só tela preta) | `fix/widget-black-screen` | implementado (pendente de validação no relógio) |
 | `med-reminder-alarms.md` | Lembrete de remédio robusto: falha na busca preserva alarmes, janela de 7 dias, sem alarmes fantasmas, não notifica dose já feita | relato do usuário ("parou de alertar na hora certa") | `fix/med-reminder-alarms` | implementado (pendente de validação no relógio) |
+| `settings-layout.md` | Tela de configurações no celular: rótulo legível acima do campo, valor do Select visível sem sobrepor o nome, larguras iguais, sem caminho de repositório no aviso | relato do usuário ("campos mal dimensionados… sobrepõe os valores") | `fix/settings-layout` | planejado |
 
 ## Análise: planejado × implementado × novidades do SparkyFitness
 
