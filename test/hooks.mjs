@@ -23,7 +23,7 @@ const FAKE = {
   '@zos/display': `const mk = (n) => (o) => { if (Z.throwDisplay === true || Z.throwDisplay === n) throw new Error('no display'); Z.calls.push([n, o]) }
     export const setPageBrightTime = mk("setPageBrightTime"), pauseDropWristScreenOff = mk("pauseDropWristScreenOff"), resetPageBrightTime = mk("resetPageBrightTime"), resetDropWristScreenOff = mk("resetDropWristScreenOff")`,
   '@zos/sensor': 'const mk = (n) => class { constructor(...a) { return new Z.sensors[n](...a) } }; export const Step = mk("Step"), Calorie = mk("Calorie"), HeartRate = mk("HeartRate"), Sleep = mk("Sleep"), Distance = mk("Distance"), BloodOxygen = mk("BloodOxygen"), Stress = mk("Stress"); export const VIBRATOR_SCENE_SHORT_MIDDLE = 1, VIBRATOR_SCENE_DURATION = 2, VIBRATOR_SCENE_DURATION_LONG = 3; export class Vibrator { start(o) { Z.vibrations.push(o || {}) } }',
-  '@zos/alarm': 'export const set = (o) => Z.alarm.set(o); export const cancel = (id) => Z.alarm.cancel(id)',
+  '@zos/alarm': 'export const set = (o) => Z.alarm.set(o); export const cancel = (id) => Z.alarm.cancel(id); export const getAllAlarms = () => Z.alarm.getAll()',
   '@zos/notification': 'export const notify = (o) => Z.notify(o)',
   '@zos/app-service': 'export const exit = () => Z.calls.push(["exit"])',
   '@zos/i18n': 'export const getText = (k) => k',

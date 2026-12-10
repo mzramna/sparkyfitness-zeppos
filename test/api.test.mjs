@@ -203,9 +203,11 @@ test('alarmes: hoje e amanhã numa chamada só; o dia visto continua de um dia s
   assert.equal((await api.fetchDay(DAY)).doses.length, 2)
 })
 
-test('alarmes: falha na rede vira lista vazia', async () => {
+test('alarmes: falha na busca de remédios ou de entradas devolve null (não apagar alarmes)', async () => {
   const { api } = await setup({ routes: without(/medications/) })
-  assert.deepEqual(await api.fetchAlarms(), [])
+  assert.equal(await api.fetchAlarms(), null)
+  const { api: semEntradas } = await setup({ routes: without(/medications\/entries/) })
+  assert.equal(await semEntradas.fetchAlarms(), null)
 })
 
 // ---- envio ----

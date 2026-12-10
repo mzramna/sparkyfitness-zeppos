@@ -72,7 +72,7 @@ test('lembretes sem rede não derrubam a sincronização', async () => {
   const Z = reset({ settings: S, routes: { ...r0, ...sendRoutes() } })
   const r = await run(Z, 'sync', { entries: [] })
   assert.equal(r.error, undefined)
-  assert.deepEqual(r.alarms, [])
+  assert.equal(r.alarms, null)
   assert.equal(r.day.date, DAY)
 })
 

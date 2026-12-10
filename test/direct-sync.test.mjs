@@ -195,6 +195,30 @@ test('regressão: o today do sync Wi-Fi mantém os alarmes de remédio agendados
   assert.deepEqual([...Z.alarm._map.keys()], ids2)
 })
 
+test('alarmes: janela de 7 dias e null quando remédios ou entradas falham', async () => {
+  reset()
+  const { saveConfig, directSync } = await load('utils/direct-sync.js')
+  saveConfig({ server: 'https://sparky.test', apiKey: 'k' })
+  const urls = []
+  const meds = [{ id: 'm1', name: 'L', dose_amount: 5, dose_unit: 'mg', schedules: [{ id: 's1', schedule_type_id: 'daily', time_of_day: '23:59:00' }] }]
+  const mk = (falha) => async ({ url }) => {
+    urls.push(url)
+    if (falha && url.includes(falha)) return { status: 500, body: 'erro' }
+    if (url.includes('/api/v2/medications/entries')) return { status: 200, body: '[]' }
+    if (url.includes('/api/v2/medications')) return { status: 200, body: JSON.stringify(meds) }
+    return { status: 200, body: 'null' }
+  }
+  globalThis.fetch = mk()
+  const ok = await directSync([])
+  assert.equal(new Set(ok.alarms.map((a) => a.scheduled_for.slice(0, 10))).size >= 7, true)
+  const q = urls.filter((u) => u.includes('/medications/entries') && u.includes('toDate')).map((u) => u.match(/fromDate=([\d-]+)&toDate=([\d-]+)/))
+  assert.ok(q.some((m) => (new Date(m[2]) - new Date(m[1])) / 864e5 === 6))
+  for (const falha of ['/api/v2/medications/entries', '/api/v2/medications?', '/api/v2/medications']) {
+    globalThis.fetch = mk(falha)
+    assert.equal((await directSync([])).alarms, null)
+  }
+})
+
 test('directSync trata erros de HTTP e ausência de config', async () => {
   reset()
   const { saveConfig, directSync } = await load('utils/direct-sync.js')

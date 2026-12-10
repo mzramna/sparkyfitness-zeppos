@@ -75,7 +75,7 @@ export function reset({ settings = {}, routes = {}, sensors = {}, now = DEFAULT_
     sensors: Object.fromEntries(['Step', 'Calorie', 'HeartRate', 'Sleep'].map((n) => [n, class {
       constructor() { if (!(n in sensors)) throw new Error(`${n} indisponível`); Object.assign(this, sensors[n]) }
     }])),
-    alarm: { set: (o) => { const id = nextAlarm++; alarms.set(id, o); return id }, cancel: (id) => alarms.delete(id), _map: alarms },
+    alarm: { set: (o) => { const id = nextAlarm++; alarms.set(id, o); return id }, cancel: (id) => alarms.delete(id), getAll: () => [...alarms.keys()], _map: alarms },
     notified: [],
     notify: (o) => { Z.notified.push(o); return Z.notified.length },
     vibrations: [],

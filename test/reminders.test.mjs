@@ -30,6 +30,14 @@ test('scheduleReminders cancela os antigos, cria alarmes com param e guarda ids'
   assert.deepEqual(JSON.parse(Z.storage.getItem('alarms')), ids)
 })
 
+test('scheduleReminders cancela fantasmas do sistema mesmo com o storage vazio', async () => {
+  const Z = reset()
+  Z.alarm._map.set(201, {}); Z.alarm._map.set(202, {})
+  const { scheduleReminders } = await load('utils/reminders.js')
+  const ids = scheduleReminders([dose()], NOW)
+  assert.deepEqual([...Z.alarm._map.keys()], ids)
+})
+
 test('storage corrompido e alarme que falha (id 0) são tolerados', async () => {
   const Z = reset()
   Z.storage.setItem('alarms', '{ruim')
