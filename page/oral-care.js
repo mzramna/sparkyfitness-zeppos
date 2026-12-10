@@ -393,7 +393,7 @@ Page({
     try { offDigitalCrown?.() } catch (e) {}
     this.stopTimer()
     this.holdCancel()
-    this.commit()
+    try { this.commit() } catch (e) {} // falha de storage não pode deixar tela acesa nem gesto registrado
     releaseScreen()
     try { offGesture?.() } catch (e) {}
   }

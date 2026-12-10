@@ -544,6 +544,14 @@ test('oral care: onDestroy grava uma vez', async () => {
   assert.equal(queue().length, 2)
 })
 
+test('oral care: onDestroy libera gesto e coroa mesmo se a gravação lançar', async () => {
+  const { Z, page } = await stopped()
+  Z.storage.setItem = () => { throw new Error('storage') }
+  page.onDestroy()
+  const names = Z.calls.map((c) => c[0])
+  assert.ok(names.includes('offGesture') && names.includes('offDigitalCrown'))
+})
+
 test('oral care: onDestroy na confirmação grava', async () => {
   const { queue, page, hold } = await stopped()
   hold()
