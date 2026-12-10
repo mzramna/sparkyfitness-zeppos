@@ -38,6 +38,18 @@ test('scheduleReminders cancela fantasmas do sistema mesmo com o storage vazio',
   assert.deepEqual([...Z.alarm._map.keys()], ids)
 })
 
+test('scheduleReminders: com getAllAlarms não cancela id guardado que não está mais vivo (já disparou)', async () => {
+  const Z = reset()
+  Z.storage.setItem('alarms', JSON.stringify([401]))
+  const canceled = []
+  const cancel = Z.alarm.cancel
+  Z.alarm.cancel = (id) => { canceled.push(id); return cancel(id) }
+  Z.alarm._map.set(402, {})
+  const { scheduleReminders } = await load('utils/reminders.js')
+  scheduleReminders([], NOW)
+  assert.deepEqual(canceled, [402])
+})
+
 test('scheduleReminders: sem getAllAlarms usa os ids guardados; teto de MAX_ALARMS nos mais próximos', async () => {
   const Z = reset()
   Z.alarm.getAll = () => { throw new Error('indisponível') }

@@ -26,10 +26,11 @@ const readAlarms = () => {
 }
 
 export function scheduleReminders(doses, now = new Date()) {
-  // Todo alarme do app é lembrete: cancela também os que o sistema guarda e o storage perdeu (fantasmas).
-  let all = []
-  try { all = getAllAlarms() || [] } catch (e) {}
-  new Set([...readAlarms(), ...all]).forEach((id) => cancel(id))
+  // Todo alarme do app é lembrete: getAllAlarms() lista os vivos deste app (inclusive os que o storage
+  // perdeu). Ids guardados só como fallback: os já disparados podem ter sido reaproveitados pelo sistema.
+  let live = null
+  try { live = getAllAlarms() } catch (e) {}
+  ;(Array.isArray(live) ? live : readAlarms()).forEach((id) => cancel(id))
   // set() devolve 0 quando falha; esses ids não vão para a lista
   const ids = pickReminders(doses, now)
     .sort((a, b) => new Date(a.scheduled_for) - new Date(b.scheduled_for))

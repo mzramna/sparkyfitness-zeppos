@@ -75,8 +75,10 @@ Evidência no código (`main` em 9dfccb3):
   "não sei, não mexa"; `alarms: []` = "não há doses" (cancela). O relógio só chama
   `scheduleReminders` com array e mostra no toast que os lembretes não foram atualizados.
 - **Cancelamento por `getAllAlarms()`.** Todo alarme deste app é lembrete de remédio (único uso de
-  `set` em `utils/reminders.js`), então `scheduleReminders` cancela a união de `getAllAlarms()`
-  (protegido por `try`) com os ids guardados. Elimina fantasmas e duplicados.
+  `set` em `utils/reminders.js`), então `scheduleReminders` cancela o que `getAllAlarms()` devolve
+  (só alarmes vivos deste mini programa, segundo a doc). Os ids guardados ficam só como fallback
+  quando `getAllAlarms` lança: id já disparado pode ter sido reaproveitado (NÃO verificado), e
+  cancelá-lo às cegas poderia atingir outro alarme. Elimina fantasmas e duplicados.
 - **Dose já feita não notifica.** `med_reminder` (ramo sem `status`) consulta `loadDay(date)` e,
   se a dose estiver `done`, sai sem notificar (mesma checagem que o "Adiar" já faz).
 - **legacy (API 1.0):** `hmApp.alarmNew/alarmCancel`; listar todos os alarmes no API 1.0 **NÃO
