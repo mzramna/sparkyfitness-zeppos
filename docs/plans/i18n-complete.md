@@ -4,6 +4,12 @@
 **Branch:** `feat/i18n-complete` (a partir da `main` em `ad7c583`)
 **Origem:** pedido do usuário: "o app como um todo deve usar o i18n para poder suportar multiplos idiomas".
 
+**Decisões do usuário (respondidas):**
+1. Idiomas: só **pt-BR e en-US** agora; a estrutura fica pronta e testada para adicionar idioma criando `.po`, sem mexer em código (passo a passo no `README.md`, passo 9).
+2. Idioma: **segue o sistema** (relógio e celular); sem seletor.
+3. Formatos: decimal pelo idioma, hora **sempre 24 h**, e **conversão kg↔lb e ml↔oz** (passo 10, isolado: ver "Conversão de unidades").
+4. Merge: as branches de cuidado bucal (descarte e histórico) entram **primeiro**; esta rebaseia sobre a `main` e só mexe em `page/oral-care.js` no passo 7.
+
 ## Problema
 
 Hoje só as telas do relógio (modern) passam por `getText`. O resto tem texto fixo em português,
@@ -54,7 +60,7 @@ Consequência para o `app-side`: o celular não tem i18n documentado. **Decisão
    - `set.*` — **só** em `setting/i18n/*.po` (app do celular), nunca em `page/i18n`.
 2. **Placeholders**: `{nome}` (letras), substituídos por `fmt(str, vars)` em `utils/i18n.js` (novo, ~5 linhas; o legacy
    ganha a mesma função). Nada de montar frase por concatenação de duas chaves. **Plural**: evitado por redação
-   ("Enviados: 3", "Lembrete: 5 min"), sem regra de plural por idioma (o `getText` não tem; ver Dúvidas).
+   ("Enviados: 3", "Lembrete: 5 min"), sem regra de plural por idioma (o `getText` não tem; decisão do usuário).
 3. **`CONTRACT.md` muda** no campo `error` do `sync`/`day`: passa a ser um código `err.*` **ou** texto cru vindo do
    servidor (`HTTP 500 - …`, que não é nosso). O relógio mostra `t(error)` se começar com `err.`, senão o texto cru.
    Compatível nos dois sentidos: relógio novo com `app-side` velho mostra a frase PT antiga; relógio velho com
@@ -63,8 +69,8 @@ Consequência para o `app-side`: o celular não tem i18n documentado. **Decisão
    em código**: `page/i18n/<código>.po` + `setting/i18n/<código>.po` + `preview_<código>.png` do widget (exigido
    pelo `--verify`). O `scripts/build.js` passa a gerar `i18n` do `app.json` (nome do app e do widget) a partir dos
    arquivos, em vez da lista fixa em `app.template.json`.
-5. **Unidades**: `ml`/`kg` continuam vindo do servidor/código como hoje (o app não converte kg↔lb nem ml↔oz no
-   relógio; converter seria feature nova — ver Dúvidas). Separador decimal sai de `fmt.decimal`.
+5. **Formatos**: separador decimal sai de `fmt.decimal`; hora continua `HH:MM` 24 h (`hhmm`, sem `getTimeFormat`).
+   Unidades kg/lb e ml/oz: ver "Conversão de unidades" (o que é guardado e enviado continua em kg/ml).
 6. **Legacy**: passa a ler os **mesmos** `page/i18n/*.po` (sem tabela própria) — ver passo 6.
 7. **Estratégia de conflito com as branches de cuidado bucal** (em paralelo, também mexem em `page/i18n/*.po` e
    `page/oral-care.js`): esta branch **não renomeia nem apaga** chave `oral.*` e não reordena os `.po` (chave
@@ -83,12 +89,13 @@ Cada passo é um commit; `npm test` verde em cada um.
 | 1 | **Garantias primeiro**: generalizar `test/i18n.test.mjs` (idiomas por `readdir`, placeholders, literais) e criar `scripts/i18n-check.mjs` (mesma lógica, exit ≠ 0, chamado pelo `--verify`). Os testes de literal entram com a lista de **pendências conhecidas** do inventário como `TODO` explícito, que cada passo seguinte esvazia | Sonnet | testes passam com a lista de pendências; apagar uma pendência sem corrigir o código faz o teste falhar |
 | 2 | Erros de sync viram código `err.*` em `app-side/api.js`, `app-side/index.js`, `utils/direct-sync.js`; `page/index.js` traduz `err.*`; atualizar `CONTRACT.md` e os testes que comparam a frase (`test/side.test.mjs`, `test/direct-sync.test.mjs`, `test/api.test.mjs`) | Sonnet | `grep -n "sem rede\|tempo esgotado\|data inválida\|config ausente\|método inválido\|configure servidor" app-side utils page` vazio |
 | 3 | `utils/i18n.js` com `fmt(str, vars)`; trocar as concatenações (`page/index.js` l. 227, `page/list.js` l. 109, `utils/time.js` `dayLabel`) por `fmt.*`; decimal do peso por `fmt.decimal` (`page/list.js` l. 41 e 46–47) | Haiku | testes de `fmt` e de `dayLabel` em pt-BR e en-US |
-| 4 | Hora 12/24 h: `hhmm` usa `getTimeFormat()` de `@zos/settings` **só se o usuário escolher "seguir o relógio"** (Dúvida 3); senão nada muda | Haiku | teste com `TIME_FORMAT_12` → `9:05 PM`; harness estrito aceita `getTimeFormat` |
+| 4 | (cancelado: hora fica 24 h por decisão do usuário) | — | `hhmm` sem mudança |
 | 5 | Configurações no celular: `setting/i18n/{pt-BR,en-US}.po` com chaves `set.*`; `setting/index.js` usa `gettext` de `'i18n'`; fake `'i18n'` em `test/hooks.mjs`. Mantém regras do CLAUDE.md (sem `cond && X`, segredo mascarado) | Sonnet | `test/setting.test.mjs` passa; teste de literal cobre `setting/` |
 | 6 | Legacy: trocar `legacy/lib/i18n.js` por `gettext` de `'i18n'` lendo `page/i18n/*.po` copiados no build 1.0 (`scripts/build.js`). Se o relógio 1.0 **não** ler (validação), plano B: `legacy/lib/i18n.js` **gerado** pelo build a partir dos `.po`, com idioma por `hmSetting.getLanguage()` (número) → código pela tabela oficial. `legacy/setting` e `legacy/app-side` como nos passos 2 e 5; decimal do peso como no 3. Tirar `legacy` do `SKIP` do teste | Sonnet | `test/legacy.test.mjs` e `test/i18n.test.mjs` cobrem legacy; `--verify` 1.0 acha os `.po` |
 | 7 | Rebase em `origin/main` (cuidado bucal); `page/oral-care.js` l. 83 (`fmt.oralCount`) e l. 107 (data por `dayLabel`); zerar a lista de pendências do passo 1 | Haiku | lista de pendências vazia; `npm test` e `node scripts/build.js --api all --verify` verdes |
-| 8 | Idiomas extras (só os que o usuário aprovar na Dúvida 1): novos `.po` + previews do widget | Haiku (tradução revisada pelo usuário) | testes por idioma passam sem mudar código |
-| 9 | `docs/plans/README.md` (status), `HANDOFF.md`, `README.md` (como adicionar idioma) | Haiku | — |
+| 8 | Ensaio de idioma novo **sem commitar**: copiar `en-US.po` para `es-ES.po` (relógio e `setting/`) + preview, rodar `npm test` e `--verify`, apagar. Prova que adicionar idioma não exige código | Haiku | testes e `--verify` passam com o 3º idioma e voltam ao normal sem ele |
+| 9 | `docs/plans/README.md` (status), `HANDOFF.md`, `README.md` com a seção "Adicionar um idioma": (1) copiar `page/i18n/en-US.po` para `page/i18n/<código>.po` (código da tabela oficial, ex.: `es-ES`) e traduzir cada `msgstr` mantendo os `{placeholders}`; (2) idem `setting/i18n/en-US.po`; (3) criar `preview_<código>.png` do widget em cada `assets/<alvo>/`; (4) `npm test` (chaves, placeholders, largura) e `node scripts/build.js --api all --verify`; (5) validar no relógio com o sistema naquele idioma | Haiku | seguir o README reproduz o ensaio do passo 8 |
+| 10 | **Conversão de unidades** (isolado, depois do 1–9; pode virar PR próprio se o review pedir): ver seção abaixo | Sonnet | testes de ida e volta abaixo |
 
 ## Testes (nomes literais e critérios)
 
@@ -99,7 +106,7 @@ Em `test/i18n.test.mjs` (estendido) e `scripts/i18n-check.mjs`:
 - `<lang>: sem chave sobrando no .po` — já existe; idem.
 - `setting <lang>: toda chave gettext(...) existe e nenhuma sobra` — mesmo scanner para `gettext(` em `setting/` e `legacy/setting/` contra `setting/i18n/*.po`.
 - `<lang>: placeholders iguais aos do idioma padrão` — para cada chave, o conjunto `{x}` do msgstr é igual ao de `pt-BR` (falha se en-US tiver `{n}` e pt-BR não).
-- `sem texto visível fora do i18n` — varre `page/`, `secondary-widget/`, `app-service/`, `setting/`, `utils/`, `app-side/`, `legacy/{page,setting,utils,app-side}`: toda string literal (aspas e partes fixas de template, sem comentários) com **palavra de ≥ 3 letras** (`/[A-Za-zÀ-ÿ]{3,}/`) e com espaço **ou** letra acentuada falha, salvo: chave i18n (`/^[a-z]+\.[a-zA-Z0-9.]+$/`), caminhos `.png`/`page/...`, nomes `@zos/*`, valores CSS/cores, URLs, e uma `ALLOW` com cada exceção + motivo (`'SparkyFitness'`, `'⚡ SparkyFitness'`, `'app: '`; `'API key'` só se a Dúvida 1 decidir não traduzir o termo). Critério: hoje encontra exatamente as pendências do inventário; no fim, lista vazia.
+- `sem texto visível fora do i18n` — varre `page/`, `secondary-widget/`, `app-service/`, `setting/`, `utils/`, `app-side/`, `legacy/{page,setting,utils,app-side}`: toda string literal (aspas e partes fixas de template, sem comentários) com **palavra de ≥ 3 letras** (`/[A-Za-zÀ-ÿ]{3,}/`) e com espaço **ou** letra acentuada falha, salvo: chave i18n (`/^[a-z]+\.[a-zA-Z0-9.]+$/`), caminhos `.png`/`page/...`, nomes `@zos/*`, valores CSS/cores, URLs, e uma `ALLOW` com cada exceção + motivo (`'SparkyFitness'`, `'⚡ SparkyFitness'`, `'app: '`). Critério: hoje encontra exatamente as pendências do inventário; no fim, lista vazia.
 - `erros de sync são códigos err.* e cada um tem tradução` — `app-side` e `direct-sync` só devolvem `error` igual a `err.*` ou `HTTP …`; toda `err.*` existe nos `.po`.
 - `fmt troca placeholders e deixa os desconhecidos visíveis` — `fmt('{n} x', { n: 3 })` → `'3 x'`; `fmt('{y}', {})` → `'{y}'`.
 - `dayLabel monta a data pelo molde do idioma` — com `fmt.dayLabel` de en-US e pt-BR.
@@ -110,14 +117,54 @@ Em `test/i18n.test.mjs` (estendido) e `scripts/i18n-check.mjs`:
 Tamanho do pacote: cada `.po` do relógio tem ~4,6 KB; o de configurações ~3 KB. Cada idioma extra custa ~8 KB
 mais os previews do widget por alvo (o maior custo).
 
-## Trocar o idioma (decisão do usuário — não assumida)
+## Idioma: segue o sistema (decidido)
 
-| Opção | Como | Custo |
-|---|---|---|
-| A. Seguir o sistema (padrão Zepp) | relógio: idioma do relógio; celular: idioma que o app Zepp entregar (NÃO VERIFICADO qual) | zero código; o relógio e o celular podem ficar em idiomas diferentes |
-| B. Seletor "Idioma do app" nas configurações do celular | `config.language` vai ao relógio no sync; o relógio precisaria de tabela própria (o `getText` não aceita idioma) | alto: duplica o mecanismo do sistema (o mesmo problema do `legacy/lib/i18n.js`), só vale após o próximo sync; a tela de configurações continua no idioma do sistema |
+Relógio: idioma do relógio (`getText`/`gettext`); idioma sem `.po` cai no `defaultLanguage` (`pt-BR`). Celular:
+idioma que o app Zepp entregar às configurações (NÃO VERIFICADO se é o do app Zepp ou o do sistema do celular;
+anotar no `CONTRACT.md` após a validação). Sem seletor e sem `config.language`.
 
-Recomendação: **A**.
+## Conversão de unidades (passo 10)
+
+**Por que um passo isolado no fim:** não depende do i18n além de `fmt.decimal`, mexe no contrato (`Day`), no
+`app-side`, no `direct-sync` e na entrada do peso; isolado, não bloqueia o i18n e pode sair em PR próprio
+(`feat/unit-conversion`, com este trecho virando `docs/plans/unit-conversion.md`) se o review achar grande.
+
+**Fonte da preferência:** `GET /api/user-preferences`, que **já é lida** ao buscar o dia
+(`app-side/api.js` l. 120 e `utils/direct-sync.js` l. 129, hoje só para `default_glucose_unit`). Sem pedido novo.
+Nomes dos campos de peso e de água no SparkyFitness: **NÃO VERIFICADO** (provável `default_weight_unit` =
+`kg`/`lbs`; o de água é desconhecido) — o passo 10 começa conferindo o código do servidor (Haiku, leitura). O
+idioma do sistema **não** decide unidade (en-US não implica libras). Preferência ausente → `kg`/`ml` (hoje).
+
+**Contrato (`CONTRACT.md`):** `Day` ganha `units: { weight: 'kg' | 'lb', water: 'ml' | 'oz' }`, normalizado no
+`app-side` e no `direct-sync` (mesmo padrão do `glucose.unit`). Fila, `Day.weight.value`, `Day.water.ml`/`goal_ml`
+e o que vai ao servidor (`weight_kg`, `unit: 'kg'`; `change` de recipiente) **não mudam**: só exibição e entrada
+convertem.
+
+**Onde aparece (exibição):**
+
+| Valor | Lugares |
+|---|---|
+| Peso | `page/list.js` l. 41 (cabeçalho) e 45–48 (botões de passo); `page/index.js` l. 114 (cartão); `legacy/page/index.js` l. 173; `legacy/page/list.js` l. 83 e 91–94 |
+| Água (total/meta) | `page/index.js` l. 79 e 86; `page/list.js` l. 28; `secondary-widget/index.js` l. 76; `legacy/page/index.js` l. 141 e 151; `legacy/page/list.js` l. 13 |
+| Recipientes (`${c.volume}${c.unit}`) | **sem conversão**: já vêm na unidade cadastrada pelo usuário no servidor |
+| Barra de progresso da água | sem mudança (razão `ml/goal_ml` independe da unidade) |
+
+**Conversão (`utils/units.js`, ~15 linhas; cópia em `legacy/utils/units.js`):** `LB_KG = 0.45359237`,
+`OZ_ML = 29.5735` (o mesmo de `calcVolumeMl`). Exibição: `lb = round1(kg / LB_KG)`, `oz = round(ml / OZ_ML)`,
+`kg`/`ml` como hoje; texto com `fmt.decimal`. **Entrada do peso em lb:** passos de ±0,1 e ±1 **lb**; ao salvar,
+`kg = round2(lb × LB_KG)`; `addWeight` passa a arredondar a **0,01 kg** (hoje 0,1 kg, `utils/queue.js` l. 70),
+senão 150,0 lb → 68,0 kg → 149,9 lb. Com 0,01 kg (≈ 0,022 lb < 0,05 lb) a volta é exata a 0,1 lb. NÃO VERIFICADO:
+o servidor aceita 2 casas em `weight` (o check-in hoje recebe 1).
+
+**Testes (nomes literais):**
+- `units: lb → kg → lb é exato a 0,1 lb de 50,0 a 500,0` — para todo `x` em passos de 0,1: `toLb(fromLb(x)) === x`.
+- `units: kg → lb → kg não desloca o valor guardado` — `fromLb(toLb(k))` difere de `k` em ≤ 0,05 kg e `k` não é reescrito ao só exibir.
+- `units: ml → oz arredonda para inteiro e kg/ml passam sem mudança` — `toOz(250) === 8`, `show(250, 'ml') === '250 ml'`.
+- `units: preferência ausente ou desconhecida → kg e ml` — `normalizeUnits(undefined)` e `normalizeUnits({ weight: 'stone' })`.
+- `addWeight em lb grava weight_kg em kg com 2 casas e unit 'kg'` — fila recebe `{ weight_kg: 68.04, unit: 'kg' }` para 150,0 lb.
+- `fetchDay devolve units do user-preferences (app-side e direct-sync iguais)` — mesmo `units` para a mesma resposta fake.
+- `dashboard e widget mostram água em oz quando units.water = 'oz'` e `cabeçalho do peso mostra lb quando units.weight = 'lb'`.
+- O teste de largura do i18n roda também com `units` em lb/oz (texto mais longo).
 
 ## Só no relógio / celular (vira checklist "Só no relógio" no PR)
 
@@ -126,17 +173,10 @@ Recomendação: **A**.
 - [ ] App de configurações no celular em inglês e em português (descobrir se segue o app Zepp ou o sistema do celular e anotar no `CONTRACT.md`).
 - [ ] Legacy (API 1.0) em inglês: confirma que `gettext` lê os `.po` (senão plano B do passo 6) e que o bug "sempre pt-BR" sumiu.
 - [ ] Erro de sync sem internet e sem configuração: toast traduzido (`err.offline`, `err.noConfig`).
-- [ ] Hora 12 h (se escolhida) com o relógio em 12 h.
+- [ ] Unidades: com a preferência do servidor em lb/oz, peso e água no relógio (dashboard, lista, widget, legacy) em lb/oz; salvar um peso em lb e conferir no servidor o mesmo valor em kg; voltar para kg/ml.
 - [ ] Textos mais longos (en-US e extras) não saem do círculo nas telas de 480 e nos alvos menores.
-
-## Dúvidas para o usuário (bloqueiam os passos indicados)
-
-1. **Idiomas além de pt-BR e en-US** (passo 8; e se termos como "API key"/"Health Connect" ficam em inglês): (a) nenhum agora, só a estrutura — **recomendado**; (b) + es-ES; (c) + es-ES, fr-FR, de-DE.
-2. **Escolha do idioma**: (a) seguir o sistema — **recomendado**; (b) seletor nas configurações do celular.
-3. **Formatos** (passos 3–4): (a) decimal por idioma, hora sempre 24 h, unidades como vêm do servidor — **recomendado**; (b) (a) + hora 12/24 h seguindo o relógio (API ≥ 2.1; legacy fica 24 h); (c) (b) + conversão kg↔lb e ml↔oz (vira plano próprio).
-4. **Ordem com as branches de cuidado bucal**: (a) elas fazem merge primeiro e esta rebaseia antes do passo 7 — **recomendado**; (b) esta vai primeiro e elas rebaseiam (passam a ter os testes de literal); (c) congelar textos novos nelas até esta entrar.
 
 ## Fora deste plano
 
-RTL (árabe, hebraico); conversão de unidade kg↔lb / ml↔oz no relógio; plural por regra de idioma; tradução de
+Idiomas além de pt-BR e en-US (só a estrutura); seletor de idioma; hora 12 h; RTL (árabe, hebraico); plural por regra de idioma; tradução de
 nomes vindos do servidor (alimentos, remédios, sintomas, refeições — vêm prontos da instância).
