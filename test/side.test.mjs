@@ -156,6 +156,13 @@ test('celular sem internet (fetch rejeita) marca offline; erro HTTP não marca',
   globalThis.fetch = async () => { throw undefined }
   r = await run(Z, 'sync', { entries: [item('1', 'mood', { mood_value: 3 })] })
   assert.equal(r.error, 'sem rede')
+  // parcial: grava a 1ª e a rede cai na 2ª (formato do qual a página depende para não duplicar)
+  let n = 0
+  Z = base()
+  globalThis.fetch = async () => { if (++n === 2) throw new Error('Failed to fetch'); return { status: 200, ok: true, json: async () => ({}), text: async () => '{}' } }
+  r = await run(Z, 'sync', { entries: [item('1', 'mood', { mood_value: 3 }), item('2', 'mood', { mood_value: 3 })] })
+  assert.deepEqual(r.synced, ['1'])
+  assert.equal(r.offline, true)
   Z = base({ '/api/mood': { status: 500, body: '' } })
   r = await run(Z, 'sync', { entries: [item('1', 'mood', { mood_value: 3 })] })
   assert.match(r.error, /HTTP 500/)
