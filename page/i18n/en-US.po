@@ -49,9 +49,6 @@ msgstr "Protein"
 msgid "dash.remaining"
 msgstr "Remaining"
 
-msgid "dash.sent"
-msgstr "sent"
-
 msgid "dash.remindersStale"
 msgstr "reminders not updated"
 
@@ -204,9 +201,6 @@ msgstr "Brushing"
 
 msgid "oral.none"
 msgstr "No brushing on this day"
-
-msgid "oral.count"
-msgstr "Today"
 
 msgid "oral.brushing"
 msgstr "Brushing"
@@ -396,3 +390,36 @@ msgstr "Watch Wi-Fi not available on this model"
 
 msgid "dash.wifiNoConfig"
 msgstr "No server on the watch: sync once via the phone"
+
+msgid "err.noConfig"
+msgstr "Set the server and API key in the Zepp app"
+
+msgid "err.offline"
+msgstr "No network"
+
+msgid "err.timeout"
+msgstr "Timed out"
+
+msgid "err.badDate"
+msgstr "Invalid date"
+
+msgid "err.badMethod"
+msgstr "Invalid method"
+
+msgid "fmt.dayLabel"
+msgstr "{wd}, {mo} {d}"
+
+msgid "fmt.sent"
+msgstr "Sent: {n} ({via})"
+
+msgid "fmt.registered"
+msgstr "Logged ({n})"
+
+msgid "fmt.oralCount"
+msgstr "Today: {n}"
+
+msgid "fmt.oralLast"
+msgstr "Today: {n} · {last}"
+
+msgid "fmt.decimal"
+msgstr "."

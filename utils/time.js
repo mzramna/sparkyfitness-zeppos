@@ -1,3 +1,4 @@
+import { fmt } from './i18n.js'
 export const pad = (n) => String(n).padStart(2, '0')
 export const hhmm = (iso) => { const d = new Date(iso); return `${pad(d.getHours())}:${pad(d.getMinutes())}` }
 
@@ -20,5 +21,5 @@ export function dayLabel(date, now, t) {
   const d = new Date(dayNo(date) * 864e5)
   const wd = t(`day.${WD[d.getUTCDay()]}`)
   const mo = t(`month.${MON[d.getUTCMonth()]}`)
-  return { key, text: `${wd}, ${+date.slice(8, 10)} ${mo}` }
+  return { key, text: fmt(t('fmt.dayLabel'), { wd, d: +date.slice(8, 10), mo }) }
 }

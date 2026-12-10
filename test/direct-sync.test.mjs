@@ -233,7 +233,7 @@ test('alarmes: janela de 7 dias e null quando remédios ou entradas falham', asy
 test('directSync trata erros de HTTP e ausência de config', async () => {
   reset()
   const { saveConfig, directSync } = await load('utils/direct-sync.js')
-  assert.match((await directSync([])).error, /config ausente/)
+  assert.match((await directSync([])).error, /err.noConfig/)
 
   saveConfig({ server: 'https://sparky.test', apiKey: 'key-abc' })
   globalThis.fetch = async () => ({ status: 401, body: JSON.stringify({ message: 'Unauthorized' }) })
@@ -428,7 +428,7 @@ test('directSync: falha no meio devolve o que já foi gravado (sem lançar) e HT
   assert.equal(r.sensorMode, 'direct')
 })
 
-test('directSync: fetch rejeitado = offline (com o que já foi gravado); sem mensagem vira "sem rede"', async () => {
+test('directSync: fetch rejeitado = offline (com o que já foi gravado); sem mensagem vira err.offline', async () => {
   reset()
   const { saveConfig, directSync } = await load('utils/direct-sync.js')
   saveConfig({ server: 'https://sparky.test', apiKey: 'k' })
@@ -438,7 +438,7 @@ test('directSync: fetch rejeitado = offline (com o que já foi gravado); sem men
   assert.deepEqual([r.synced, r.error, r.offline], [['1'], 'network', true])
   globalThis.fetch = () => { throw undefined } // lançamento síncrono também conta
   r = await directSync(W)
-  assert.deepEqual([r.synced, r.error, r.offline], [[], 'sem rede', true])
+  assert.deepEqual([r.synced, r.error, r.offline], [[], 'err.offline', true])
 })
 
 test('directSync: prazo de 15 s por pedido; estourar não é offline', async () => {
@@ -452,7 +452,7 @@ test('directSync: prazo de 15 s por pedido; estourar não é offline', async () 
   try {
     globalThis.fetch = () => new Promise(() => {}) // nunca responde
     const r = await directSync(W)
-    assert.deepEqual([r.synced, r.error, r.offline], [[], 'tempo esgotado', undefined])
+    assert.deepEqual([r.synced, r.error, r.offline], [[], 'err.timeout', undefined])
     assert.equal(waits[0], 15000)
   } finally { globalThis.setTimeout = realSet }
 })

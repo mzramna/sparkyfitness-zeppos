@@ -240,7 +240,7 @@ test('sync: envia a fila e a data, guarda catálogo e dia, reaplica o que foi re
   assert.equal(Q.loadDay(TODAY).water.ml, 1000)
   assert.deepEqual(Q.loadCatalog().flowLevels, ['none', 'heavy'])
   assert.deepEqual(alarmDoseIds(Z), ['m4'])
-  assert.ok(toasts(Z).includes('1 dash.sent (dash.viaPhone)'))
+  assert.ok(toasts(Z).includes('Enviados: 1 (dash.viaPhone)'))
   assert.equal(replaces(Z).at(-1).url, 'page/index')
 })
 
@@ -252,7 +252,7 @@ test('sync com alarms null preserva os alarmes e avisa no toast', async () => {
   await tick(); await tick()
   assert.ok(Z.alarm._map.has(900))
   assert.equal(Z.storage.getItem('alarms'), '[900]')
-  assert.ok(toasts(Z).includes('0 dash.sent (dash.viaPhone) (dash.remindersStale)'))
+  assert.ok(toasts(Z).includes('Enviados: 0 (dash.viaPhone) (dash.remindersStale)'))
 })
 
 test('sync com alarms [] cancela os alarmes existentes e não avisa', async () => {
@@ -262,7 +262,7 @@ test('sync com alarms [] cancela os alarmes existentes e não avisa', async () =
   tap(Z, 'dash.sync (')
   await tick(); await tick()
   assert.equal(Z.alarm._map.has(900), false)
-  assert.ok(toasts(Z).includes('0 dash.sent (dash.viaPhone)'))
+  assert.ok(toasts(Z).includes('Enviados: 0 (dash.viaPhone)'))
 })
 
 test('sync de um dia passado manda essa data', async () => {
@@ -313,7 +313,7 @@ test('sync: erro do servidor, falha do lembrete e celular desconectado', async (
 test('sync sem lista de enviados nem dia: toast com zero, sem lembretes', async () => {
   const { Z } = await open('page/index.js', { request: async () => ({}) })
   tap(Z, 'dash.sync ('); await tick(); await tick()
-  assert.ok(toasts(Z).includes('0 dash.sent (dash.viaPhone)'))
+  assert.ok(toasts(Z).includes('Enviados: 0 (dash.viaPhone)'))
   assert.equal(Z.alarm._map.size, 0)
   assert.equal(replaces(Z).at(-1).url, 'page/index')
 })
@@ -399,7 +399,7 @@ test('lista de água: total do dia selecionado e +/- por recipiente', async () =
   assert.ok(texts(Z).includes('750 / 2000 ml'))
   tap(Z, '− Copo')
   assert.deepEqual(queue(Z).map((e) => e.data), [{ container_id: 3, change: 1 }, { container_id: 3, change: -1 }])
-  assert.ok(toasts(Z).includes('list.registered (2)'))
+  assert.ok(toasts(Z).includes('Registrado (2)'))
 })
 
 test('lista de água: recipientes com volume, e vazio sem recipiente', async () => {
@@ -417,7 +417,7 @@ test('água − no total já zerado: cabeçalho fica em 0 e a fila registra −1
   const { Z } = await open('page/list.js', { days: [D], params: { key: 'water' } })
   tap(Z, '− Copo')
   assert.ok(texts(Z).includes('0 / 2000 ml'))
-  assert.ok(toasts(Z).includes('list.registered (1)'))
+  assert.ok(toasts(Z).includes('Registrado (1)'))
   assert.deepEqual(queue(Z).map((e) => e.data), [{ container_id: 3, change: -1 }])
 })
 
@@ -474,7 +474,7 @@ test('remédios: PRN sem dose e com dose sem unidade, sem seção sem medicament
   assert.ok(texts(Z).includes('Calcio 2'))
   tap(Z, 'Vitamina C')
   assert.deepEqual(queue(Z)[0].data, { medication_id: 'm9', status: 'prn_taken', dose_amount: null, dose_unit: null })
-  assert.ok(toasts(Z).includes('list.registered (1)'))
+  assert.ok(toasts(Z).includes('Registrado (1)'))
   assert.equal(replaces(Z).length, 0)
   const none = await open('page/list.js', { days: [fixture()], cat: { ...catalog(), medications: [] }, params: { key: 'meds' } })
   assert.ok(!texts(none.Z).includes('list.prn'))
@@ -525,7 +525,7 @@ test('ciclo lista os cinco fluxos e humor os cinco níveis', async () => {
   for (const f of ['none', 'spotting', 'light', 'medium', 'heavy']) assert.ok(texts(r.Z).includes(`flow.${f}`), f)
   tap(r.Z, 'flow.spotting')
   assert.deepEqual(queue(r.Z)[0].data, { flow_level: 'spotting' })
-  assert.ok(toasts(r.Z).includes('list.registered (1)'))
+  assert.ok(toasts(r.Z).includes('Registrado (1)'))
   r = await open('page/list.js', { days: [fixture()], params: { key: 'mood' } })
   for (let v = 1; v <= 5; v++) assert.ok(texts(r.Z).includes(`mood.${v}`), `mood.${v}`)
   tap(r.Z, 'mood.1')
@@ -696,15 +696,18 @@ test('jejum ativo sem preferências ainda permite encerrar', async () => {
 
 test('dayLabel: hoje, ontem, amanhã e demais datas com dia da semana e mês', () => {
   const now = new Date(2026, 9, 24, 10, 0)
-  const tr = (k) => k
+  const tr = (k) => (k === 'fmt.dayLabel' ? '{wd}, {d} {mo}' : k)
   assert.deepEqual(dayLabel(TODAY, now, tr), { key: 'today', text: 'day.today' })
   assert.deepEqual(dayLabel(YESTERDAY, now, tr), { key: 'yesterday', text: 'day.yesterday' })
   assert.deepEqual(dayLabel(TOMORROW, now, tr), { key: 'tomorrow', text: 'day.tomorrow' })
   assert.deepEqual(dayLabel('2026-10-20', now, tr), { key: null, text: 'day.tue, 20 month.oct' })
   assert.deepEqual(dayLabel('2026-12-31', now, tr), { key: null, text: 'day.thu, 31 month.dec' })
-  const pt = { 'day.tue': 'Ter', 'day.thu': 'Qui', 'month.oct': 'out', 'month.dec': 'dez' }
+  const pt = { 'fmt.dayLabel': '{wd}, {d} {mo}', 'day.tue': 'Ter', 'day.thu': 'Qui', 'month.oct': 'out', 'month.dec': 'dez' }
   assert.equal(dayLabel('2026-10-20', now, (k) => pt[k]).text, 'Ter, 20 out')
   assert.equal(dayLabel('2026-12-31', now, (k) => pt[k]).text, 'Qui, 31 dez')
+  // en-US: o molde inverte a ordem (mês antes do dia) sem mexer no código
+  const en = { 'fmt.dayLabel': '{wd}, {mo} {d}', 'day.tue': 'Tue', 'month.oct': 'Oct' }
+  assert.equal(dayLabel('2026-10-20', now, (k) => en[k]).text, 'Tue, Oct 20')
   // a virada do mês e do ano não quebra a diferença de dias
   assert.equal(dayLabel('2027-01-01', new Date(2026, 11, 31, 23, 0), tr).key, 'tomorrow')
 })
@@ -877,7 +880,7 @@ test('dashboard numa mesma carga: cabeçalho, cache, pedidos, metas zeradas, sem
   show({ ...fixture(), doses: [] })
   assert.ok(!texts(Z).includes('+'))
   tap(Z, 'dash.sync ('); await tick(); await tick()
-  assert.ok(toasts(Z).includes('0 dash.sent (dash.viaPhone)'))
+  assert.ok(toasts(Z).includes('Enviados: 0 (dash.viaPhone)'))
 })
 
 test('listas: todas as telas e estados vazios numa mesma carga', async () => {
@@ -906,7 +909,7 @@ test('listas: todas as telas e estados vazios numa mesma carga', async () => {
   show({ key: 'weight' }, { day: { ...fixture(), weight: null } })
   assert.ok(texts(Z).includes('weight.none'))
   show({ key: 'weight' }, { day: { ...fixture(), weight: { value: null, date: null, last: 70.2 } } })
-  assert.ok(texts(Z).includes('70.2 kg'))
+  assert.ok(texts(Z).includes('70,2 kg'))
   tap(Z, '− 0,1'); tap(Z, '+ 0,1'); tap(Z, '+ 1'); tap(Z, '− 1')
   show({ key: 'weight', draft: 68.4 }); tap(Z, 'weight.save')
   assert.deepEqual(queue(Z).at(-1).data, { weight_kg: 68.4, unit: 'kg' })
@@ -1009,7 +1012,7 @@ async function route(mode, { phone = 'ok', wifi = 'ok', cfg = WATCH, fetchless =
   tap(Z, 'dash.sync ('); await settle()
   return { Z, Q, calls, toasts: toasts(Z).filter((x) => x !== 'dash.syncing') }
 }
-const SENT = (n, via) => `${n} dash.sent (dash.${via})`
+const SENT = (n, via) => `Enviados: ${n} (dash.${via})`
 
 test('sync: 4 modos × (principal ok / falha do celular / falha do Wi-Fi)', async () => {
   // [modo, celular, wifi, toast final, pedidos sync ao celular, entradas gravadas pelo Wi-Fi, entradas que sobram na fila]
@@ -1051,7 +1054,7 @@ test('sync: sem syncRoute (ausente ou inválido) o celular é tentado primeiro (
 
 test('sync: this.request resolvendo undefined não quebra (celular sem resposta)', async () => {
   const r = await route('phone-only', { phone: async () => undefined })
-  assert.equal(r.toasts.at(-1), '0 dash.sent (dash.viaPhone)')
+  assert.equal(r.toasts.at(-1), 'Enviados: 0 (dash.viaPhone)')
 })
 
 test('sync pelo Wi-Fi limpa a fila e busca a config no celular em segundo plano (menos se o celular acabou de falhar)', async () => {

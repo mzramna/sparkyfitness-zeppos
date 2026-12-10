@@ -26,7 +26,11 @@ const FAKE = {
   '@zos/alarm': 'export const set = (o) => Z.alarm.set(o); export const cancel = (id) => Z.alarm.cancel(id); export const getAllAlarms = () => Z.alarm.getAll()',
   '@zos/notification': 'export const notify = (o) => Z.notify(o)',
   '@zos/app-service': 'export const exit = () => Z.calls.push(["exit"])',
-  '@zos/i18n': 'export const getText = (k) => k',
+  // Chaves fmt.* (moldes e separador decimal) vêm do pt-BR.po real; o resto devolve a chave, para os testes lerem `dash.sync` etc.
+  '@zos/i18n': `import { readFileSync } from 'node:fs'
+    const FMT = {}
+    for (const m of readFileSync(${JSON.stringify(fileURLToPath(new URL('../page/i18n/pt-BR.po', import.meta.url)))}, 'utf8').matchAll(/^msgid "(fmt\\.[^"]*)"\\nmsgstr "(.*)"$/gm)) FMT[m[1]] = m[2]
+    export const getText = (k) => FMT[k] ?? k`,
   '@zeppos/zml/base-page': 'export const BasePage = (o) => o',
   '@zeppos/zml/base-app': 'export const BaseApp = (o) => ({ ...o, onCreate(...a) { if (Z.mixinThrows) throw new Error(Z.mixinThrows); return o.onCreate.apply(this, a) } })',
   '@zeppos/zml/base-side': 'export const BaseSideService = (o) => o; export const settingsLib = { getItem: (k) => Z.settings.getItem(k), setItem: (k, v) => Z.settings.setItem(k, v) }'

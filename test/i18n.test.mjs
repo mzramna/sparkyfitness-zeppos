@@ -3,11 +3,14 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { literals } from './literals.mjs'
+import { fmt, num, errText } from '../utils/i18n.js'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const read = (p) => readFileSync(join(ROOT, p), 'utf8')
 const SKIP = new Set(['node_modules', 'test', 'build', 'dist', 'coverage', 'legacy'])
 // Todo .js do projeto, sem depender de quem importa @zos/i18n.
+const jsFilesAll = (d) => { try { return readdirSync(join(ROOT, d)).filter((f) => f.endsWith('.js')).map((f) => join(d, f)) } catch { return [] } }
 const jsFiles = (d) => readdirSync(join(ROOT, d), { withFileTypes: true }).flatMap((e) => {
   const p = join(d, e.name)
   if (e.isDirectory()) return SKIP.has(e.name) || e.name.startsWith('.') ? [] : jsFiles(p)
@@ -67,9 +70,11 @@ const { used, unresolved } = (() => {
   const used = new Set()
   const unresolved = []
   for (const f of jsFiles('.')) {
+    // Códigos de erro `err.*` viajam como literal (app-side/direct-sync) e viram t(error) em utils/i18n.js.
+    for (const m of read(f).matchAll(/'(err\.\w+)'/g)) used.add(m[1])
     for (const arg of firstArgs(read(f))) {
       const lits = [...arg.matchAll(/(['"`])((?:(?!\1).)*)\1/g)].map((x) => x[2])
-      if (!lits.length) { unresolved.push(`${f}: chave não literal em ${arg}`); continue }
+      if (!lits.length) { if (f !== 'utils/i18n.js') unresolved.push(`${f}: chave não literal em ${arg}`); continue }
       for (const lit of lits) {
         if (!lit.includes('${')) { used.add(lit); continue }
         if (!(lit in DYNAMIC)) { unresolved.push(`${f}: chave dinâmica sem lista conhecida: ${lit}`); continue }
@@ -86,7 +91,8 @@ const po = (l) => {
   assert.equal(pairs.length, (src.match(/^msgid /gm) || []).length, `${l}.po: bloco msgid sem msgstr logo abaixo`)
   return pairs.map((m) => ({ id: m[1], str: m[2] }))
 }
-const LANGS = ['pt-BR', 'en-US']
+const LANGS = readdirSync(join(ROOT, 'page/i18n')).filter((f) => f.endsWith('.po')).map((f) => f.slice(0, -3)).sort()
+const DEFAULT = 'pt-BR'
 const ids = Object.fromEntries(LANGS.map((l) => [l, po(l).map((e) => e.id)]))
 
 test('o scanner acha as chaves conhecidas (sanidade)', () => {
@@ -112,8 +118,69 @@ for (const l of LANGS) {
   })
 }
 
-test('en-US e pt-BR têm exatamente as mesmas chaves', () => {
-  const en = new Set(ids['en-US']), pt = new Set(ids['pt-BR'])
-  assert.deepEqual([...en].filter((k) => !pt.has(k)).sort(), [], 'faltam no pt-BR')
-  assert.deepEqual([...pt].filter((k) => !en.has(k)).sort(), [], 'faltam no en-US')
+test('idiomas vêm de page/i18n e há pelo menos pt-BR e en-US', () => {
+  assert.ok(LANGS.includes('pt-BR') && LANGS.includes('en-US'), LANGS.join(', '))
+})
+
+for (const l of LANGS.filter((x) => x !== DEFAULT)) {
+  test(`${l} e ${DEFAULT} têm exatamente as mesmas chaves`, () => {
+    const a = new Set(ids[l]), b = new Set(ids[DEFAULT])
+    assert.deepEqual([...a].filter((k) => !b.has(k)).sort(), [], `faltam no ${DEFAULT}`)
+    assert.deepEqual([...b].filter((k) => !a.has(k)).sort(), [], `faltam no ${l}`)
+  })
+
+  test(`${l}: placeholders iguais aos do ${DEFAULT}`, () => {
+    const ph = (str) => [...str.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(',')
+    const base = Object.fromEntries(po(DEFAULT).map((e) => [e.id, ph(e.str)]))
+    const bad = po(l).filter((e) => e.id in base && ph(e.str) !== base[e.id]).map((e) => e.id)
+    assert.deepEqual(bad, [], `placeholders diferentes em ${l}.po: ${bad.join(', ')}`)
+  })
+}
+
+test('erros de sync são códigos err.* e cada um tem tradução', () => {
+  const codes = [...used].filter((k) => k.startsWith('err.'))
+  assert.ok(codes.length >= 5, codes.join(', '))
+  for (const l of LANGS) for (const c of codes) assert.ok(ids[l].includes(c), `${l}.po sem ${c}`)
+})
+
+test('fmt troca placeholders e deixa os desconhecidos visíveis; num usa o decimal do idioma; errText traduz só err.*', () => {
+  assert.equal(fmt('{n} x', { n: 3 }), '3 x')
+  assert.equal(fmt('{y}', {}), '{y}')
+  assert.equal(fmt('{n}{n}', { n: 0 }), '00')
+  const t = (k) => ({ 'fmt.decimal': ',', 'err.offline': 'Sem rede' }[k])
+  assert.equal(num(72.5, t), '72,5')
+  assert.equal(num(70, t), '70')
+  assert.equal(errText('err.offline', t), 'Sem rede')
+  assert.equal(errText('HTTP 500 - x', t), 'HTTP 500 - x')
+  assert.equal(errText(undefined, t), undefined)
+})
+
+// ---- nenhum texto visível fora do i18n ----
+// Toda string fixa com palavra de 3+ letras e (espaço ou letra acentuada) é texto de usuário. Exceções, com o motivo:
+const ALLOW = {
+  'app: ': 'prefixo de depuração do widget (erro de boot), não é texto de interface',
+  'Bearer ': 'cabeçalho HTTP Authorization',
+  ': HTTP ': 'mensagem técnica do servidor (HTTP 500 - ...) repassada como veio',
+  'HTTP ': 'mensagem técnica do servidor (HTTP 500 - ...) repassada como veio'
+}
+// Pastas ainda fora da varredura: esvaziadas pelos passos seguintes do plano (configurações do celular e legacy).
+const PENDING_DIRS = ['setting', 'legacy/page', 'legacy/utils', 'legacy/app-side', 'legacy/setting', 'legacy/lib']
+const SCAN_DIRS = ['page', 'secondary-widget', 'app-service', 'app-side', 'utils', 'setting', 'legacy/page', 'legacy/utils', 'legacy/app-side', 'legacy/setting', 'legacy/lib']
+  .filter((d) => !PENDING_DIRS.includes(d))
+const visibleText = (l) => /[A-Za-zÀ-ÿ]{3,}/.test(l.text) && (/\s/.test(l.text) || /[À-ÿ]/.test(l.text)) && !/^[a-z]+\.[\w.]+$/.test(l.text)
+
+test('sem texto visível fora do i18n (page, widget, serviço, app-side, utils, setting, legacy)', () => {
+  const hits = []
+  for (const d of SCAN_DIRS) {
+    for (const f of [...jsFilesAll(d), ...(d === 'page' ? ['app.js'] : [])]) {
+      for (const l of literals(read(f))) if (visibleText(l) && !(l.text in ALLOW)) hits.push(`${f}:${l.line} ${JSON.stringify(l.text)}`)
+    }
+  }
+  assert.deepEqual(hits, [], 'texto fixo no código: mova para um .po (page/i18n ou setting/i18n) ou justifique em ALLOW')
+})
+
+test('o detector de texto fixo pega português acentuado e frases, e ignora chaves e comentários', () => {
+  const src = "// comentário não conta\nconst a = 'sem rede'\nconst b = `valor ${x} enviado`\nconst c = 'dash.sync'\nconst d = 'Cancelar'\nconst e = 'ação'\n"
+  const hits = literals(src).filter(visibleText).map((l) => l.text)
+  assert.deepEqual(hits, ['sem rede', 'valor ', ' enviado', 'ação']) // 'Cancelar' (palavra solta sem acento) não é detectável: limite conhecido
 })

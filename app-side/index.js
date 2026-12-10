@@ -32,7 +32,7 @@ AppSideService(BaseSideService({
       }
       return
     }
-    if (req.method !== 'sync') return res(null, { error: 'método inválido' })
+    if (req.method !== 'sync') return res(null, { error: 'err.badMethod' })
     const sensorMode = config.sensorMode
     const synced = []
     const seen = new Map() // day-summary por data, para a conferência do POST de oral
