@@ -1,5 +1,5 @@
 // Atalho no mostrador: resumo do dia em cache e um botão que abre o app.
-// Widget não tem BLE nem rede: lê o Day que as páginas já gravaram (utils/queue.js).
+// Widget não sincroniza (sem dados em tempo real por BLE): lê o Day que as páginas já gravaram (utils/queue.js).
 import * as hmUI from '@zos/ui'
 import { push } from '@zos/router'
 import { getText as t } from '@zos/i18n'
