@@ -9,3 +9,6 @@ export const clampOralGoal = (v) => {
   const n = v == null || String(v).trim() === '' ? NaN : Math.round(Number(v))
   return n >= ORAL_GOAL_MIN && n <= ORAL_GOAL_MAX ? n : ORAL_GOAL_DEFAULT
 }
+
+// Duração de uma sessão editada (histórico e seletor): inteiro preso em 1..3600 s.
+export const clampOralSeconds = (s) => Math.min(3600, Math.max(1, Math.round(Number(s) || 0)))
