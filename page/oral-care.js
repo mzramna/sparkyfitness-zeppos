@@ -253,7 +253,7 @@ Page({
   toggleExtra(kind) { this.extras[kind] = !this.extras[kind]; this.render() },
   // Grava a sessão pendente (escovação + complementos marcados) uma única vez, sem navegar.
   commit() {
-    if (!this.pending || this.screen === 'done') return
+    if (!this.pending) return
     const p = this.pending
     const at = new Date().toISOString()
     addOral(p.seconds, p.at, p.date)
