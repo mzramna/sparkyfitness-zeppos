@@ -370,3 +370,32 @@ test('sem caminho de repositório: nenhum texto mostrado ao usuário cita docs/ 
     }
   }
 })
+
+// Layout do legacy (API 1.0): só tem servidor, API key e modo dos sensores (sem prioridade, adiamento nem vibração).
+async function legacyScreen(m) {
+  const Z = reset()
+  await load('legacy/setting/index.js')
+  return Z.setting.build({ settingsStorage: { getItem: (k) => m.get(k), setItem: (k, v) => m.set(k, v) } })
+}
+
+test('legacy: rótulo próprio acima de cada controle, Select sem label/title e linha "Atual"', async () => {
+  const m = new Map()
+  let root = await legacyScreen(m)
+  for (const name of ['URL do servidor', 'API key', 'Modo de sincronização']) assert.ok(findField(root, name), `campo "${name}" sem rótulo acima do controle`)
+  for (const n of findDescendants(root, (x) => x.type === 'TextInput')) assert.equal(n.props.label, undefined)
+  assert.equal(findDescendants(root, (n) => n.type === 'Section').length, 0)
+
+  const select = selectOf(root, 'Modo de sincronização')
+  for (const k of ['label', 'title', 'subStyle']) assert.equal(select[k], undefined)
+  assert.equal(select.style.width, '100%')
+  assert.equal(select.value, 'health-connect')
+  assert.ok(texts(root).includes('Atual: Via Health Connect'))
+
+  select.onChange('direct')
+  assert.equal(m.get('sensorMode'), 'direct')
+  root = await legacyScreen(m)
+  assert.ok(texts(root).includes('Atual: Direto pela API'))
+  assert.equal(selectOf(root, 'Modo de sincronização').value, 'direct')
+  assert.ok(!texts(root).some((t) => t.includes('docs/health-connect.md')))
+  walk(root)
+})
