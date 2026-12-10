@@ -19,8 +19,8 @@ só fecha com CI verde e merge feito. O plano é escrito antes do código e mora
 
 Um plano pode ser **cancelado**: marque `Status: cancelado` e o motivo, sem implementar.
 
-Cada plano (`docs/plans/<slug>.md`) nasce na branch do seu trabalho e chega à `main` no merge, por isso a
-tabela abaixo cita o arquivo pelo nome — os planos ainda não abertos não existem na `main`.
+Cada plano (`docs/plans/<slug>.md`) nasce na branch do seu trabalho e só chega à `main` no merge;
+a tabela abaixo cita o arquivo pelo nome, e plano de branch ainda não mergeada não existe na `main`.
 
 ## Estado
 
