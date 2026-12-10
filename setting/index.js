@@ -207,7 +207,7 @@ AppSettingsPage({
       View({ style: styles.headerCard }, [
         View({ style: styles.headerRow }, [
           Text({ style: styles.headerTitle, bold: true }, '⚡ SparkyFitness'),
-          Text({ style: styles.headerBadge }, 'Zepp OS Companion'),
+          Text({ style: styles.headerBadge }, 'App do relógio'),
         ]),
         Text({ style: styles.headerSubtitle }, 'Sincronize água, medicamentos, ciclo menstrual, hábitos e telemetria de saúde com o SparkyFitness.'),
       ]),
@@ -224,7 +224,7 @@ AppSettingsPage({
       View({ style: styles.card }, [
         Text({ style: styles.cardTitle, bold: true }, 'Dados do relógio'),
         Text({ style: styles.cardSubtitle }, 'Passos, calorias, distância, FC, SpO₂, estresse e sono.'),
-        select('Modo de Sincronização', mode, [
+        select('Modo de sincronização', mode, [
           { name: 'Via Health Connect', value: 'health-connect' },
           { name: 'Direto pela API', value: 'direct' },
         ], (v) => s.setItem('sensorMode', v)),
@@ -290,7 +290,7 @@ AppSettingsPage({
         Text({ style: styles.fieldHint }, '• Água, remédios e jejum são sincronizados em segundo plano ou manualmente no relógio.'),
         Text({ style: styles.fieldHint }, '• Os registros ficam salvos localmente no relógio mesmo quando desconectado do celular.'),
         View({ style: styles.footer }, [
-          Text({ style: styles.footerText }, 'SparkyFitness Zepp OS • Configurações Móveis'),
+          Text({ style: styles.footerText }, 'SparkyFitness para Zepp OS • Configurações'),
         ]),
       ]),
     ])

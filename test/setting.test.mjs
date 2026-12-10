@@ -85,10 +85,10 @@ test('campos mostram o valor salvo e onChange grava sem espaços', async () => {
 
 test('seção de sensores: padrão Health Connect, escolha grava sensorMode e a ajuda muda', async () => {
   const m = new Map()
-  let card = cardOf(await screen(m), 'Modo de Sincronização')
+  let card = cardOf(await screen(m), 'Modo de sincronização')
   assert.equal(findDescendants(card, (n) => n.type === 'Text' && n.children === 'Dados do relógio').length, 1)
 
-  let select = selectOf(card, 'Modo de Sincronização')
+  let select = selectOf(card, 'Modo de sincronização')
   assert.deepEqual(select.options, [
     { name: 'Via Health Connect', value: 'health-connect' },
     { name: 'Direto pela API', value: 'direct' }
@@ -102,8 +102,8 @@ test('seção de sensores: padrão Health Connect, escolha grava sensorMode e a 
   // Seleciona modo direct
   select.onChange('direct')
   assert.equal(m.get('sensorMode'), 'direct')
-  card = cardOf(await screen(m), 'Modo de Sincronização')
-  select = selectOf(card, 'Modo de Sincronização')
+  card = cardOf(await screen(m), 'Modo de sincronização')
+  select = selectOf(card, 'Modo de sincronização')
   assert.equal(select.value, 'direct')
   const directHelp = findDescendants(card, (n) => n.type === 'Text' && n.props?.paragraph)[0]
   assert.ok(directHelp)
@@ -114,7 +114,7 @@ test('seção de sensores: padrão Health Connect, escolha grava sensorMode e a 
   // Volta para Health Connect
   select.onChange('health-connect')
   assert.equal(m.get('sensorMode'), 'health-connect')
-  card = cardOf(await screen(m), 'Modo de Sincronização')
+  card = cardOf(await screen(m), 'Modo de sincronização')
   const revertedHelp = findDescendants(card, (n) => n.type === 'Text' && n.props?.paragraph)[0]
   assert.match(revertedHelp.children, /App Zepp/)
   const hcTitle = findDescendants(card, (n) => n.type === 'Text' && n.props?.bold && /Recomendado/.test(n.children))[0]
@@ -181,7 +181,7 @@ test('estética do tema escuro: cartões estilizados, cabeçalho e dicas', async
   assert.equal(headerCard.props.style.border, '1px solid #334155')
   const headerTexts = findDescendants(headerCard, (n) => n.type === 'Text')
   assert.ok(headerTexts.some((t) => typeof t.children === 'string' && t.children.includes('SparkyFitness')))
-  assert.ok(headerTexts.some((t) => typeof t.children === 'string' && t.children.includes('Zepp OS Companion')))
+  assert.ok(headerTexts.some((t) => typeof t.children === 'string' && t.children.includes('App do relógio')))
 
   // 2. Server Card
   const serverCard = root.children[1]
@@ -203,7 +203,7 @@ test('estética do tema escuro: cartões estilizados, cabeçalho e dicas', async
   const tipsCard = root.children[6]
   assert.equal(tipsCard.props.style.backgroundColor, '#1e293b')
   const tipsTexts = findDescendants(tipsCard, (n) => n.type === 'Text')
-  assert.ok(tipsTexts.some((t) => typeof t.children === 'string' && t.children.includes('Configurações Móveis')))
+  assert.ok(tipsTexts.some((t) => typeof t.children === 'string' && t.children.includes('Configurações')))
 })
 
 test('paridade: versão legada legacy/setting/index.js possui os mesmos campos e estilos', async () => {
@@ -276,7 +276,7 @@ test('prioridade da sincronização: 4 modos, padrão celular primeiro e valida 
 })
 
 test('sobreposição: rótulo claro acima de cada campo, controle sem label e Select sem altura/padding fixos', async () => {
-  const names = ['URL do servidor', 'API key', 'Modo de Sincronização', 'Sincronizar', 'Adiar lembrete por', 'Vibrar ao atingir']
+  const names = ['URL do servidor', 'API key', 'Modo de sincronização', 'Sincronizar', 'Adiar lembrete por', 'Vibrar ao atingir']
   for (const m of [new Map(), new Map([['sensorMode', 'direct']])]) {
     const groups = fieldGroups(await screen(m))
     assert.deepEqual(groups.map((g) => g.children[0].children), names)
