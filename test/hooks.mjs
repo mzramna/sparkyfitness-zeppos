@@ -28,7 +28,7 @@ const FAKE = {
   '@zos/app-service': 'export const exit = () => Z.calls.push(["exit"])',
   '@zos/i18n': 'export const getText = (k) => k',
   '@zeppos/zml/base-page': 'export const BasePage = (o) => o',
-  '@zeppos/zml/base-app': 'export const BaseApp = (o) => o',
+  '@zeppos/zml/base-app': 'export const BaseApp = (o) => ({ ...o, onCreate(...a) { if (Z.mixinThrows) throw new Error(Z.mixinThrows); return o.onCreate.apply(this, a) } })',
   '@zeppos/zml/base-side': 'export const BaseSideService = (o) => o; export const settingsLib = { getItem: (k) => Z.settings.getItem(k), setItem: (k, v) => Z.settings.setItem(k, v) }'
 }
 

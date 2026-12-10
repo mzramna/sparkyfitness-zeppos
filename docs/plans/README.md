@@ -42,6 +42,7 @@ a tabela abaixo cita o arquivo pelo nome, e plano de branch ainda não mergeada 
 | `store-publication.md` | Publicação na loja Zepp: guia de publicação, textos e ícone da loja (appId, capturas e release por tag ficam fora ou pendentes) | pedido do usuário (pós-v1.1.0) | `feat/store-publication` | implementado (capturas pendentes do usuário) |
 | `wifi-direct-sync.md` | Prioridade de sincronização configurável no app do celular (celular primeiro [padrão], Wi-Fi primeiro, só celular, só Wi-Fi) e fim do reenvio duplicado na troca de rota | pedido do usuário | `fix/wifi-direct-sync` | implementado (pendente de validação no relógio) |
 | `sensor-permissions.md` | Permissões de distância/SpO₂/estresse no `app.json` | review do PR #26 (loja) | `fix/sensor-permissions-impl` | implementado (pendente de validação no relógio) |
+| `widget-black-screen.md` | Widget do mostrador abre só tela preta: parte fixa antes da variável, `try/catch` com o erro na tela, `onCreate` do `app.js` protegido | relato do usuário ("atalho" = widget, só tela preta) | `fix/widget-black-screen` | implementado (pendente de validação no relógio) |
 
 ## Análise: planejado × implementado × novidades do SparkyFitness
 
