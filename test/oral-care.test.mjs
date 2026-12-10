@@ -139,11 +139,6 @@ test('oral care: sessão completa com pausa, continuar, parar e complementos', a
     assert.equal(timers.size, 0)
     assert.equal(Z.vibrations.length, 2)
     assert.ok(texts(Z).includes('oral.extras'))
-    const e = JSON.parse(Z.storage.getItem('queue')).filter((x) => x.type === 'oral').pop()
-    // a escovação foi a primeira enfileirada nesta sessão
-    const orals = JSON.parse(Z.storage.getItem('queue')).filter((x) => x.type === 'oral')
-    assert.equal(orals[0].data.kind, 'brushing')
-    assert.equal(orals[0].data.duration_seconds, 65)
     // complementos: marcar dois
     tap(Z, 'oral.floss')
     tap(Z, 'oral.mouthwash')
@@ -152,6 +147,7 @@ test('oral care: sessão completa com pausa, continuar, parar e complementos', a
     const all = JSON.parse(Z.storage.getItem('queue')).filter((x) => x.type === 'oral')
     assert.equal(all.length, 3)
     assert.deepEqual(all.map((x) => x.data.kind), ['brushing', 'flossing', 'mouthwash'])
+    assert.equal(all[0].data.duration_seconds, 65)
     assert.equal(all[1].data.duration_seconds, undefined)
     assert.equal(all[2].data.duration_seconds, undefined)
     const stored = Q.loadDay(today)
@@ -334,7 +330,7 @@ test('oral care: gesto de voltar por tela e offGesture no onDestroy', async () =
   assert.ok(Z.calls.some((c) => c[0] === 'toast' && c[1] === 'oral.finishFirst'))
   assert.equal(JSON.parse(Z.storage.getItem('queue', '[]')).length, 0)
   page.screen = 'extras'
-  assert.equal(swipe(4), false) // nenhum marcado: só sai
+  assert.equal(swipe(4), true) // salva a escovação pendente
   page.onDestroy()
   assert.ok(Z.calls.some((c) => c[0] === 'offGesture'))
 })
@@ -369,8 +365,9 @@ test('oral-care: tela acesa no timer, liberada ao parar e ao destruir; falha do 
   assert.deepEqual(names().slice(before2), ['resetDropWristScreenOff'])
   Z.throwDisplay = true
   page.screen = 'menu'
-  page.startSession(); page.stop(); page.onDestroy()
+  page.startSession(); page.stop()
   assert.equal(page.screen, 'extras')
+  page.onDestroy()
 })
 
 test('oral care: deslizar nos complementos salva os marcados uma única vez', async () => {
@@ -388,4 +385,136 @@ test('oral care: deslizar nos complementos salva os marcados uma única vez', as
   Z.page.save() // Salvar depois do deslize: nada novo
   const kinds = JSON.parse(Z.storage.getItem('queue')).filter((x) => x.type === 'oral').map((x) => x.data.kind)
   assert.deepEqual(kinds, ['brushing', 'flossing', 'tongue_cleaning'])
+})
+
+// Sessão parada, na tela de complementos, com fio dental opcional.
+async function stopped({ floss = false } = {}) {
+  timers.clear(); timeouts.clear()
+  const Z = reset()
+  const Q = await import('../utils/queue.js')
+  Q.saveDay({ ...fixture(), date: Q.todayStr(), oral: { count: 0, last_at: null, sessions: [] } })
+  await load('page/oral-care.js')
+  Z.page.onInit(); Z.page.build()
+  tap(Z, 'oral.record'); tap(Z, 'oral.pause'); tap(Z, 'oral.stop')
+  if (floss) tap(Z, 'oral.floss')
+  const queue = () => JSON.parse(Z.storage.getItem('queue', '[]')).filter((x) => x.type === 'oral')
+  const saveBtn = () => Z.widgets.find((w) => w.props.text === 'oral.save')
+  const hold = () => { saveBtn().props.on_CLICK_DOWN(); runTimeouts() }
+  return { Z, Q, queue, saveBtn, hold, page: Z.page }
+}
+
+test('oral care: parar não grava; Salvar grava a escovação com o horário do stop', async () => {
+  const { Z, Q, queue, page } = await stopped()
+  assert.equal(queue().length, 0)
+  assert.equal(Q.loadDay(Q.todayStr()).oral.count, 0)
+  const at = page.pending.at
+  tap(Z, 'oral.save')
+  assert.equal(queue().length, 1)
+  assert.equal(queue()[0].data.kind, 'brushing')
+  assert.equal(queue()[0].data.completed_at, at)
+  assert.equal(Q.loadDay(Q.todayStr()).oral.count, 1)
+})
+
+test('oral care: segurar Salvar 3 s pede confirmação e Descartar não grava nada', async () => {
+  const { Z, Q, queue, saveBtn, hold } = await stopped({ floss: true })
+  const before = JSON.stringify(Q.loadDay(Q.todayStr()))
+  const vibes = Z.vibrations.length
+  const btn = saveBtn()
+  hold()
+  assert.ok(texts(Z).includes('oral.discardAsk'))
+  btn.props.on_CLICK_UP()
+  assert.equal(queue().length, 0)
+  tap(Z, 'oral.discardYes')
+  assert.equal(queue().length, 0)
+  assert.equal(JSON.stringify(Q.loadDay(Q.todayStr())), before)
+  assert.ok(Z.calls.some((c) => c[0] === 'toast' && c[1] === 'oral.discarded'))
+  assert.deepEqual(Z.calls.find((c) => c[0] === 'replace')[1], { url: 'page/index' })
+  assert.equal(Z.vibrations.length, vibes + 1)
+})
+
+test('oral care: Voltar na confirmação mantém a sessão e as marcações', async () => {
+  const { Z, queue, hold } = await stopped({ floss: true })
+  hold()
+  tap(Z, 'oral.back')
+  assert.ok(texts(Z).includes('oral.save'))
+  assert.ok(texts(Z).includes('✓ oral.floss'))
+  tap(Z, 'oral.save')
+  assert.deepEqual(queue().map((x) => x.data.kind), ['brushing', 'flossing'])
+})
+
+test('oral care: deslizar na confirmação volta aos complementos', async () => {
+  const { Z, queue, page, hold } = await stopped()
+  hold()
+  assert.equal(Z.gesture.callback(4), true)
+  assert.equal(page.screen, 'extras')
+  assert.equal(queue().length, 0)
+})
+
+test('oral care: toque curto no Salvar salva e não abre a confirmação', async () => {
+  const { Z, queue, saveBtn } = await stopped()
+  const btn = saveBtn()
+  btn.props.on_CLICK_DOWN()
+  assert.equal(timeouts.size, 1)
+  btn.props.on_CLICK_UP()
+  assert.equal(timeouts.size, 0)
+  assert.equal(queue().length, 1)
+  assert.ok(!texts(Z).includes('oral.discardAsk'))
+})
+
+test('oral care: deslizar com o dedo no Salvar cancela a confirmação', async () => {
+  const { Z, queue, page, saveBtn } = await stopped()
+  saveBtn().props.on_CLICK_DOWN()
+  assert.equal(Z.gesture.callback(4), true)
+  runTimeouts()
+  assert.equal(queue().length, 1)
+  assert.notEqual(page.screen, 'confirm')
+})
+
+test('oral care: deslizar nos complementos sem marcar salva a escovação', async () => {
+  const { Z, queue } = await stopped()
+  assert.equal(Z.gesture.callback(4), true)
+  assert.equal(queue().length, 1)
+  assert.equal(queue()[0].data.kind, 'brushing')
+})
+
+test('oral care: onDestroy grava uma vez', async () => {
+  const { queue, page } = await stopped({ floss: true })
+  page.onDestroy()
+  assert.deepEqual(queue().map((x) => x.data.kind), ['brushing', 'flossing'])
+  assert.equal(timeouts.size, 0)
+  page.onDestroy()
+  assert.equal(queue().length, 2)
+})
+
+test('oral care: onDestroy na confirmação grava', async () => {
+  const { queue, page, hold } = await stopped()
+  hold()
+  page.onDestroy()
+  assert.deepEqual(queue().map((x) => x.data.kind), ['brushing'])
+})
+
+test('oral care: salvar ou descartar uma única vez', async () => {
+  const a = await stopped()
+  a.page.save()
+  a.page.save(); a.page.discard(); a.page.onDestroy()
+  assert.equal(a.queue().length, 1)
+  const b = await stopped()
+  b.hold()
+  b.page.discard()
+  b.page.save(); b.page.discard(); b.page.onDestroy()
+  assert.equal(b.queue().length, 0)
+})
+
+test('oral care: confirmação e dica dentro do círculo', async () => {
+  const { Z, saveBtn, hold } = await stopped()
+  assertRound(Z, 'complementos')
+  const hint = Z.widgets.find((w) => w.props.text === 'oral.discardHint')
+  const { x, y, w, h } = hint.props
+  for (const [px, py] of [[x, y], [x + w, y], [x, y + h], [x + w, y + h]]) assert.ok(inCircle(px, py), `dica fora em (${px}, ${py})`)
+  const save = saveBtn().props
+  hold()
+  assertRound(Z, 'confirmação')
+  for (const b of Z.widgets.filter((x) => x.type === 'BUTTON')) {
+    assert.ok(b.props.y + b.props.h <= save.y, `"${b.props.text}" invade a área do Salvar`)
+  }
 })
