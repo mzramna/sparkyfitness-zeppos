@@ -4,7 +4,8 @@ import { showToast, onGesture, offGesture, GESTURE_LEFT } from '@zos/interaction
 import { getText as t } from '@zos/i18n'
 import { BasePage } from '@zeppos/zml/base-page'
 import { load, remove, loadCatalog, saveCatalog, loadDay, saveDay, selectedDate, setSel, shiftDate, dayRelation, addWater, applyPending } from '../utils/queue'
-import { saveConfig, canDirectSync, directSync } from '../utils/direct-sync'
+import { saveConfig, loadConfig, wifiStatus, directSync } from '../utils/direct-sync'
+import { clampSyncRoute, routeOrder, runSync } from '../utils/sync-route'
 import { theme, datePill } from '../utils/theme'
 import { collectHealth } from '../utils/sensors'
 import { scheduleReminders } from '../utils/reminders'
@@ -161,7 +162,7 @@ Page(BasePage({
     const doBleSync = () => this.request({ method: 'sync', params: { entries: load(), date } }, { timeout: 60000 })
       .then((res) => {
         if (res && res.config) saveConfig(res.config)
-        return res
+        return res || {}
       })
 
     // O tempo de adiamento é escolhido no app do celular; no Wi-Fi o sync não passa pelo
@@ -170,28 +171,61 @@ Page(BasePage({
       .then((r) => { if (r && r.config) saveConfig(r.config) })
       .catch(() => {})
 
-    const doSync = () => {
-      if (canDirectSync()) {
-        return directSync(load(), date).then((res) => { refreshConfig(); return res }).catch(() => doBleSync())
+    // Rotas: a ordem vem de config.syncRoute (padrão: celular primeiro, Wi-Fi como reserva).
+    // fallback = rota indisponível. Códigos 1/2/3 da ZML (sem resposta em ≤5 s, Bluetooth caído, serviço
+    // parado) ou `offline` (celular sem internet). Erro do servidor e código 4 (timeout depois do envio)
+    // ficam na mesma rota: o pedido pode estar em voo e reenviar duplicaria.
+    const mode = clampSyncRoute(loadConfig().syncRoute)
+    let phoneRes, refreshed = false
+    const phone = async () => {
+      try {
+        const res = await doBleSync()
+        return { res: (phoneRes = res), fallback: !!res.offline }
+      } catch (err) {
+        return { res: (phoneRes = { synced: [], disconnected: true }), fallback: [1, 2, 3].includes(err && err.code) }
       }
-      return doBleSync()
+    }
+    const wifi = async () => {
+      let st = wifiStatus()
+      // Sem servidor no relógio só no Wi-Fi puro: busca a config no celular antes de desistir (só lê preferências).
+      if (st === 'no-config' && mode === 'wifi-only') { refreshed = true; await refreshConfig(); st = wifiStatus() }
+      // Relógio sem fetch como reserva do celular: mostra o motivo do celular, não um aviso de Wi-Fi que o modelo nem tem.
+      if (st === 'no-fetch' && phoneRes) return { res: phoneRes, fallback: false }
+      if (st !== 'ok') return { res: { synced: [], wifi: st }, fallback: true }
+      const res = await directSync(load(), date)
+      return { res, fallback: !!res.offline }
     }
 
-    doSync()
-      .then(({ synced = [], catalog, day, alarms, error } = {}) => {
-        remove(synced)
-        if (catalog) saveCatalog(catalog)
-        // applyPending reaplica o que foi registrado durante os até 60 s de espera (a fila já sem os confirmados).
-        if (day) {
-          saveDay(applyPending(day))
-          if (Array.isArray(alarms)) try { scheduleReminders(alarms) } catch (e) {}
-        }
-        // alarms null = busca falhou: os alarmes existentes ficam e o usuário é avisado.
-        const stale = alarms === null ? ` (${t('dash.remindersStale')})` : ''
-        showToast({ content: error ? `${t('dash.error')}: ${error}` : `${synced.length} ${t('dash.sent')}${stale}` })
-        replace({ url: 'page/index' })
-      })
-      .catch(() => showToast({ content: t('dash.disconnected') }))
+    // before: o que a primeira rota confirmou antes de a reserva assumir (entra na contagem do toast).
+    let before = 0
+    const { res, route, unavailable } = await runSync(routeOrder(mode), { phone, wifi }, (r) => {
+      before += (r.synced || []).length
+      remove(r.synced || [])
+    })
+    // O celular não entrou na rota: busca a config em segundo plano para o relógio não ficar preso (ex.: wifi-only
+    // com chave trocada, Wi-Fi fora ou relógio sem fetch). Só lê preferências; não reenvia nada.
+    if (route === 'wifi' && !unavailable.includes('phone') && !refreshed) refreshConfig()
+    const { synced = [], catalog, day, alarms, error } = res
+    remove(synced)
+    const down = unavailable.length > 1 ? t('dash.bothDown')
+      : res.wifi ? (res.wifi === 'no-fetch' ? t('dash.wifiNoFetch') : t('dash.wifiNoConfig'))
+        : res.disconnected ? t('dash.disconnected') : ''
+    if (down) {
+      showToast({ content: down })
+      // A primeira rota pode ter confirmado parte da fila antes de cair: refaz a tela para o contador do botão.
+      if (before) replace({ url: 'page/index' })
+      return
+    }
+    if (catalog) saveCatalog(catalog)
+    // applyPending reaplica o que foi registrado durante os até 60 s de espera (a fila já sem os confirmados).
+    if (day) {
+      saveDay(applyPending(day))
+      if (Array.isArray(alarms)) try { scheduleReminders(alarms) } catch (e) {}
+    }
+    // alarms null = busca de remédios falhou: os alarmes existentes ficam e o usuário é avisado.
+    const stale = alarms === null ? ` (${t('dash.remindersStale')})` : ''
+    showToast({ content: error ? `${t('dash.error')}: ${error}` : `${before + synced.length} ${t('dash.sent')} (${route === 'phone' ? t('dash.viaPhone') : t('dash.viaWifi')})${stale}` })
+    replace({ url: 'page/index' })
   },
   onDestroy() {
     offGesture?.()

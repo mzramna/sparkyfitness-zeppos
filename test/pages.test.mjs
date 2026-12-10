@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { load, reset, tap } from './helpers.mjs'
 import { theme, datePill } from '../utils/theme.js'
+import { routes as serverRoutes, sendRoutes } from './fixtures/full-routes.mjs'
 import { dayLabel, hhmm } from '../utils/time.js'
 
 const json = (f) => JSON.parse(readFileSync(new URL(`./fixtures/${f}`, import.meta.url)))
@@ -239,7 +240,7 @@ test('sync: envia a fila e a data, guarda catálogo e dia, reaplica o que foi re
   assert.equal(Q.loadDay(TODAY).water.ml, 1000)
   assert.deepEqual(Q.loadCatalog().flowLevels, ['none', 'heavy'])
   assert.deepEqual(alarmDoseIds(Z), ['m4'])
-  assert.ok(toasts(Z).includes('1 dash.sent'))
+  assert.ok(toasts(Z).includes('1 dash.sent (dash.viaPhone)'))
   assert.equal(replaces(Z).at(-1).url, 'page/index')
 })
 
@@ -251,7 +252,7 @@ test('sync com alarms null preserva os alarmes e avisa no toast', async () => {
   await tick(); await tick()
   assert.ok(Z.alarm._map.has(900))
   assert.equal(Z.storage.getItem('alarms'), '[900]')
-  assert.ok(toasts(Z).includes('0 dash.sent (dash.remindersStale)'))
+  assert.ok(toasts(Z).includes('0 dash.sent (dash.viaPhone) (dash.remindersStale)'))
 })
 
 test('sync com alarms [] cancela os alarmes existentes e não avisa', async () => {
@@ -261,7 +262,7 @@ test('sync com alarms [] cancela os alarmes existentes e não avisa', async () =
   tap(Z, 'dash.sync (')
   await tick(); await tick()
   assert.equal(Z.alarm._map.has(900), false)
-  assert.ok(toasts(Z).includes('0 dash.sent'))
+  assert.ok(toasts(Z).includes('0 dash.sent (dash.viaPhone)'))
 })
 
 test('sync de um dia passado manda essa data', async () => {
@@ -312,7 +313,7 @@ test('sync: erro do servidor, falha do lembrete e celular desconectado', async (
 test('sync sem lista de enviados nem dia: toast com zero, sem lembretes', async () => {
   const { Z } = await open('page/index.js', { request: async () => ({}) })
   tap(Z, 'dash.sync ('); await tick(); await tick()
-  assert.ok(toasts(Z).includes('0 dash.sent'))
+  assert.ok(toasts(Z).includes('0 dash.sent (dash.viaPhone)'))
   assert.equal(Z.alarm._map.size, 0)
   assert.equal(replaces(Z).at(-1).url, 'page/index')
 })
@@ -876,7 +877,7 @@ test('dashboard numa mesma carga: cabeçalho, cache, pedidos, metas zeradas, sem
   show({ ...fixture(), doses: [] })
   assert.ok(!texts(Z).includes('+'))
   tap(Z, 'dash.sync ('); await tick(); await tick()
-  assert.ok(toasts(Z).includes('0 dash.sent'))
+  assert.ok(toasts(Z).includes('0 dash.sent (dash.viaPhone)'))
 })
 
 test('listas: todas as telas e estados vazios numa mesma carga', async () => {
@@ -976,4 +977,198 @@ test('jejum numa mesma carga: sem cache, sem prefs, iniciar, timer, encerrar, al
   assert.ok(texts(Z).includes('dash.syncToDownload'))
   page.onDestroy()
   assert.equal(timers.size, 0)
+})
+
+// ---- prioridade da sincronização (celular × Wi-Fi do relógio) ----
+
+const WATCH = { server: 'https://sf.test', apiKey: 'K' }
+const settle = async () => { for (let i = 0; i < 30; i++) await tick() }
+const waterPosts = (Z) => Z.fetched.filter((f) => f.url.endsWith('/api/v2/measurements/water-intake')).length
+const syncKinds = (calls) => calls.filter((c) => c === 'sync').length
+
+// phone: 'ok' | 'down' (ZML código 2) | outro objeto/função = resposta/erro próprio. wifi: 'ok' | 'down' (fetch rejeita) | função de fetch.
+async function route(mode, { phone = 'ok', wifi = 'ok', cfg = WATCH, fetchless = false, entries = 2 } = {}) {
+  const calls = []
+  const cat = catalog()
+  const withMode = (c) => (mode ? { ...c, syncRoute: mode } : c)
+  const request = async (m) => {
+    calls.push(m.method)
+    if (phone === 'down') throw Object.assign(new Error('ble'), { code: 2 })
+    if (typeof phone === 'function') return phone(m)
+    if (m.method === 'config') return { config: withMode(WATCH) }
+    return { synced: m.params.entries.map((e) => e.id), day: fixture() }
+  }
+  const { Z, Q } = await open('page/index.js', { days: [fixture()], cat, request })
+  const { saveConfig } = await import('../utils/direct-sync.js')
+  saveConfig(withMode(cfg || {}))
+  Z.routes = { ...serverRoutes(), ...sendRoutes() }
+  if (wifi === 'down') globalThis.fetch = async () => { throw new Error('net') }
+  else if (typeof wifi === 'function') globalThis.fetch = wifi
+  if (fetchless) delete globalThis.fetch
+  for (let i = 0; i < entries; i++) Q.addWater(cat.containers[0], 1)
+  tap(Z, 'dash.sync ('); await settle()
+  return { Z, Q, calls, toasts: toasts(Z).filter((x) => x !== 'dash.syncing') }
+}
+const SENT = (n, via) => `${n} dash.sent (dash.${via})`
+
+test('sync: 4 modos × (principal ok / falha do celular / falha do Wi-Fi)', async () => {
+  // [modo, celular, wifi, toast final, pedidos sync ao celular, entradas gravadas pelo Wi-Fi, entradas que sobram na fila]
+  const table = [
+    ['phone-first', 'ok', 'ok', SENT(2, 'viaPhone'), 1, 0, 0],
+    ['phone-first', 'down', 'ok', SENT(2, 'viaWifi'), 1, 2, 0],
+    ['phone-first', 'ok', 'down', SENT(2, 'viaPhone'), 1, 0, 0],
+    ['phone-first', 'down', 'down', 'dash.bothDown', 1, 0, 2],
+    ['wifi-first', 'ok', 'ok', SENT(2, 'viaWifi'), 0, 2, 0],
+    ['wifi-first', 'ok', 'down', SENT(2, 'viaPhone'), 1, 0, 0],
+    ['wifi-first', 'down', 'ok', SENT(2, 'viaWifi'), 0, 2, 0],
+    ['wifi-first', 'down', 'down', 'dash.bothDown', 1, 0, 2],
+    ['phone-only', 'ok', 'ok', SENT(2, 'viaPhone'), 1, 0, 0],
+    ['phone-only', 'down', 'ok', 'dash.disconnected', 1, 0, 2],
+    ['phone-only', 'ok', 'down', SENT(2, 'viaPhone'), 1, 0, 0],
+    ['wifi-only', 'ok', 'ok', SENT(2, 'viaWifi'), 0, 2, 0],
+    ['wifi-only', 'down', 'ok', SENT(2, 'viaWifi'), 0, 2, 0],
+    ['wifi-only', 'ok', 'down', 'dash.error: net', 0, 0, 2],
+    ['phone-only', async () => ({ synced: [], error: 'Failed to fetch', offline: true }), 'ok', 'dash.error: Failed to fetch', 1, 0, 2],
+    ['wifi-only', 'down', 'down', 'dash.error: net', 0, 0, 2]
+  ]
+  for (const [mode, phone, wifi, toast, phoneSyncs, wifiPosts, left] of table) {
+    const r = await route(mode, { phone, wifi })
+    const id = `${mode} celular=${phone} wifi=${wifi}`
+    assert.equal(r.toasts.at(-1), toast, id)
+    assert.equal(syncKinds(r.calls), phoneSyncs, id)
+    assert.equal(waterPosts(r.Z), wifiPosts, id)
+    assert.equal(queue(r.Z).length, left, id)
+  }
+})
+
+test('sync: sem syncRoute (ausente ou inválido) o celular é tentado primeiro (padrão)', async () => {
+  for (const mode of [undefined, 'x-invalido']) {
+    const r = await route(mode, { phone: 'ok', wifi: 'ok' })
+    assert.equal(syncKinds(r.calls), 1, String(mode))
+    assert.equal(waterPosts(r.Z), 0, String(mode))
+  }
+})
+
+test('sync: this.request resolvendo undefined não quebra (celular sem resposta)', async () => {
+  const r = await route('phone-only', { phone: async () => undefined })
+  assert.equal(r.toasts.at(-1), '0 dash.sent (dash.viaPhone)')
+})
+
+test('sync pelo Wi-Fi limpa a fila e busca a config no celular em segundo plano (menos se o celular acabou de falhar)', async () => {
+  let r = await route('wifi-first')
+  assert.deepEqual(r.calls, ['config'])
+  assert.equal(queue(r.Z).length, 0)
+  r = await route('phone-first', { phone: 'down' })
+  assert.deepEqual(r.calls, ['sync']) // o celular acabou de falhar: não pergunta de novo
+  r = await route('wifi-first', { wifi: async () => ({ status: 401, body: '{}' }) })
+  assert.deepEqual(r.calls, ['config']) // erro do servidor: só relê a config (chave pode ter mudado), não reenvia
+})
+
+test('sync: wifi-only com Wi-Fi fora, relógio sem fetch ou 401 ainda busca a config no celular (não fica preso)', async () => {
+  let r = await route('wifi-only', { wifi: 'down' })
+  assert.deepEqual(r.calls, ['config'])
+  const keep = globalThis.fetch
+  try {
+    r = await route('wifi-only', { fetchless: true })
+    assert.deepEqual(r.calls, ['config'])
+  } finally { globalThis.fetch = keep }
+  // 401 com a chave antiga; o celular entrega a nova e ela é gravada
+  r = await route('wifi-only', { wifi: async () => ({ status: 401, body: '{}' }),
+    phone: async (m) => ({ config: { ...WATCH, apiKey: 'NOVA', syncRoute: 'wifi-only' } }) })
+  assert.deepEqual(r.calls, ['config'])
+  const { loadConfig } = await import('../utils/direct-sync.js')
+  assert.equal(loadConfig().apiKey, 'NOVA')
+})
+
+test('sync: wifi-only sem config pede a config uma só vez', async () => {
+  const r = await route('wifi-only', { cfg: null })
+  assert.deepEqual(r.calls, ['config'])
+})
+
+test('sync: celular fora e relógio sem fetch mostra o motivo do celular, não aviso de Wi-Fi', async () => {
+  const keep = globalThis.fetch
+  try {
+    let r = await route('phone-first', { phone: 'down', fetchless: true })
+    assert.equal(r.toasts.at(-1), 'dash.disconnected')
+    r = await route('phone-first', { phone: async () => ({ synced: [], error: 'Failed to fetch', offline: true }), fetchless: true })
+    assert.equal(r.toasts.at(-1), 'dash.error: Failed to fetch')
+    assert.equal(queue(r.Z).length, 2)
+  } finally { globalThis.fetch = keep }
+})
+
+test('sync: erro do servidor não troca de rota (celular e Wi-Fi)', async () => {
+  let r = await route('phone-first', { phone: async (m) => ({ synced: [], error: 'boom' }) })
+  assert.equal(r.toasts.at(-1), 'dash.error: boom')
+  assert.equal(r.Z.fetched.length, 0)
+  r = await route('wifi-first', { wifi: async () => ({ status: 500, body: '' }) })
+  assert.match(r.toasts.at(-1), /^dash\.error: HTTP 500/)
+  assert.equal(syncKinds(r.calls), 0)
+  assert.equal(queue(r.Z).length, 2) // nada confirmado: continua na fila
+})
+
+test('sync: celular sem internet (offline) cai no Wi-Fi; timeout do celular (código 4) e erro sem código não caem', async () => {
+  let r = await route('phone-first', { phone: async () => ({ synced: [], error: 'Failed to fetch', offline: true }) })
+  assert.equal(r.toasts.at(-1), SENT(2, 'viaWifi'))
+  for (const err of [Object.assign(new Error('timeout'), { code: 4 }), new Error('qualquer')]) {
+    r = await route('phone-first', { phone: async () => { throw err } })
+    assert.equal(r.toasts.at(-1), 'dash.disconnected')
+    assert.equal(r.Z.fetched.length, 0, 'sem reenvio pelo Wi-Fi')
+  }
+  for (const code of [1, 2, 3]) {
+    r = await route('phone-first', { phone: async () => { throw Object.assign(new Error('x'), { code }) } })
+    assert.equal(r.toasts.at(-1), SENT(2, 'viaWifi'), `código ${code}`)
+  }
+})
+
+test('sync: falha parcial não duplica; o que já foi gravado sai da fila antes da reserva', async () => {
+  // Wi-Fi grava 1 entrada e cai (offline); o celular recebe só a que sobrou.
+  let posts = 0
+  const wifi = async (req) => {
+    if (req.url.endsWith('/water-intake') && ++posts === 2) throw new Error('net')
+    return { status: 200, body: '{}' }
+  }
+  const sent = []
+  const r = await route('wifi-first', { wifi, phone: async (m) => { sent.push(m.params.entries.length); return { synced: m.params.entries.map((e) => e.id), day: fixture() } } })
+  assert.equal(posts, 2)
+  assert.deepEqual(sent, [1])
+  assert.equal(r.toasts.at(-1), SENT(2, 'viaPhone')) // 1 gravada pelo Wi-Fi + 1 pelo celular
+  assert.equal(queue(r.Z).length, 0)
+  // celular grava 1 e perde o Bluetooth no meio: o app-side devolve synced + offline; o Wi-Fi envia só o resto.
+  const fresh = await route('phone-first', {
+    phone: async (m) => ({ synced: [m.params.entries[0].id], error: 'Failed to fetch', offline: true }) })
+  assert.equal(waterPosts(fresh.Z), 1)
+  assert.equal(fresh.toasts.at(-1), SENT(2, 'viaWifi'))
+  // celular grava 1 e fica sem internet, Wi-Fi fora: a fila perde a confirmada e a tela é refeita (contador do botão).
+  const both = await route('phone-first', { wifi: 'down',
+    phone: async (m) => ({ synced: [m.params.entries[0].id], error: 'Failed to fetch', offline: true }) })
+  assert.equal(both.toasts.at(-1), 'dash.bothDown')
+  assert.equal(queue(both.Z).length, 1)
+  assert.equal(both.Z.calls.at(-1)[0], 'replace')
+  // nada confirmado: só o aviso, sem refazer a tela
+  const none = await route('phone-first', { phone: 'down', wifi: 'down' })
+  assert.equal(none.Z.calls.at(-1)[0], 'toast')
+})
+
+test('sync: wifi-only sem config no relógio pede a config ao celular; sem celular, avisa e não envia', async () => {
+  let r = await route('wifi-only', { cfg: null, phone: 'down' })
+  assert.equal(r.toasts.at(-1), 'dash.wifiNoConfig')
+  assert.deepEqual(r.calls, ['config'])
+  assert.equal(r.Z.fetched.length, 0)
+  r = await route('wifi-only', { cfg: null })
+  assert.equal(r.toasts.at(-1), SENT(2, 'viaWifi')) // o celular entregou servidor e chave
+  assert.equal(syncKinds(r.calls), 0)
+  r = await route('phone-first', { cfg: null, phone: 'down' }) // sem config e celular fora: as duas indisponíveis
+  assert.equal(r.toasts.at(-1), 'dash.bothDown')
+})
+
+test('sync: relógio sem fetch: wifi-first age como celular primeiro; wifi-only avisa', async () => {
+  const keep = globalThis.fetch
+  try {
+    let r = await route('wifi-first', { fetchless: true })
+    assert.equal(r.toasts.at(-1), SENT(2, 'viaPhone'))
+    r = await route('wifi-only', { fetchless: true })
+    assert.equal(r.toasts.at(-1), 'dash.wifiNoFetch')
+    assert.equal(syncKinds(r.calls), 0)
+    assert.equal(queue(r.Z).length, 2)
+  } finally { globalThis.fetch = keep }
 })
