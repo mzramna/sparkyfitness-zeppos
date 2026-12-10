@@ -7,7 +7,7 @@ Regras de trabalho: `CLAUDE.md`. Contrato relógio↔celular↔servidor: `CONTRA
 ## Versão
 - `app.template.json` e `app.json`: `1.1.2`, código `112` (também `legacy/app.json`).
 - Perfis de build (`build.config.js`): `1.0` (árvore `legacy/`, API 1.0), `3.0`, `3.6` e `4.0` (árvore modern).
-- Tag/Release da versão: não verificado neste arquivo (o workflow de release anexa os pacotes, PR #22).
+- Release v1.1.2 publicada no GitHub com 4 pacotes anexados (conferido com `gh release view v1.1.2`); o workflow de release anexa os pacotes (PR #22).
 
 ## Estrutura do app
 - Páginas modern (`app.json`, `targets.common`): `page/index` (dashboard), `page/list` (abas), `page/fasting` (jejum), `page/oral-care` (cuidado bucal).
@@ -52,13 +52,13 @@ Lista completa em `gh issue view 48` (issue aberta "Validação no relógio real
 - Sync: celular conectado, celular desligado com Wi-Fi do relógio, e os 4 modos (#30).
 - Widget: "Abrir app", sair e voltar, layout no círculo (#31, #34).
 - Cuidado bucal: vibração, tela acesa, aviso "descartado" (#44); histórico: ligar/desligar complemento, sync sem duplicar (#45).
-- Seletor de tempo nativo (`WIDGET_PICKER`) no histórico: PR #49 aberto.
+- Seletor de tempo nativo (`WIDGET_PICKER`) no histórico: PR #49 mesclado (página própria `page/oral-picker.js`); leitura do valor escolhido só no relógio.
 - Permissões de distância, SpO₂ e estresse (#29).
 - Pacote 1.0 (`legacy/`): instala e abre, sem `debug:true` (#41).
 - Nenhum desses itens foi confirmado no relógio neste arquivo: não verificado.
 
 ## Pendências abertas (`gh issue list --state open`, em 2026-12-10)
-- PR aberto: #49 `fix/oral-picker-page` (seletor de tempo em página própria; corrige a tela preta da issue #46).
+- Nenhum PR aberto na hora desta escrita (o #49, seletor de tempo em página própria, foi mesclado; a issue #46 segue aberta até a validação no relógio).
 - Issues abertas: #35–#39 (widget/Cuidado bucal pretos, configurações, lembretes, linha de remédios, sync), #40 (`legacy/setting` com o mesmo defeito de layout), #41 (`debug:true` no `legacy/app.json` e `appId` definitivo), #42 (este arquivo), #46 (tela preta do seletor), #47 (duplicação da conta de limite 1..3600 s do cuidado bucal), #48 (validação no relógio).
 - Algumas issues #35–#39 parecem cobertas por PRs mesclados (ex.: #35 ↔ #34, #36 ↔ #33, #38 ↔ #32, #39 ↔ #30). Não confirmado: elas seguem abertas até alguém validar e fechar.
 - `appId` definitivo no Zepp Developer Console: não verificado (ver #41).
