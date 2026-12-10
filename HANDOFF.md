@@ -4,7 +4,7 @@ Estado em 2026-10-27. Trabalho interrompido por limite de cota dos agentes.
 
 ## Pedidos do usuário
 1. Notificar remédios a tomar (alarme por dose + `app-service/med_reminder` com ações Tomado/Pular).
-2. Wi-Fi direto: com Wi-Fi no relógio, sync/envio/leitura vão direto ao servidor SparkyFitness (`utils/direct-sync.js`); celular (BLE → `app-side`) é fallback.
+2. Wi-Fi direto: prioridade configurável no app do celular (`config.syncRoute`, `utils/sync-route.js`); padrão celular primeiro (BLE → `app-side`) com Wi-Fi do relógio (`utils/direct-sync.js`, direto ao servidor SparkyFitness) como reserva; também `wifi-first`, `phone-only`, `wifi-only`.
 3. Coroa digital, deslize lateral entre abas, recipientes de água.
 4. Cobertura de testes completa.
 5. **Chave de API nunca exibida inteira** e sem estourar o campo nas configurações.
