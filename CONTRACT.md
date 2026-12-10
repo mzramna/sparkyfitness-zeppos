@@ -7,7 +7,7 @@ Datas são strings `YYYY-MM-DD` no fuso do celular. **Tudo que o relógio mostra
 ### `sync` — `{ entries: QueueItem[], date: string }`
 Envia a fila e atualiza o catálogo e o dia `date` (o dia visível; hoje se nada foi selecionado).
 Resposta: `{ synced: string[], catalog?: Catalog, day?: Day, alarms?: Dose[], sensorMode, config: Config, error?: string, offline?: true }`
-- `offline`: só junto de `error`; o `fetch` do celular rejeitou (sem internet), não é erro HTTP. O relógio só usa a rota reserva (Wi‑Fi) com `offline`; erro do servidor não troca de rota.
+- `offline`: só junto de `error`; o `fetch` do celular rejeitou (sem internet), não é erro HTTP. O relógio só usa a rota reserva (Wi‑Fi) com `offline`; erro do servidor não troca de rota. NÃO VERIFICADO: que o `fetch` do Side Service rejeita (e não resolve) quando o celular está sem internet; a docs.zepp.com não diz isso de forma explícita. Risco aceito: a entrada em voo quando o `fetch` rejeita pode ter sido gravada e é reenviada pela reserva (possível duplicata de 1 registro).
 - `synced`: ids confirmados pelo servidor + ids de `health` descartados fora do modo `direct` (o relógio os tira da fila).
 - `alarms`: doses de **hoje + amanhã** para os lembretes, independente de `date`. Só vem junto com `day`.
 - `sensorMode` e `config` vêm também na resposta de erro.

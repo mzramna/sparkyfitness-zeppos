@@ -270,7 +270,7 @@ AppSettingsPage({
             onChange: (v) => s.setItem('syncRoute', clampSyncRoute(v)),
           }),
         ]),
-        Text({ style: styles.fieldHint }, 'O Wi-Fi só funciona em relógios com Wi-Fi que permitam acesso à internet pelo app. Para usar só o Wi-Fi, sincronize uma vez pelo celular antes, para o relógio receber o servidor e a chave. A troca vale depois do próximo sync. Esta opção não existe no app para Zepp OS 1.0.'),
+        Text({ style: styles.fieldHint }, 'O Wi-Fi só funciona em relógios com Wi-Fi que permitam acesso à internet pelo app. Para usar só o Wi-Fi, sincronize uma vez pelo celular antes, para o relógio receber o servidor e a chave. A troca vale depois do próximo sync.'),
       ]),
 
       // 4. Medication Reminders Card (configurado no celular; o relógio só lê)

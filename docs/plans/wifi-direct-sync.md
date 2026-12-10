@@ -34,6 +34,7 @@ Branch: `fix/wifi-direct-sync` · Status: **implementado (pendente de validaçã
 - A ordem exata handshake → envio foi lida no código minificado. NÃO VERIFICADO em hardware; confirmar no relógio.
 
 **(b) Erro do celular × erro do servidor.**
+- NÃO VERIFICADO: que o `fetch` do Side Service rejeita quando o celular está sem internet e resolve com `status` em erro HTTP (docs.zepp.com `reference/side-service-api/fetch` não diz de forma explícita). Toda a regra de reserva por `offline` depende disso.
 - O `app-side` sempre **resolve** com `{ synced, error }`: erro do servidor nunca vira rejeição do `request`. Rejeição = transporte BLE (ver (a)).
 - Resposta resolvida com `error` **não** aciona a reserva. Exceção: o celular sem internet. Hoje isso chega como `error` comum e não dá para distinguir.
   - Mudança: em `app-side/api.js` `call()`, quando o `fetch` do celular **rejeita** (rede, não HTTP), o erro sai marcado com `offline = true`. `app-side/index.js` devolve `offline: true` na resposta de erro.
@@ -58,7 +59,7 @@ Branch: `fix/wifi-direct-sync` · Status: **implementado (pendente de validaçã
 **(e) Estado do Wi-Fi no relógio.**
 - Nenhuma API de estado de Wi-Fi nos typings (`grep -i wifi|wlan|network` em `@zeppos/device-types/dist/index.d.ts`: nada) nem nas páginas de docs.zepp.com consultadas.
 - A rota Wi-Fi decide por `wifiStatus()`: `'no-fetch'` (sem `globalThis.fetch`), `'no-config'` (sem `server`/`apiKey`) ou `'ok'`. Depois tenta.
-- Cada `fetch` ganha prazo próprio de **15 s** (`setTimeout` global, como `page/fasting.js` usa `setInterval`; NÃO VERIFICADO em hardware; o `fetch` do relógio não tem `timeout` documentado). Prazo estourado = erro sem reserva (ver (c)).
+- Cada `fetch` ganha prazo próprio de **15 s** (`setTimeout` global, declarado em `node_modules/@zeppos/device-types/dist/index.d.ts:3891`; NÃO VERIFICADO: o `fetch` do Device App e o prazo de 15 s em hardware; o `fetch` do relógio não tem `timeout` documentado). Prazo estourado = erro sem reserva (ver (c)).
 - Mensagens: `Wi-Fi do relógio indisponível neste modelo` (`no-fetch`) e `Sem servidor no relógio: sincronize uma vez pelo celular` (`no-config`).
 
 **(f) `fetch` no relógio existe? — NÃO VERIFICADO; indício contrário.**
@@ -73,9 +74,10 @@ Branch: `fix/wifi-direct-sync` · Status: **implementado (pendente de validaçã
 - **Não** acrescentamos permissão no `app.json` sem fonte.
 
 **(g) `refreshConfig`.**
-- Quando o celular não entrou na rota (Wi-Fi ok), o relógio pede `config` ao celular em segundo plano, como hoje, mas em **todos** os modos. Se o celular não estiver ligado, a ZML rejeita rápido (código 2) e o `catch` ignora.
+- Sempre que o celular não entrou na rota (Wi-Fi ok, com erro HTTP como 401, Wi-Fi fora ou relógio sem `fetch`), o relógio pede `config` ao celular em segundo plano, como hoje, mas em **todos** os modos. Se o celular não estiver ligado, a ZML rejeita rápido (código 2) e o `catch` ignora.
 - Sem isso, quem estivesse em `wifi-only` nunca receberia a troca de modo feita no celular: ficaria preso.
 - Ovo-e-galinha no `wifi-only` sem `server`/`apiKey` no relógio: antes de desistir, o relógio **espera** `refreshConfig` (prazo de 5 s, como hoje) e confere de novo.
+  - Nesse caso o relógio não pede a config de novo depois do envio (flag `refreshed`).
   - Isso só lê preferências; não envia dados pelo celular.
   - Se nem assim houver config, mostra o toast `no-config`.
   - Logo, o primeiro sync precisa do celular ao alcance uma vez. Trocar para `wifi-only` antes disso deixa o relógio sem servidor até o celular aparecer. O README e a ajuda da UI avisam.
@@ -97,10 +99,10 @@ Branch: `fix/wifi-direct-sync` · Status: **implementado (pendente de validaçã
 - `utils/sync-route.js`, sem imports do relógio (a página de configurações roda no celular):
   - `SYNC_ROUTES`, `SYNC_ROUTE_DEFAULT`, `clampSyncRoute(v)`;
   - `routeOrder(mode)` → `['phone','wifi']`, `['wifi','phone']`, `['phone']` ou `['wifi']`;
-  - `runSync(order, attempts)` → para cada rota chama `attempts[rota]()`, que resolve `{ res, fallback }`:
+  - `runSync(order, attempts, onFallback)` → para cada rota chama `attempts[rota]()`, que resolve `{ res, fallback }`:
     - `fallback = true` só para indisponível/offline;
     - aplica `remove(res.synced)` entre as rotas (via callback);
-    - devolve `{ res, route }` ou a falha das rotas tentadas.
+    - devolve sempre `{ res, route, unavailable }` (resultado da primeira rota que respondeu ou da última tentada, e as rotas indisponíveis).
 - Resposta de `sync` (celular) e de `directSync`: novo campo opcional `offline?: true` junto de `error`.
 - `CONTRACT.md` atualizado com os dois campos.
 
@@ -109,7 +111,7 @@ Branch: `fix/wifi-direct-sync` · Status: **implementado (pendente de validaçã
 2. **Haiku** — `app-side/index.js` `readConfig().syncRoute`; `app-side/api.js` marca `offline` quando o `fetch` rejeita; `index.js` devolve `offline`. Testes em `test/side.test.mjs` / `test/api.test.mjs`.
 3. **Haiku** — `setting/index.js`: `Select` "Prioridade da sincronização" com os 4 modos e texto curto por modo (sem `cond && X` em filhos; strings em PT como o resto da página, que não tem i18n). Teste em `test/setting.test.mjs`.
 4. **Sonnet** — `utils/direct-sync.js`:
-   - `wifiStatus()`, mantendo `canDirectSync` como `wifiStatus() === 'ok'` enquanto houver uso;
+   - `wifiStatus()`, `canDirectSync` removido do moderno (sem uso; o de `legacy/` fica);
    - `directSync` devolve `{ synced, error, offline }` em vez de `throw`;
    - prazo de 15 s por `fetch`.
    - Testes de paridade e de falha parcial em `test/direct-sync.test.mjs`.
@@ -132,6 +134,7 @@ Branch: `fix/wifi-direct-sync` · Status: **implementado (pendente de validaçã
 - `npm test` e `--verify` verdes.
 
 ## Só no relógio
+- Celular sem internet (modo avião com Bluetooth ligado) → cai no Wi-Fi (premissa do `fetch` rejeitando; NÃO VERIFICADO).
 - Celular desconectado × conectado: tempo real até a reserva (esperado ≤5 s pela ZML).
 - Wi-Fi ligado × desligado; se `globalThis.fetch` existe no modelo e com qual API_LEVEL.
 - HTTPS/certificado, URL de rede local e prazo de 15 s.

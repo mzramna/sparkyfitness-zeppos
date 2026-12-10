@@ -88,7 +88,7 @@ node scripts/build.js --api all --verify   # = npm run verify; rodar antes de ab
 - **Performance no relógio**: nada pesado em `build()` (sem reagendar alarmes, sem loops de storage). Storage/alarme são IPC lentos.
 - **Coroa**: dispara vários eventos por giro → trave (uma ação por giro) e libere em `onDestroy` (`offDigitalCrown`, `offGesture`).
 - **Gestos**: não retornar `true` para o deslize à direita quando não há navegação interna — deixa o sistema voltar.
-- **Sync**: `canDirectSync()` → `directSync()`; em erro cai para `this.request({ method: 'sync' })` (BLE).
+- **Sync**: ordem por `config.syncRoute` (`utils/sync-route.js` `routeOrder`/`runSync`; padrão `phone-first`); a reserva só entra com a rota indisponível (ZML código 1/2/3, `offline`, `wifiStatus() !== 'ok'`); erro HTTP e timeout não trocam de rota; `directSync` não lança.
 - **Settings**: sem `cond && X` em arrays de filhos; `TextInput` de segredo com valor mascarado e `onChange` ignorando vazio/máscara.
 - **Testes**: `test/helpers.mjs` — `reset()` cria o fake de `@zos/*`; `load(entry)` importa cada módulo uma vez (re-registra `Page/App...`) para a cobertura não diluir; com `stubs` gera instância isolada. Toda função nova com teste.
 
