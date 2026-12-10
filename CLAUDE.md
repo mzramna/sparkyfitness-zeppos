@@ -60,8 +60,8 @@ Modelo por tipo de trabalho:
 | Code review | **Opus** |
 
 ### Code review
-- Antes de aprovar qualquer PR, faça o code review com **subagentes Opus** (sem exceção, nem para PR pequeno).
-- Aprove só depois de tratar os achados do review e com `ci/test` e `ci/build` verdes.
+- Antes do merge de qualquer PR, faça o code review com **subagentes Opus** (sem exceção, nem para PR pequeno).
+- Faça o merge só depois de tratar os achados do review e com `ci/test` e `ci/build` verdes.
 
 ## Estrutura
 | Caminho | Papel |
