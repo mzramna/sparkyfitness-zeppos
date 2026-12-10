@@ -21,7 +21,8 @@ tela) e, com `bootError`, ainda mostra o resumo do cache; não corrige a causa.
 - [x] 4. `app.js`: `onCreate` do `BaseApp` em `try/catch` → `globalData.bootError` + teste — Haiku
 - [x] 5. `npm test` + `node scripts/build.js --api all --verify` (conferir widget no `.zab` 3.0/3.6/4.0) — Haiku
 - [x] 6. Status no plano/README; checklist "Só no relógio" no PR — Haiku
-- [ ] Code review Opus; tratar achados; último commit apaga este handoff
+- [x] Code review Opus (rebase em origin/main; achados tratados)
+- [ ] Último commit apaga este handoff
 
 ## Pendências (só no relógio)
 - Widget mostra título + botão vermelho (nunca preto); toque abre o dashboard.
