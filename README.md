@@ -37,6 +37,12 @@ zeus preview  # QR code para instalar no relógio (modo desenvolvedor)
 ## Health Connect
 Passos, calorias, distância, FC, SpO₂, estresse e sono do relógio chegam ao SparkyFitness pelo Health Connect por padrão. No modo **Direto pela API**, o botão **Sincronizar** envia todos esses dados ao servidor. Guia de ativação: [docs/health-connect.md](docs/health-connect.md).
 
+### Prioridade da sincronização (celular × Wi-Fi do relógio)
+No app Zepp, em **Prioridade da sincronização**: *Celular primeiro* (padrão, Wi-Fi do relógio como reserva), *Wi-Fi do relógio primeiro* (celular como reserva), *Apenas pelo celular* ou *Apenas pelo Wi-Fi do relógio*. A reserva só entra se a rota principal estiver indisponível (celular desconectado ou sem internet); erro do servidor não troca de rota. Se a conexão cair depois de o servidor receber um envio, essa entrada pode ser reenviada pela reserva (possível duplicata de 1 registro). A troca vale depois do próximo sync.
+- O Wi-Fi do relógio **não foi verificado em hardware**: a documentação do Zepp OS só descreve `fetch` no celular. Em relógio sem `fetch`, *Wi-Fi primeiro* age como *celular primeiro* e *Apenas Wi-Fi* mostra um aviso.
+- Para usar só o Wi-Fi, sincronize uma vez pelo celular antes: o relógio precisa receber servidor e chave.
+- Na versão legacy (Zepp OS 1.0) a opção não existe: só celular.
+
 ## Pendências
 - `appId` em `app.json` é provisório: o appId definitivo (console Zepp) e a troca estão em [docs/publicacao-loja.md](docs/publicacao-loja.md).
 

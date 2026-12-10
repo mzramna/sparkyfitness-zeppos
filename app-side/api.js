@@ -22,9 +22,10 @@ export async function call(method, path, body, headers = {}) {
   const server = (settingsLib.getItem('server') || '').replace(/\/+$/, '')
   const key = settingsLib.getItem('apiKey') || ''
   if (!server || !key) throw new Error('configure servidor e API key no app Zepp')
+  // fetch rejeitado = celular sem rede (não é HTTP): o relógio pode tentar o Wi-Fi.
   const res = await fetch({ url: server + path, method,
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}`, 'x-api-key': key, ...headers },
-    body: body ? JSON.stringify(body) : undefined })
+    body: body ? JSON.stringify(body) : undefined }).catch((e) => { throw Object.assign(new Error((e && e.message) || 'sem rede'), { offline: true }) })
   if (res.status < 200 || res.status >= 300) {
     let msg = ''
     try {

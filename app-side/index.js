@@ -3,6 +3,7 @@ import { fetchCatalog, fetchDay, fetchAlarms, sendEntry } from './api'
 import { dayStr } from './doses'
 import { clampSnooze } from '../utils/snooze'
 import { clampOralGoal } from '../utils/oral-goal'
+import { clampSyncRoute } from '../utils/sync-route'
 
 // Preferências da página de configurações do app no celular. No sync Wi-Fi o relógio não
 // passa por aqui, então o método `config` devolve só isto, sem tocar na rede.
@@ -13,7 +14,9 @@ const readConfig = () => ({
   // Escolhido no app do celular; padrão e faixa definidos em utils/snooze.js.
   snoozeMinutes: clampSnooze(settingsLib.getItem('snoozeMinutes')),
   // Meta de vibração da escovação em minutos (0 = desligada); regra em utils/oral-goal.js.
-  oralGoalMinutes: clampOralGoal(settingsLib.getItem('oralGoalMinutes'))
+  oralGoalMinutes: clampOralGoal(settingsLib.getItem('oralGoalMinutes')),
+  // Prioridade celular × Wi-Fi do relógio; regra em utils/sync-route.js.
+  syncRoute: clampSyncRoute(settingsLib.getItem('syncRoute'))
 })
 
 AppSideService(BaseSideService({
@@ -47,7 +50,7 @@ AppSideService(BaseSideService({
         config
       })
     } catch (err) {
-      res(null, { synced, error: err.message, sensorMode, config })
+      res(null, { synced, error: err.message, ...(err.offline ? { offline: true } : {}), sensorMode, config })
     }
   }
 }))

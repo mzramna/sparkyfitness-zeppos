@@ -13,22 +13,22 @@ test('saveConfig e loadConfig gravam e recuperam config do localStorage', async 
   assert.deepEqual(loadConfig(), {})
 })
 
-test('canDirectSync valida disponibilidade de fetch e presença de credenciais', async () => {
+test('wifiStatus: no-fetch, no-config ou ok', async () => {
   reset()
-  const { saveConfig, canDirectSync } = await load('utils/direct-sync.js')
+  const { saveConfig, wifiStatus } = await load('utils/direct-sync.js')
   const originalFetch = globalThis.fetch
   try {
     delete globalThis.fetch
-    assert.equal(canDirectSync(), false)
+    assert.equal(wifiStatus(), 'no-fetch')
 
     globalThis.fetch = async () => {}
-    assert.equal(canDirectSync(), false)
+    assert.equal(wifiStatus(), 'no-config')
 
     saveConfig({ server: 'https://example.com' })
-    assert.equal(canDirectSync(), false)
+    assert.equal(wifiStatus(), 'no-config')
 
     saveConfig({ server: 'https://example.com', apiKey: 'key123' })
-    assert.equal(canDirectSync(), true)
+    assert.equal(wifiStatus(), 'ok')
   } finally {
     globalThis.fetch = originalFetch
   }
@@ -198,14 +198,14 @@ test('regressão: o today do sync Wi-Fi mantém os alarmes de remédio agendados
 test('directSync trata erros de HTTP e ausência de config', async () => {
   reset()
   const { saveConfig, directSync } = await load('utils/direct-sync.js')
-  await assert.rejects(() => directSync([]), /config ausente/)
+  assert.match((await directSync([])).error, /config ausente/)
 
   saveConfig({ server: 'https://sparky.test', apiKey: 'key-abc' })
   globalThis.fetch = async () => ({ status: 401, body: JSON.stringify({ message: 'Unauthorized' }) })
-  await assert.rejects(() => directSync([{ id: '1', type: 'water', date: '2026-10-25', data: { change: 1, container_id: 1 } }]), /HTTP 401 - Unauthorized/)
+  assert.match((await directSync([{ id: '1', type: 'water', date: '2026-10-25', data: { change: 1, container_id: 1 } }])).error, /HTTP 401 - Unauthorized/)
 
   globalThis.fetch = async () => ({ status: 500, body: 'Internal Error' })
-  await assert.rejects(() => directSync([{ id: '1', type: 'water', date: '2026-10-25', data: { change: 1, container_id: 1 } }]), /HTTP 500/)
+  assert.match((await directSync([{ id: '1', type: 'water', date: '2026-10-25', data: { change: 1, container_id: 1 } }])).error, /HTTP 500/)
 })
 
 test('directSync em modo health-connect não envia health mas inclui no synced', async () => {
@@ -253,15 +253,15 @@ test('directSync: fast_end sem jejum ativo, erros sem corpo e respostas vazias',
   assert.equal(sent[0], 'GET https://sparky.test/api/fasting/current')
 
   globalThis.fetch = async () => ({ status: 503, body: '{invalid' })
-  await assert.rejects(() => directSync([]), /^Error: HTTP 503$/)
+  assert.match((await directSync([])).error, /^HTTP 503$/)
   globalThis.fetch = async () => ({ status: 400, body: { error: 'bad' } })
-  await assert.rejects(() => directSync([]), /HTTP 400 - bad/)
+  assert.match((await directSync([])).error, /HTTP 400 - bad/)
   globalThis.fetch = async () => ({ status: 418, body: '"teapot"' })
-  await assert.rejects(() => directSync([]), /HTTP 418 - teapot/)
+  assert.match((await directSync([])).error, /HTTP 418 - teapot/)
   globalThis.fetch = async () => ({ status: 500, body: 'null' }) // corpo JSON null: sem mensagem
-  await assert.rejects(() => directSync([]), /HTTP 500$/)
+  assert.match((await directSync([])).error, /HTTP 500$/)
   globalThis.fetch = async () => ({ status: 500, body: JSON.stringify({ other: 1 }) }) // objeto sem message/error
-  await assert.rejects(() => directSync([]), /HTTP 500$/)
+  assert.match((await directSync([])).error, /HTTP 500$/)
 })
 
 test('directSync tolera catálogos nulos, recipiente sem volume e dose sem unidade', async () => {
@@ -376,4 +376,48 @@ test('cuidado bucal: envia a sessão e lê o resumo do dia no sync Wi-Fi', async
     duration_seconds: 120, end_time: '2026-10-25T07:32:00Z' })
   assert.equal(res.day.oral.count, 2)
   assert.match(res.day.oral.last_at, /^\d{2}:\d{2}$/)
+})
+
+const W = [1, 2, 3].map((n) => ({ id: String(n), type: 'mood', date: '2026-10-25', data: { mood_value: 3 } }))
+
+test('directSync: falha no meio devolve o que já foi gravado (sem lançar) e HTTP não é offline', async () => {
+  reset()
+  const { saveConfig, directSync } = await load('utils/direct-sync.js')
+  saveConfig({ server: 'https://sparky.test', apiKey: 'k', sensorMode: 'direct' })
+  let n = 0
+  globalThis.fetch = async () => (++n === 3 ? { status: 500, body: 'x' } : { status: 200, body: '{}' })
+  const r = await directSync(W)
+  assert.deepEqual(r.synced, ['1', '2'])
+  assert.match(r.error, /HTTP 500/)
+  assert.equal(r.offline, undefined)
+  assert.equal(r.sensorMode, 'direct')
+})
+
+test('directSync: fetch rejeitado = offline (com o que já foi gravado); sem mensagem vira "sem rede"', async () => {
+  reset()
+  const { saveConfig, directSync } = await load('utils/direct-sync.js')
+  saveConfig({ server: 'https://sparky.test', apiKey: 'k' })
+  let n = 0
+  globalThis.fetch = async () => { if (++n === 2) throw new Error('network'); return { status: 200, body: '{}' } }
+  let r = await directSync(W)
+  assert.deepEqual([r.synced, r.error, r.offline], [['1'], 'network', true])
+  globalThis.fetch = () => { throw undefined } // lançamento síncrono também conta
+  r = await directSync(W)
+  assert.deepEqual([r.synced, r.error, r.offline], [[], 'sem rede', true])
+})
+
+test('directSync: prazo de 15 s por pedido; estourar não é offline', async () => {
+  reset()
+  const { saveConfig, directSync, WIFI_TIMEOUT_MS } = await load('utils/direct-sync.js')
+  saveConfig({ server: 'https://sparky.test', apiKey: 'k' })
+  assert.equal(WIFI_TIMEOUT_MS, 15000)
+  const realSet = globalThis.setTimeout
+  const waits = []
+  globalThis.setTimeout = (fn, ms) => { waits.push(ms); return realSet(fn, 0) } // o prazo dispara na hora
+  try {
+    globalThis.fetch = () => new Promise(() => {}) // nunca responde
+    const r = await directSync(W)
+    assert.deepEqual([r.synced, r.error, r.offline], [[], 'tempo esgotado', undefined])
+    assert.equal(waits[0], 15000)
+  } finally { globalThis.setTimeout = realSet }
 })

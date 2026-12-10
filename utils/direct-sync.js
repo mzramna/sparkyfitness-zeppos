@@ -48,11 +48,20 @@ export function loadConfig() {
   }
 }
 
-export function canDirectSync() {
-  if (typeof globalThis.fetch !== 'function') return false
+// 'no-fetch': o relógio não tem fetch; 'no-config': falta servidor/API key no relógio; 'ok': pode tentar.
+// NÃO VERIFICADO: não há API de estado do Wi-Fi; a rota só descobre que está sem rede ao tentar.
+export function wifiStatus() {
+  if (typeof globalThis.fetch !== 'function') return 'no-fetch'
   const cfg = loadConfig()
-  return !!(cfg && cfg.server && cfg.apiKey)
+  return cfg && cfg.server && cfg.apiKey ? 'ok' : 'no-config'
 }
+
+// O fetch do relógio não tem timeout documentado: cada pedido ganha prazo próprio.
+export const WIFI_TIMEOUT_MS = 15000
+const withDeadline = (p) => new Promise((resolve, reject) => {
+  const id = setTimeout(() => reject(new Error('tempo esgotado')), WIFI_TIMEOUT_MS)
+  p.then((v) => { clearTimeout(id); resolve(v) }, (e) => { clearTimeout(id); reject(e) })
+})
 
 function calcVolumeMl(volume, unit, volume_ml) {
   const v = Number(volume) || 0
@@ -186,14 +195,19 @@ async function fetchAlarms(call, now) {
 // Em outro dia o servidor carimbaria o instante do envio; meio-dia do dia escolhido mantém o registro no dia certo.
 const noon = (day) => new Date(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)), 12).toISOString()
 
+// Nunca lança: devolve { synced, error?, offline? } como o app-side. `synced` traz o que o servidor já
+// gravou antes da falha (quem chama o remove da fila e não reenvia). offline = fetch rejeitado (sem rede);
+// HTTP 4xx/5xx e prazo estourado não são offline.
 export async function directSync(entries = [], date = todayStr()) {
   const cfg = loadConfig()
   const server = (cfg.server || '').replace(/\/+$/, '')
   const key = cfg.apiKey || ''
-  if (!server || !key) throw new Error('config ausente')
+  const synced = []
+  const sensorMode = cfg.sensorMode || 'health-connect'
+  if (!server || !key) return { synced, error: 'config ausente', sensorMode, config: cfg }
 
   const call = async (method, path, body, headers = {}) => {
-    const res = await globalThis.fetch({
+    const res = await withDeadline(Promise.resolve().then(() => globalThis.fetch({
       url: server + path,
       method,
       headers: {
@@ -203,7 +217,7 @@ export async function directSync(entries = [], date = todayStr()) {
         ...headers
       },
       body: body ? JSON.stringify(body) : undefined
-    })
+    })).catch((e) => { throw Object.assign(new Error((e && e.message) || 'sem rede'), { offline: true }) }))
     if (res.status < 200 || res.status >= 300) {
       let msg = ''
       try {
@@ -215,9 +229,7 @@ export async function directSync(entries = [], date = todayStr()) {
     return typeof res.body === 'string' && res.body ? JSON.parse(res.body) : res.body
   }
 
-  const synced = []
-  const sensorMode = cfg.sensorMode || 'health-connect'
-
+  try {
   for (const e of entries) {
     if (e.type !== 'health' || sensorMode === 'direct') {
       if (e.type === 'water') {
@@ -286,4 +298,7 @@ export async function directSync(entries = [], date = todayStr()) {
   ])
 
   return { synced, catalog, day, alarms, sensorMode, config: cfg }
+  } catch (err) {
+    return { synced, error: err.message, ...(err.offline ? { offline: true } : {}), sensorMode, config: cfg }
+  }
 }
