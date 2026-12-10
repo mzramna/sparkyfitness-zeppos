@@ -5,7 +5,7 @@
 import * as hmUI from '@zos/ui'
 import { replace } from '@zos/router'
 import { getText as t } from '@zos/i18n'
-import { loadDay, addOral, addOralExtra, selectedDate, dayRelation, oralGroups, deleteOralSession, setOralDuration, setOralExtra } from '../utils/queue'
+import { loadDay, setSel, addOral, addOralExtra, selectedDate, dayRelation, oralGroups, deleteOralSession, setOralDuration, setOralExtra } from '../utils/queue'
 import { localStorage } from '@zos/storage'
 import { ORAL_GOAL_DEFAULT, clampOralGoal, clampOralSeconds } from '../utils/oral-goal'
 import { theme } from '../utils/theme'
@@ -42,7 +42,10 @@ const keepOn = () => { lit = true; safe(setPageBrightTime, { brightTime: 3600000
 const releaseScreen = () => { if (!lit) return; lit = false; safe(resetPageBrightTime); safe(resetDropWristScreenOff) }
 
 Page({
-  onInit() {
+  // params (JSON) só chegam na volta de page/oral-picker: reabre o ajuste do mesmo registro com os segundos escolhidos.
+  onInit(params) {
+    let back = null
+    try { back = typeof params === 'string' ? JSON.parse(params) : params } catch (e) {}
     this.screen = 'menu'
     this.widgets = []
     this.timer = null
@@ -55,15 +58,25 @@ Page({
     this.target = null // sessão aberta em detail/adjust
     this.confirm = null // { session, back (tela após Sim) }
     this.adj = 0
-    this.pick = [0, 0]
     this.crownLock = null
+    this.leaving = false
+    if (back && back.target && back.seconds != null) {
+      // Hoje fica como seleção nula (como no index); se virou a meia-noite no seletor, a data antiga vira seleção explícita.
+      if (/^\d{4}-\d{2}-\d{2}$/.test(back.date) && back.date !== selectedDate()) setSel(dayRelation(back.date) === 'today' ? null : back.date)
+      this.target = back.target
+      this.adj = clamp(back.seconds)
+      // Registro pode ter sumido do cache (sync, troca de dia); refresca id/ts após sync.
+      const row = this.current()
+      if (row) this.target = row.session
+      this.screen = row ? 'adjust' : 'history'
+    }
   },
   build() {
     try { onGesture?.({ callback: (e) => this.onSwipe(e) }) } catch (e) {}
     try { onDigitalCrown?.({ callback: (key, degree) => this.onCrown(degree) }) } catch (e) {}
     this.render()
   },
-  // Deslizar à direita: histórico volta ao menu; timer só pausa e avisa (não descarta a sessão); complementos salvam; descarte volta aos complementos; detalhes→histórico, confirmar/ajuste→detalhes, seletor→ajuste.
+  // Deslizar à direita: histórico volta ao menu; timer só pausa e avisa (não descarta a sessão); complementos salvam; descarte volta aos complementos; detalhes→histórico, confirmar/ajuste→detalhes.
   onSwipe(e) {
     // Deslize que começou no Pausar não pode deixar o timer de 3 s armado (o CLICK_UP não chega).
     this.holdCancel()
@@ -73,7 +86,6 @@ Page({
     if (this.screen === 'detail') { this.open('history'); return true }
     if (this.screen === 'confirm') { this.open('detail'); return true }
     if (this.screen === 'adjust') { this.open('detail'); return true }
-    if (this.screen === 'picker') { this.open('adjust'); return true }
     if (this.screen === 'extras') { this.save(); return true }
     if (this.screen === 'discard') { this.open('extras'); return true }
     return false
@@ -87,7 +99,6 @@ Page({
     else if (this.screen === 'detail') this.renderDetail()
     else if (this.screen === 'confirm') this.renderConfirm()
     else if (this.screen === 'adjust') this.renderAdjust()
-    else if (this.screen === 'picker') this.renderPicker()
     else if (this.screen === 'discard') this.renderDiscard()
   },
   // Coroa só age no ajuste: 1 s por evento, preso em 1..3600, com trava contra o giro que dispara vários eventos.
@@ -369,22 +380,16 @@ Page({
   },
   renderAdjust() {
     this.adjTxt = this.text(100, { h: 96, text: clock(this.adj), text_size: 72, align_v: hmUI.align.CENTER_V, color: theme.water })
-    this.btn(240, t('oral.pick'), theme.card, () => { this.pick = [Math.floor(this.adj / 60), this.adj % 60]; this.open('picker') }, { x: 120, w: 240 })
+    this.btn(240, t('oral.pick'), theme.card, () => {
+      if (this.leaving) return
+      this.leaving = true
+      replace({ url: 'page/oral-picker', params: JSON.stringify({ date: selectedDate(), target: this.target, adj: this.adj }) })
+    }, { x: 120, w: 240 })
     this.btn(310, t('oral.save'), theme.brand, () => this.saveAdjust(), { x: 120, w: 240 })
   },
   saveAdjust() {
     if (!setOralDuration(selectedDate(), this.target, this.adj)) showToast({ content: t('oral.syncToEdit') })
     this.open('detail')
-  },
-  renderPicker() {
-    const nums = (n) => Array.from({ length: n }, (_, i) => String(i))
-    this.add(hmUI.widget.WIDGET_PICKER, { nb_of_columns: 2, title: t('oral.adjust'),
-      data_config: [
-        { data_array: nums(61), init_val_index: this.pick[0], unit: t('oral.min'), support_loop: true },
-        { data_array: nums(60), init_val_index: this.pick[1], unit: t('oral.sec'), support_loop: true }
-      ],
-      picker_cb: (picker, event, col, idx) => { if (event === 2 && Number.isInteger(idx) && idx >= 0) this.pick[col] = idx } })
-    this.btn(350, t('oral.ok'), theme.brand, () => { this.adj = clampOralSeconds(this.pick[0] * 60 + this.pick[1]); this.open('adjust') }, { x: 140, w: 200, h: 56 })
   },
   onDestroy() {
     if (this.crownLock) clearTimeout(this.crownLock)
