@@ -65,8 +65,9 @@ const MODERN_PERMISSIONS = [
 2. Teste novo `test/permissions.test.mjs`: lê `profiles['3.0' | '3.6' | '4.0'].permissions` de
    `build.config.js` (sem export novo) e exige que `app.json.permissions` seja igual às do
    perfil padrão;
-   - lê os `import { ... } from '@zos/sensor'` de todos os `.js` do modern (sem `legacy/`,
-     `test/`, `node_modules/`) e exige que cada classe da tabela acima tenha a permissão em
+   - lê os `import { ... } from '@zos/sensor'` de todos os `.js` do modern (mesmo `SKIP` de
+     `test/i18n.test.mjs`: sem `legacy/`, `test/`, `node_modules/`, `build/`, `dist/`,
+     `coverage/`; `build/` tem cópias do código depois do build) e exige que cada classe da tabela acima tenha a permissão em
      `MODERN_PERMISSIONS`; nome importado desconhecido (fora da tabela, incluindo constantes
      como `VIBRATOR_SCENE_*`) falha o teste, para forçar atualizar a tabela;
    - o mesmo para `@zos/alarm`, `@zos/notification`, `@zos/app-service`, `@zos/storage`;
