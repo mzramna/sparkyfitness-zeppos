@@ -42,6 +42,7 @@ Regenerar o ícone (o `icon.png` de 248 tem um anel de alfa quase nulo em volta 
 ```bash
 python3 -I -c "from PIL import Image; (lambda i: i.crop(i.getchannel('A').point(lambda v: 255*(v>127)).getbbox()).resize((240,240), Image.LANCZOS).save('docs/store/icon-240.png'))(Image.open('assets/common.r/icon.png').convert('RGBA'))"
 file docs/store/icon-240.png   # 240 x 240, RGBA
+python3 -I -c "from PIL import Image; print(Image.open('docs/store/icon-240.png').getchannel('A').point(lambda v: 255*(v>127)).getbbox())"   # (0, 0, 240, 240) = sem margem
 ```
 Capturas (telas: `01-dashboard`, `02-agua`, `03-remedios`, `04-jejum`, `05-widget`):
 1. `zeus dev` no simulador (perfil 480 redondo), idioma PT-BR e depois EN-US, botão de captura do simulador; ou Zepp App em modo dev (7 toques no ícone em Perfil, Configurações, Sobre) no relógio real (<https://docs.zepp.com/docs/guides/tools/simulator/>, <https://docs.zepp.com/docs/guides/tools/zepp-app/>).
