@@ -72,3 +72,32 @@ test('oral picker: sem params não quebra e a fonte da página não exporta nada
 test('oral care: o histórico nunca cria nem apaga WIDGET_PICKER', () => {
   assert.doesNotMatch(readFileSync(new URL('../page/oral-care.js', import.meta.url), 'utf8'), /WIDGET_PICKER|renderPicker/)
 })
+
+const toasts = (Z) => Z.calls.filter((c) => c[0] === 'toast' && c[1] === 'oral.pickFailed')
+
+test('oral picker: índice em texto é aceito; fora da faixa é ignorado', async () => {
+  const { Z, picker } = await open()
+  picker.props.picker_cb(picker, 2, 1, '7')
+  picker.props.picker_cb(picker, 2, 1, 60); picker.props.picker_cb(picker, 2, 0, 61); picker.props.picker_cb(picker, 2, 0, 1.5)
+  tap(Z, 'oral.ok')
+  assert.equal(JSON.parse(lastReplace(Z).params).seconds, 2 * 60 + 7)
+})
+
+test('oral picker: evento 2 sem índice + OK avisa e devolve os segundos originais; com índice válido não avisa', async () => {
+  const a = await open()
+  a.picker.props.picker_cb(a.picker, 2, 5) // 3 argumentos: índice cai em col
+  tap(a.Z, 'oral.ok')
+  assert.equal(toasts(a.Z).length, 1)
+  assert.equal(JSON.parse(lastReplace(a.Z).params).seconds, 125)
+  const b = await open()
+  b.picker.props.picker_cb(b.picker, 2, 5); b.picker.props.picker_cb(b.picker, 2, 1, 9)
+  tap(b.Z, 'oral.ok')
+  assert.equal(toasts(b.Z).length, 0)
+  assert.equal(JSON.parse(lastReplace(b.Z).params).seconds, 129)
+})
+
+test('oral picker: toque duplo no OK chama replace uma vez', async () => {
+  const { Z } = await open()
+  tap(Z, 'oral.ok'); tap(Z, 'oral.ok'); Z.gesture.callback(4)
+  assert.equal(Z.calls.filter((c) => c[0] === 'replace').length, 1)
+})
