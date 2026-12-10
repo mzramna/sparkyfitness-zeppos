@@ -1,7 +1,7 @@
 # Plano — Cuidado bucal: abrir, excluir e ajustar um registro do histórico
 
 - **Branch**: `feat/oral-history-edit` (base: `main` @ `ad7c583`)
-- **Status**: plano
+- **Status**: em implementação
 - **Origem**: pedido do usuário — "quando abrir o histórico de escovação, deve poder clicar no
   registro e abrir as informações do registro, deve ter a opção de excluir o registro diretamente
   pelo relógio e ajustar o tempo gasto, podendo usar a coroa para aumentar o tempo gasto, deve usar
@@ -229,7 +229,7 @@ Telas novas na mesma máquina de estados de `page/oral-care.js` (`this.screen`):
    só aquela sessão: escovação volta ao `history`; complemento desligado volta ao `detail` da
    escovação; complemento solto volta ao `history`; sempre com `showToast`. Não volta à tela de
    origem sem mexer em nada.
-4. **`adjust`**: duração em fonte grande (o `TEXT` 72 px do timer, centro 240), **Escolher**
+4. **`adjust`**: duração em fonte grande (o `TEXT` 72 px do timer, centro 148, acima de Escolher/Salvar), **Escolher**
    (abre `picker`) e **Salvar**. A **coroa** soma/subtrai **1 s** por evento, presa em `1..3600`.
 5. **`picker`**: `hmUI.widget.WIDGET_PICKER` com 2 colunas — minutos `0..60` e segundos `0..59`,
    `support_loop: true`, `init_val_index` = valor atual, `unit` "min"/"s" (i18n). `picker_cb`
@@ -353,6 +353,8 @@ Cobertura por arquivo continua ≥90% linhas / ≥80% branches.
 
 - `WIDGET_PICKER` no Balance (480 redondo) e no perfil 390 quadrado: se ocupa a tela, se o OK
   fica visível, se a coroa rola a coluna, quão parecido é com o Timer nativo.
+- Deslize à direita com o `WIDGET_PICKER` aberto volta ao ajuste (se o picker for tela cheia e engolir o gesto, o usuário fica preso).
+- `event_type` recebido no `picker_cb` (só o 2 grava) e se o OK do app fica visível e clicável sobre o picker (ou se há `done_icon` próprio que conflite).
 - Calibração da trava da coroa (eventos por giro; 150 ms basta para 1 s por clique?).
 - Toque nas linhas do histórico (40 px de altura bastam?).
 - Excluir, ajustar e ligar/desligar complemento, sincronizar (BLE e Wi-Fi) e conferir no app/web.

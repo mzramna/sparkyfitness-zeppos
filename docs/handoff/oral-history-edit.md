@@ -22,12 +22,12 @@ o picker): reconfirmar com o usuário antes do merge.
 
 - [x] Plano + linha na tabela de `docs/plans/README.md` + este handoff
 - [x] 0. Decisões 1–4 e 8–10 do usuário incorporadas (exclusão no servidor, confirmação, coroa 1 s, complementos, complemento solto após excluir a escovação, confirmação ao desligar complemento, sem duplicar no servidor)
-- [ ] 1. `utils/queue.js`: `ts`, `oralGroups`, `deleteOralSession`, `setOralDuration`, `setOralExtra`, reconciliação (um item por identidade), `applyPending` (Sonnet)
-- [ ] 2. `utils/oral-dedupe.js` + `app-side/api.js` + `utils/direct-sync.js`: conferência do `day-summary` antes do `POST`, `id`/`ts`/`ext`, `status` no erro, `oral_edit`/`oral_delete`, 404 = confirmado (Sonnet)
-- [ ] 3. `page/oral-care.js`: complementos com o instante da escovação, histórico por grupo, `detail`/`confirm`/`adjust`/`picker`, coroa com trava (Sonnet)
-- [ ] 4. i18n PT-BR/EN-US (Haiku)
-- [ ] 5. `CONTRACT.md` + status na tabela (Haiku)
-- [ ] 6. `npm test` + `node scripts/build.js --api all --verify`
+- [x] 1. `utils/queue.js`: `ts`, `oralGroups`, `deleteOralSession`, `setOralDuration`, `setOralExtra`, reconciliação (um item por identidade), `applyPending` (Sonnet)
+- [x] 2. `utils/oral-dedupe.js` + `app-side/api.js` + `utils/direct-sync.js`: conferência do `day-summary` antes do `POST`, `id`/`ts`/`ext`, `status` no erro, `oral_edit`/`oral_delete`, 404 = confirmado (Sonnet)
+- [x] 3. `page/oral-care.js`: complementos com o instante da escovação, histórico por grupo, `detail`/`confirm`/`adjust`/`picker`, coroa com trava (Sonnet)
+- [x] 4. i18n PT-BR/EN-US (Haiku)
+- [x] 5. `CONTRACT.md` + status na tabela (Haiku)
+- [x] 6. `npm test` + `node scripts/build.js --api all --verify`
 - [ ] 7. Captura no relógio (orquestrador, bridge) do picker, da coroa e do histórico agrupado
 - [ ] 8. Code review Opus; tratar todos os achados; commit final apagando este handoff
 
