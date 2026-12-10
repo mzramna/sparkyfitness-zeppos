@@ -168,6 +168,7 @@ AppSettingsPage({
       const shown = secret ? maskSecret(raw) : raw
       return View({ style: styles.fieldGroup }, [
         Text({ style: styles.fieldLabel, bold: true }, label),
+        // `style` não consta na doc do TextInput (NÃO verificado); funciona na caixa segundo a captura do celular.
         TextInput({
           placeholder,
           value: shown,
@@ -182,7 +183,7 @@ AppSettingsPage({
       ])
     }
 
-    // Rótulo próprio + Select sem estilo (o componente dimensiona a caixa) + linha "Atual" com o valor salvo.
+    // Rótulo próprio + Select só com largura (`style` não está na doc do Select: NÃO verificado, aprovado só por captura) + linha "Atual" com o valor salvo.
     const select = (name, value, options, onChange) => {
       const opt = options.find((o) => o.value === value)
       return View({ style: styles.fieldGroup }, [
@@ -220,7 +221,7 @@ AppSettingsPage({
         field('API key', 'apiKey', 'Gerada em Settings > API Keys', 'Chave pessoal de autenticação gerada nas configurações do app web', true),
       ]),
 
-      // 3. Sensor Sync Section
+      // 3. Sensor Sync Card
       View({ style: styles.card }, [
         Text({ style: styles.cardTitle, bold: true }, 'Dados do relógio'),
         Text({ style: styles.cardSubtitle }, 'Passos, calorias, distância, FC, SpO₂, estresse e sono.'),
