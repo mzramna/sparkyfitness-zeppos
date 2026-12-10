@@ -46,6 +46,7 @@ a tabela abaixo cita o arquivo pelo nome, e plano de branch ainda não mergeada 
 | `widget-black-screen-2.md` | Widget do mostrador e Cuidado bucal pretos: harness que roda cada tela como no relógio (`test/device-runtime.mjs`) achou `export` na entrada (o bundle CommonJS acessa `exports`, que o relógio não tem); exports removidos | captura pela bridge no Amazfit Balance (tela 100% preta) | `fix/widget-black-screen-2` | implementado (validação das interações no relógio pendente) |
 | `med-reminder-alarms.md` | Lembrete de remédio robusto: falha na busca preserva alarmes, janela de 7 dias, sem alarmes fantasmas, não notifica dose já feita | relato do usuário ("parou de alertar na hora certa") | `fix/med-reminder-alarms` | implementado (pendente de validação no relógio) |
 | `settings-layout.md` | Tela de configurações no celular: rótulo legível acima do campo, valor do Select visível sem sobrepor o nome, larguras iguais, sem caminho de repositório no aviso | relato do usuário ("campos mal dimensionados… sobrepõe os valores") | `fix/settings-layout` | implementado (validação no celular pendente) |
+| `oral-discard-on-save.md` | Escovação gravada só ao Salvar/deslizar/sair; segurar o Salvar dos complementos 3 s pede confirmação e, só com "Descartar", descarta a sessão (escovação + complementos) | pedido do usuário | `feat/oral-discard-on-save` | implementado (validação no relógio pendente) |
 
 ## Análise: planejado × implementado × novidades do SparkyFitness
 

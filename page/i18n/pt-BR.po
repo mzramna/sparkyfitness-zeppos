@@ -220,6 +220,18 @@ msgstr "Registrar"
 msgid "oral.back"
 msgstr "Voltar"
 
+msgid "oral.discardHint"
+msgstr "Segure 3 s para descartar"
+
+msgid "oral.discardAsk"
+msgstr "Descartar esta escovação?"
+
+msgid "oral.discardYes"
+msgstr "Descartar"
+
+msgid "oral.discarded"
+msgstr "Escovação descartada"
+
 msgid "oral.empty"
 msgstr "Sem registros neste dia"
 
