@@ -171,16 +171,19 @@ async function fetchDay(call, date) {
   }
 }
 
+// Janela de 7 dias; null quando a busca falha (o relógio não mexe nos alarmes existentes).
+const ALARM_DAYS = 7
 async function fetchAlarms(call, now) {
   const pad = (n) => String(n).padStart(2, '0')
   const str = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-  const today = str(now)
-  const tomorrow = str(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1))
-  const [meds, entries] = await Promise.all([
-    opt(call('GET', MEDS_PATH), []),
-    opt(call('GET', `/api/v2/medications/entries?fromDate=${today}&toDate=${tomorrow}`), [])
-  ])
-  return [...dueDoses(meds, entries, today), ...dueDoses(meds, entries, tomorrow)]
+  const days = Array.from({ length: ALARM_DAYS }, (_, i) => str(new Date(now.getFullYear(), now.getMonth(), now.getDate() + i)))
+  try {
+    const [meds, entries] = await Promise.all([
+      call('GET', MEDS_PATH),
+      call('GET', `/api/v2/medications/entries?fromDate=${days[0]}&toDate=${days[ALARM_DAYS - 1]}`)
+    ])
+    return days.flatMap((d) => dueDoses(meds, entries, d))
+  } catch (e) { return null }
 }
 
 // Em outro dia o servidor carimbaria o instante do envio; meio-dia do dia escolhido mantém o registro no dia certo.

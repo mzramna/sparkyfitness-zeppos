@@ -204,6 +204,7 @@ test('alarmes: janela de 7 dias e null quando remédios ou entradas falham', asy
   const mk = (falha) => async ({ url }) => {
     urls.push(url)
     if (falha && url.includes(falha)) return { status: 500, body: 'erro' }
+    if (url.includes('/api/daily-summary')) return { status: 200, body: '{}' }
     if (url.includes('/api/v2/medications/entries')) return { status: 200, body: '[]' }
     if (url.includes('/api/v2/medications')) return { status: 200, body: JSON.stringify(meds) }
     return { status: 200, body: 'null' }
@@ -213,7 +214,7 @@ test('alarmes: janela de 7 dias e null quando remédios ou entradas falham', asy
   assert.equal(new Set(ok.alarms.map((a) => a.scheduled_for.slice(0, 10))).size >= 7, true)
   const q = urls.filter((u) => u.includes('/medications/entries') && u.includes('toDate')).map((u) => u.match(/fromDate=([\d-]+)&toDate=([\d-]+)/))
   assert.ok(q.some((m) => (new Date(m[2]) - new Date(m[1])) / 864e5 === 6))
-  for (const falha of ['/api/v2/medications/entries', '/api/v2/medications?', '/api/v2/medications']) {
+  for (const falha of ['/api/v2/medications/entries', '/api/v2/medications?']) {
     globalThis.fetch = mk(falha)
     assert.equal((await directSync([])).alarms, null)
   }

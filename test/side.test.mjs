@@ -29,7 +29,7 @@ test('sync ok: envia na ordem e devolve catálogo, dia, alarmes e sensorMode', a
   assert.equal(r.day.water.ml, 750)
   assert.equal(r.catalog.containers.length, 1)
   assert.equal(r.catalog.sensorMode, 'health-connect')
-  assert.equal(r.alarms.length, 4) // hoje e amanhã
+  assert.equal(r.alarms.length, 14) // 7 dias
   assert.equal(r.sensorMode, 'health-connect')
 })
 

@@ -172,15 +172,18 @@ export async function fetchDay(date) {
   }
 }
 
-// Lembretes: doses de hoje e amanhã, independentes do dia que está na tela.
+// Lembretes: doses dos próximos ALARM_DAYS dias, independentes do dia que está na tela.
+// Devolve null quando a busca falha: quem chama não deve mexer nos alarmes existentes.
+const ALARM_DAYS = 7
 export async function fetchAlarms(now = new Date()) {
-  const today = dayStr(now)
-  const tomorrow = dayStr(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1))
-  const [meds, entries] = await Promise.all([
-    opt(call('GET', MEDS_PATH), []),
-    opt(call('GET', `/api/v2/medications/entries?fromDate=${today}&toDate=${tomorrow}`), [])
-  ])
-  return [...dueDoses(meds, entries, today), ...dueDoses(meds, entries, tomorrow)]
+  const days = Array.from({ length: ALARM_DAYS }, (_, i) => dayStr(new Date(now.getFullYear(), now.getMonth(), now.getDate() + i)))
+  try {
+    const [meds, entries] = await Promise.all([
+      call('GET', MEDS_PATH),
+      call('GET', `/api/v2/medications/entries?fromDate=${days[0]}&toDate=${days[ALARM_DAYS - 1]}`)
+    ])
+    return days.flatMap((d) => dueDoses(meds, entries, d))
+  } catch (e) { return null }
 }
 
 // Em outro dia o servidor carimbaria o instante do envio; meio-dia do dia escolhido mantém o registro no dia certo.
