@@ -70,6 +70,13 @@ test('todo import de @zos/* com permissão está declarado, e nada sobra', () =>
       if (TABLE[mod][name]) needed.add(TABLE[mod][name])
     }
   }
+  // ZML (zml-app.js/zml-page.js, alvo de base-app/base-page) faz require("@zos/device").getDeviceInfo ao
+  // carregar; a doc não diz se a permissão é checada no require ou na chamada, então ela fica declarada.
+  const zml = jsFiles('.').flatMap((f) => [...read(f).matchAll(/from\s*['"]@zeppos\/zml\/base-(app|page)['"]/g)].map((m) => m[1]))
+  assert.ok(zml.length, 'não achei import de @zeppos/zml/base-app|base-page')
+  for (const kind of new Set(zml)) {
+    if (/\("@zos\/device"\)\.getDeviceInfo/.test(read(`node_modules/@zeppos/zml/dist/zml-${kind}.js`))) needed.add('data:os.device.info')
+  }
   for (const [api, perms] of modern) {
     for (const p of needed) assert.ok(perms.includes(p), `perfil ${api}: falta ${p}`)
     for (const p of perms) assert.ok(needed.has(p), `perfil ${api}: ${p} declarada sem import que a use`)
