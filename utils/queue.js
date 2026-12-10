@@ -139,11 +139,11 @@ export function deleteOralSession(date, session) {
   if (!item && session.id == null && !del) return false
   const match = (o) => (session.id != null ? o.id === session.id : o.type === session.type && sameTs(o.ts, session.ts))
   writeOral(date, (oral) => dropSession(oral, match))
-  if (item) { remove([item.id]); return true }
-  if (!del) {
-    remove(q.filter((e) => e.type === 'oral_edit' && e.data.id === session.id).map((e) => e.id))
-    push('oral_delete', { id: session.id, kind: session.type, ts: session.ts, duration: session.duration ?? null }, date)
-  }
+  // Com id, o servidor já tem a sessão (mesmo que o item `oral` siga na fila): tira o item e manda o DELETE.
+  if (item) remove([item.id])
+  if (session.id == null || del) return true
+  remove(q.filter((e) => e.type === 'oral_edit' && e.data.id === session.id).map((e) => e.id))
+  push('oral_delete', { id: session.id, kind: session.type, ts: session.ts, duration: session.duration ?? null }, date)
   return true
 }
 
@@ -155,8 +155,9 @@ export function setOralDuration(date, session, seconds) {
   if (!item && session.id == null) return false
   const value = Math.min(3600, Math.max(1, Math.round(Number(seconds) || 0)))
   writeOral(date, (oral) => { const x = oral.sessions?.find((o) => (session.id != null ? o.id === session.id : o.type === 'brushing' && sameTs(o.ts, session.ts))); if (x) x.duration = value })
-  if (item) { item.data.duration_seconds = value; write('queue', q); return true }
-  remove(q.filter((e) => e.type === 'oral_edit' && e.data.id === session.id).map((e) => e.id))
+  if (item && session.id == null) { item.data.duration_seconds = value; write('queue', q); return true }
+  // Com id, o servidor já tem a sessão: a conferência pularia o POST do item, então a mudança vai no PUT.
+  remove(q.filter((e) => e === item || (e.type === 'oral_edit' && e.data.id === session.id)).map((e) => e.id))
   push('oral_edit', { id: session.id, duration_seconds: value }, date)
   return true
 }
@@ -213,6 +214,8 @@ export function applyPending(day, queue = load()) {
       case 'weight': out.weight = { value: Number(data.weight_kg), date: day.date, last: Number(data.weight_kg) }; break
       case 'oral': {
         const kind = data.kind || 'brushing'
+        // Sessão já no dia do servidor (POST chegou, resposta perdida): não mostra duas vezes.
+        if (out.oral?.sessions?.some((o) => o.type === kind && o.ts && sameTs(o.ts, data.completed_at))) break
         const session = { type: kind, at: hhmm(data.completed_at), duration: kind === 'brushing' ? (Number(data.duration_seconds) || null) : null, ts: data.completed_at }
         out.oral = out.oral || { count: 0, last_at: null, sessions: [] }
         out.oral.sessions = [...(out.oral.sessions || []), session]

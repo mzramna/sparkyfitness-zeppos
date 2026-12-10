@@ -560,3 +560,19 @@ test('oral: a fila nunca tem dois itens com a mesma identidade (date, kind, ts) 
     assert.ok(!queue().some((e) => e.type === 'oral_delete' && queue().some((o) => o.type === 'oral_edit' && o.data.id === e.data.id)))
   }
 })
+
+// POST chegou mas a resposta se perdeu: o item `oral` segue na fila e o dia do servidor já traz a sessão com id.
+test('oral: item na fila cuja sessão já veio do servidor não aparece duas vezes e excluir/ajustar vão pelo id', async () => {
+  const q = await setup(day(TODAY))
+  q.addOral(100, T1, TODAY)
+  const out = q.applyPending(oralDay([srv('brushing', T1, 'S1', 100)], 1, '10:00'))
+  assert.deepEqual(out.oral.sessions.map((s) => s.id), ['S1'])
+  assert.equal(out.oral.count, 1)
+  q.saveDay(out)
+  assert.ok(q.setOralDuration(TODAY, sess(q)[0], 40))
+  assert.deepEqual(queue().map((e) => [e.type, e.data]), [['oral_edit', { id: 'S1', duration_seconds: 40 }]])
+  q.addOralExtra('flossing', T1, TODAY)
+  q.saveDay(q.applyPending(oralDay([srv('brushing', T1, 'S1', 40), srv('flossing', T1, 'S2')], 1, '10:00')))
+  assert.ok(q.deleteOralSession(TODAY, sess(q)[1]))
+  assert.deepEqual(kinds(), ['oral_edit:S1', 'oral_delete:S2'])
+})
