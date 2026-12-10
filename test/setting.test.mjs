@@ -285,6 +285,7 @@ test('sobreposição: rótulo claro acima de cada campo, controle sem label e Se
       assert.equal(label.type, 'Text')
       assert.equal(label.props.style.color, '#f8fafc')
       assert.equal(control.props.label, undefined)
+      if (control.type === 'TextInput') assert.equal(control.props.subStyle, undefined)
       if (control.type === 'Select') {
         assert.equal(control.props.style?.height, undefined)
         assert.equal(control.props.style?.padding, undefined)
