@@ -1,6 +1,6 @@
 # Plano — Widget do mostrador abre só uma tela preta
 
-**Status: planejado**
+**Status: implementado (pendente de validação no relógio)**
 **Branch:** `fix/widget-black-screen` (base: `main`)
 **Origem:** relato do usuário: "a tela do SparkyFitness nos mostradores (o atalho) não mostra
 nada, só uma tela preta". O usuário esclareceu que "atalho" = o widget do mostrador
