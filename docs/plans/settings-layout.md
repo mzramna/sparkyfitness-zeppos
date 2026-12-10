@@ -1,6 +1,6 @@
 # Plano — layout da tela de configurações (app Zepp no celular)
 
-Branch: `fix/settings-layout` · Status: **planejado**
+Branch: `fix/settings-layout` · Status: **implementado** (validação no celular pendente)
 
 > Branch `fix/`: o plano não é obrigatório (o handoff bastaria), mas foi pedido para orientar a
 > implementação e a validação no celular.
@@ -68,8 +68,9 @@ Reaproveita `THEME` e `styles` do arquivo; não adiciona cores novas.
      `fieldLabel = { color: THEME.textPrimary (#f8fafc), fontSize: '13px', fontWeight: '600' }`.
   2. **Controle**: `TextInput` com `style: styles.input` (largura 100%, `#0f172a`, borda `#334155`,
      raio 10 px), sem `label`; ou `Select` só com `options`, `value`, `onChange` (e `title` = nome do
-     campo), sem `label`, `style` nem `subStyle`, para o componente dimensionar a própria caixa e
-     mostrar o valor dentro dela.
+     campo), sem `label` nem `subStyle`. A largura `style: { width: '100%' }` entrou de antemão (commit 1f25315),
+     depois que a rodada A mostrou o Select mais estreito (passo 4); `style` no Select é **NÃO
+     verificado** na doc, e a captura B decide se ela fica.
   3. **Atual** (só nos Selects): `Text({ style: styles.fieldHint }, 'Atual: ' + nomeDaOpção)`,
      `#94a3b8`, 11 px. Garante que o valor salvo fica visível mesmo se o componente não o mostrar, e
      serve de diagnóstico do item "Wi-Fi primeiro".
@@ -82,13 +83,13 @@ Reaproveita `THEME` e `styles` do arquivo; não adiciona cores novas.
   Connect. 2) Health Connect: pôr o Zepp à frente nas prioridades. 3) SparkyFitness Android: ativar
   essas métricas em Sync." (sem caminho de repositório).
 - Cartão de sensores: título "Dados do relógio", subtítulo "Passos, calorias, distância, FC, SpO₂,
-  estresse e sono.", rótulo do campo "Modo de sincronização".
+  estresse e sono.", rótulo do campo "Modo de sincronização" (é o texto em uso no código).
 
 ## Contrato de dados (não muda)
 - Chaves e valores gravados iguais: `server`, `apiKey` (trim; máscara ignorada), `sensorMode`
   (`health-connect`/`direct`), `syncRoute` (via `clampSyncRoute`), `snoozeMinutes` (`String(v)`),
   `oralGoalMinutes` (via `clampOralGoal`). Sem `settingsKey` (ver pergunta 2).
-- Valor exibido = regra do `app-side`/relógio: `sensorMode || 'health-connect'`,
+- Valor exibido = regra do `app-side`/relógio: `sensorMode === 'direct' ? 'direct' : 'health-connect'` (qualquer outro valor é exibido como health-connect; equivale ao app-side, que só compara com `'direct'`),
   `clampSyncRoute` (padrão `phone-first`), `clampSnooze` (padrão `10`), `clampOralGoal` (padrão `2`).
 - A opção marcada "(padrão)" em cada Select é exatamente o valor padrão da regra.
 - Valor salvo válido fora das opções (ex.: `snoozeMinutes = '7'`, aceito por `1..60`): "Atual: 7
@@ -101,8 +102,8 @@ Reaproveita `THEME` e `styles` do arquivo; não adiciona cores novas.
 | 1 | Testes novos em `test/setting.test.mjs` que falham hoje (ver "Testes"); ajustar os que citam `Section`, `docs/health-connect.md` e `label` | Haiku | testes novos vermelhos pelo motivo certo; os antigos ajustados | `npm test` |
 | 2 | `setting/index.js`: `styles.fieldLabel`; helper `select(nome, value, options, onChange)` que monta rótulo + Select + "Atual" (substitui os 4 blocos repetidos); `field()` com rótulo próprio, sem `label`/`subStyle`; `Section` → `View` cartão; tirar "Veja docs/…"; `clampSnooze` na leitura | Sonnet | testes do passo 1 verdes; sem `cond && X` em filhos; diff só neste arquivo e no teste | `npm test` (≥90% linhas / ≥80% branches por arquivo) |
 | 3 | Build e validação no celular, rodada A (roteiro abaixo) — **orquestrador** | — | capturas A1–A5 aprovadas | capturas |
-| 4 | Se A falhar: só largura no Select (`style: { width: '100%' }`); se o valor ainda não aparecer na caixa nem no popup, parar e levar a pergunta 2 ao usuário | Haiku | rodada B aprovada | capturas + `npm test` |
-| 5 | `legacy/setting/index.js`: mesmo layout (só os campos que ele tem: servidor, API key, modo dos sensores) — condicionado à pergunta 1 | Haiku | teste de paridade legacy cobre rótulo/Select/ajuda | `npm test` |
+| 4 | (Rodada A: Select mais estreito, passo aplicado: largura 100%, aguarda captura B.) Se A falhar: só largura no Select (`style: { width: '100%' }`); se o valor ainda não aparecer na caixa nem no popup, parar e levar a pergunta 2 ao usuário | Haiku | rodada B aprovada | capturas + `npm test` |
+| 5 | **Cancelado neste PR (decisão do usuário: legacy em outro PR).** `legacy/setting/index.js`: mesmo layout (só os campos que ele tem: servidor, API key, modo dos sensores) — condicionado à pergunta 1 | Haiku | teste de paridade legacy cobre rótulo/Select/ajuda | `npm test` |
 | 6 | `node scripts/build.js --api all --verify`; status na tabela de `docs/plans/README.md`; handoff | Haiku | verify ok; CI `ci/test` e `ci/build` verdes | CI |
 | 7 | Code review Opus; tratar todos os achados; último commit apaga o handoff | Opus | review sem pendências | CI |
 
@@ -131,9 +132,9 @@ Health Connect).
 
 | Captura | Onde | Aprova se |
 |---|---|---|
-| A1 topo | abrir a tela | rótulos "URL do servidor"/"API key" claros e legíveis acima das caixas; API key só com os 4 últimos; título "Dados do relógio" branco; rótulo "Modo de sincronização" acima da caixa; caixa do Select com o valor ("Via Health Connect") **dentro**, sem o nome do campo sobreposto; Select e TextInput com a mesma largura (±2%) |
-| A2 meio | rolar até "Prioridade da sincronização" | valor dentro da caixa, nada cortado nem vazando abaixo; "Atual: …" igual ao valor da caixa; aviso do Health Connect sem "docs/…" |
-| A3 fim | rolar até "Cuidado bucal" | "Adiar lembrete por" e "Vibrar ao atingir" com valor dentro da caixa e "Atual" coerente |
+| A1 topo | abrir a tela | valor da caixa legível (texto claro sobre o fundo do cartão); se continuar escuro, registrar e manter a linha "Atual" como indicação (decisão 2a); rótulos "URL do servidor"/"API key" claros e legíveis acima das caixas; API key só com os 4 últimos; título "Dados do relógio" branco; rótulo "Modo de sincronização" acima da caixa; caixa do Select com o valor ("Via Health Connect") **dentro**, sem o nome do campo sobreposto; Select e TextInput com a mesma largura (±2%) |
+| A2 meio | rolar até "Prioridade da sincronização" | valor da caixa legível (texto claro); se escuro, registrar e manter "Atual" (2a); valor dentro da caixa, nada cortado nem vazando abaixo; "Atual: …" igual ao valor da caixa; aviso do Health Connect sem "docs/…" |
+| A3 fim | rolar até "Cuidado bucal" | valor da caixa legível (texto claro); se escuro, registrar e manter "Atual" (2a); "Adiar lembrete por" e "Vibrar ao atingir" com valor dentro da caixa e "Atual" coerente |
 | A4 Select aberto | tocar em "Vibrar ao atingir" | popup com a opção atual marcada |
 | A5 troca | escolher "3 minutos", fechar | caixa e "Atual" mostram "3 minutos"; reabrir a tela e continua 3; voltar para 2 |
 
@@ -149,9 +150,11 @@ valor errado: registrar e seguir o passo 4. Se "Atual" disser Wi-Fi primeiro, o 
 Relógio (`page/`, `utils/` exceto leitura de `clampSnooze`), `app-side`, sync, lembretes, widget,
 textos de i18n do relógio. `legacy/`: **tem** `legacy/setting/index.js` (registrado em
 `legacy/app.json`) com o mesmo layout e o mesmo defeito nos campos servidor/API key/modo dos
-sensores; fica fora deste plano **salvo** decisão do usuário (pergunta 1).
+sensores; fica fora deste PR por decisão do usuário (pergunta 1b): será outro PR.
 
 ## Perguntas ao usuário
+Respostas do usuário: **1(b)** legacy em outro PR; **2(a)** plano B com a linha "Atual" lida do storage; **3(a)** linha "Atual" sempre visível.
+
 1. Aplicar o mesmo layout no `legacy/setting/index.js` (relógios com API 1.0)? **(a) sim, no mesmo
    PR (recomendado: é a mesma tela no celular e o `CLAUDE.md` pede paridade)**; (b) não, outro PR.
 2. Se, sem `style`, o Select ainda não mostrar o valor na caixa/popup: **(a) manter a linha "Atual"
