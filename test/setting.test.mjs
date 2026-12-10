@@ -144,7 +144,7 @@ test('estética do tema escuro: cartões estilizados, cabeçalho e dicas', async
   // Página raiz com fundo escuro e padding confortável
   assert.equal(root.props.style.backgroundColor, '#0f172a')
   assert.ok(Array.isArray(root.children))
-  assert.equal(root.children.length, 6)
+  assert.equal(root.children.length, 7)
 
   // 1. Header Card
   const headerCard = root.children[0]
