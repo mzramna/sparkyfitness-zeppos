@@ -278,10 +278,12 @@ test('sync: erro do servidor, falha do lembrete e celular desconectado', async (
   assert.ok(toasts(Z).includes('dash.error: boom'))
   const restore = failAlarms(Z)
   reply = { synced: [], day: withFuture(fixture()) }
+  Z.clock.advance(1000) // trava de 300 ms do cartão
   tap(Z, 'dash.sync ('); await tick(); await tick()
   assert.equal(replaces(Z).at(-1).url, 'page/index')
   restore()
   reply = null
+  Z.clock.advance(1000) // trava de 300 ms do cartão
   tap(Z, 'dash.sync ('); await tick(); await tick()
   assert.ok(toasts(Z).includes('dash.disconnected'))
 })
@@ -723,6 +725,32 @@ test('dashboard: logo só nas telas vazias, um ícone por cartão, água e sincr
   assert.ok(icon && icon.props.x < meds.props.x)
 })
 
+test('dashboard: tocar no fundo ou no ícone do cartão abre o cartão (remédios, cuidado bucal) e sincroniza', async () => {
+  const { Z, page } = await open('page/index.js', { days: [fixture()] })
+  const last = () => pushes(Z).at(-1)
+  const card = (prefix) => {
+    const y = Z.widgets.find((w) => String(w.props.text).startsWith(prefix)).props.y
+    return [Z.widgets.find((w) => w.type === 'FILL_RECT' && w.props.x === 50 && w.props.y === y),
+      imgs(Z).find((w) => w.props.y === y + 12)]
+  }
+  const nextTap = () => Z.clock.advance(400)
+  for (const w of card('dash.meds')) { nextTap(); w.props.on_CLICK_UP(); assert.deepEqual(last(), { url: 'page/list', params: '{"key":"meds"}' }) }
+  for (const w of card('dash.oral')) { nextTap(); w.props.on_CLICK_UP(); assert.deepEqual(last(), { url: 'page/oral-care' }) }
+  let syncs = 0
+  page.sync = () => { syncs++ }
+  const [bg, icon] = card('dash.sync (')
+  assert.equal(icon.props.src, 'icons/sync.png')
+  nextTap(); bg.props.on_CLICK_UP(); nextTap(); icon.props.on_CLICK_UP(); nextTap(); tap(Z, 'dash.sync (')
+  assert.equal(syncs, 3)
+  // propagação do firmware: ícone + fundo no mesmo toque (<300 ms) conta uma vez só
+  nextTap(); icon.props.on_CLICK_UP(); Z.clock.advance(50); bg.props.on_CLICK_UP()
+  assert.equal(syncs, 4)
+  // botão + fundo no mesmo toque, nas duas ordens, também conta uma vez só
+  nextTap(); tap(Z, 'dash.sync ('); Z.clock.advance(50); bg.props.on_CLICK_UP()
+  nextTap(); bg.props.on_CLICK_UP(); Z.clock.advance(50); tap(Z, 'dash.sync (')
+  assert.equal(syncs, 6)
+})
+
 test('dashboard sem cache: logo no centro abaixo do cabeçalho e botão Sincronizar na cor da marca', async () => {
   const { Z } = await open('page/index.js')
   assert.ok(imgs(Z).some((w) => w.props.src === 'logo.png' && w.props.x === 180 && w.props.y === 136))
@@ -779,14 +807,17 @@ test('dashboard numa mesma carga: cabeçalho, cache, pedidos, metas zeradas, sem
   tap(Z, '+'); tap(Z, '−')
   for (const c of ['dash.meds', 'dash.cycle', 'dash.mood', 'dash.symptom', 'dash.food', 'dash.fasting']) tap(Z, c)
   page.request = async () => ({ synced: [], error: 'boom' })
+  Z.clock.advance(1000) // trava de 300 ms do cartão
   tap(Z, 'dash.sync ('); await tick(); await tick()
   assert.ok(toasts(Z).includes('dash.error: boom'))
   page.request = async () => ({ synced: [], day: withFuture(fixture()) })
   const restore = failAlarms(Z)
+  Z.clock.advance(1000) // trava de 300 ms do cartão
   tap(Z, 'dash.sync ('); await tick(); await tick()
   assert.ok(Z.calls.some((c) => c[0] === 'replace'))
   restore()
   page.request = async () => { throw new Error('ble') }
+  Z.clock.advance(1000) // trava de 300 ms do cartão
   tap(Z, 'dash.sync ('); await tick(); await tick()
   assert.ok(toasts(Z).includes('dash.disconnected'))
 

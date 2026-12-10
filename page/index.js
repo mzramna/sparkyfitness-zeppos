@@ -31,12 +31,17 @@ Page(BasePage({
       c.createWidget(hmUI.widget.FILL_RECT, { y, h: 10, radius: 5, color: theme.track, ...p })
       return c.createWidget(hmUI.widget.FILL_RECT, { y, h: 10, radius: 5, color, ...p, w: Math.round(p.w * Math.min(pct, 1)) })
     }
-    // Cartão: ícone à esquerda num fundo da mesma cor; o botão ocupa só o resto, porque o texto do BUTTON é centralizado.
-    // shortcut: toque no ícone não dispara o cartão, o botão começa em x=110; liberar a área toda se o hardware mostrar que importa.
+    // Cartão: ícone à esquerda num fundo da mesma cor; o botão começa em x=110 porque o texto do BUTTON é centralizado,
+    // então fundo e ícone também disparam o clique (CLICK_UP: no VIEW_CONTAINER rolável, CLICK_DOWN dispararia no início do arrasto).
     const card = (y, label, src, click, color = theme.card) => {
-      c.createWidget(hmUI.widget.FILL_RECT, { x: 50, y, w: 380, h: 64, radius: theme.radius, color })
-      c.createWidget(hmUI.widget.IMG, { x: 66, y: y + 12, src })
-      return btn(y, label, color, click, { x: 110, w: 320 })
+      // Trava: se o firmware propagar o toque do ícone/botão ao fundo, ignora o 2º clique do cartão em <300 ms, em qualquer ordem.
+      let last = 0
+      const once = () => { const n = Date.now(); if (n - last >= 300) { last = n; click() } }
+      const bg = c.createWidget(hmUI.widget.FILL_RECT, { x: 50, y, w: 380, h: 64, radius: theme.radius, color })
+      const icon = c.createWidget(hmUI.widget.IMG, { x: 66, y: y + 12, src })
+      bg.addEventListener(hmUI.event.CLICK_UP, once)
+      icon.addEventListener(hmUI.event.CLICK_UP, once)
+      return btn(y, label, color, once, { x: 110, w: 320 })
     }
     const syncLabel = (n) => `${t('dash.sync')} (${n})`
 
