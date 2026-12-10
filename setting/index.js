@@ -1,4 +1,5 @@
 import { clampOralGoal } from '../utils/oral-goal'
+import { clampSnooze } from '../utils/snooze'
 import { clampSyncRoute } from '../utils/sync-route'
 
 const THEME = {
@@ -86,6 +87,11 @@ const styles = {
     minWidth: '0',
     overflow: 'hidden',
   },
+  fieldLabel: {
+    color: THEME.textPrimary,
+    fontSize: '13px',
+    fontWeight: '600',
+  },
   fieldHint: {
     color: THEME.textSecondary,
     fontSize: '11px',
@@ -106,17 +112,6 @@ const styles = {
     overflow: 'hidden',
     whiteSpace: 'nowrap',
     textOverflow: 'ellipsis',
-  },
-  select: {
-    borderRadius: '10px',
-    padding: '10px 12px',
-    backgroundColor: THEME.inputBg,
-    color: THEME.textPrimary,
-    border: `1px solid ${THEME.inputBorder}`,
-    fontSize: '14px',
-    height: '44px',
-    width: '100%',
-    boxSizing: 'border-box',
   },
   notice: {
     borderRadius: '10px',
@@ -172,11 +167,10 @@ AppSettingsPage({
       const raw = s.getItem(key) || ''
       const shown = secret ? maskSecret(raw) : raw
       return View({ style: styles.fieldGroup }, [
+        Text({ style: styles.fieldLabel, bold: true }, label),
         TextInput({
-          label,
           placeholder,
           value: shown,
-          subStyle: styles.input,
           style: styles.input,
           onChange: (v) => {
             const t = String(v == null ? '' : v).trim()
@@ -188,15 +182,25 @@ AppSettingsPage({
       ])
     }
 
+    // Rótulo próprio + Select sem estilo (o componente dimensiona a caixa) + linha "Atual" com o valor salvo.
+    const select = (name, value, options, onChange) => {
+      const opt = options.find((o) => o.value === value)
+      return View({ style: styles.fieldGroup }, [
+        Text({ style: styles.fieldLabel, bold: true }, name),
+        Select({ title: name, value, options, onChange }),
+        Text({ style: styles.fieldHint }, `Atual: ${opt ? opt.name : `${value} minutos`}`),
+      ])
+    }
+
     // Padrão: Health Connect. A ajuda muda com a escolha (build roda de novo a cada mudança no storage).
-    const mode = s.getItem('sensorMode') || 'health-connect'
+    const mode = s.getItem('sensorMode') === 'direct' ? 'direct' : 'health-connect'
     const isDirect = mode === 'direct'
-    const snooze = s.getItem('snoozeMinutes') || '10'
+    const snooze = String(clampSnooze(s.getItem('snoozeMinutes')))
     const syncRoute = clampSyncRoute(s.getItem('syncRoute'))
     const oralGoal = String(clampOralGoal(s.getItem('oralGoalMinutes')))
     const help = isDirect
       ? 'Envia a cada Sincronizar: passos, calorias ativas, distância, FC, FC de repouso, SpO₂, estresse e sono. Não ative também essas métricas no Health Connect do app SparkyFitness, ou os dados aparecem em dobro.'
-      : '1) App Zepp: permitir passos, FC, sono, calorias e distância no Health Connect. 2) Health Connect: pôr o Zepp à frente nas prioridades. 3) SparkyFitness Android: ativar essas métricas em Sync. Veja docs/health-connect.md.'
+      : '1) App Zepp: permitir passos, FC, sono, calorias e distância no Health Connect. 2) Health Connect: pôr o Zepp à frente nas prioridades. 3) SparkyFitness Android: ativar essas métricas em Sync.'
 
     return View({ style: styles.page }, [
       // 1. Header Hero Card
@@ -217,23 +221,13 @@ AppSettingsPage({
       ]),
 
       // 3. Sensor Sync Section
-      Section({
-        title: 'Dados medidos pelo relógio (passos, calorias, distância, FC, SpO₂, estresse, sono)',
-        style: styles.card,
-      }, [
-        View({ style: styles.fieldGroup }, [
-          Select({
-            label: 'Modo de Sincronização',
-            value: mode,
-            options: [
-              { name: 'Via Health Connect', value: 'health-connect' },
-              { name: 'Direto pela API', value: 'direct' },
-            ],
-            subStyle: styles.select,
-            style: styles.select,
-            onChange: (v) => s.setItem('sensorMode', v),
-          }),
-        ]),
+      View({ style: styles.card }, [
+        Text({ style: styles.cardTitle, bold: true }, 'Dados do relógio'),
+        Text({ style: styles.cardSubtitle }, 'Passos, calorias, distância, FC, SpO₂, estresse e sono.'),
+        select('Modo de Sincronização', mode, [
+          { name: 'Via Health Connect', value: 'health-connect' },
+          { name: 'Direto pela API', value: 'direct' },
+        ], (v) => s.setItem('sensorMode', v)),
         View({
           style: {
             ...styles.notice,
@@ -255,21 +249,12 @@ AppSettingsPage({
       View({ style: styles.card }, [
         Text({ style: styles.cardTitle, bold: true }, 'Prioridade da sincronização'),
         Text({ style: styles.cardSubtitle }, 'Por onde o relógio envia os registros: pelo celular (Bluetooth) ou pelo Wi-Fi do próprio relógio. Com reserva, a outra rota só é usada se a primeira estiver indisponível; erro do servidor não troca de rota.'),
-        View({ style: styles.fieldGroup }, [
-          Select({
-            label: 'Sincronizar',
-            value: syncRoute,
-            options: [
-              { name: 'Celular primeiro (Wi-Fi do relógio como reserva) (padrão)', value: 'phone-first' },
-              { name: 'Wi-Fi do relógio primeiro (celular como reserva)', value: 'wifi-first' },
-              { name: 'Apenas pelo celular', value: 'phone-only' },
-              { name: 'Apenas pelo Wi-Fi do relógio', value: 'wifi-only' },
-            ],
-            subStyle: styles.select,
-            style: styles.select,
-            onChange: (v) => s.setItem('syncRoute', clampSyncRoute(v)),
-          }),
-        ]),
+        select('Sincronizar', syncRoute, [
+          { name: 'Celular primeiro (Wi-Fi do relógio como reserva) (padrão)', value: 'phone-first' },
+          { name: 'Wi-Fi do relógio primeiro (celular como reserva)', value: 'wifi-first' },
+          { name: 'Apenas pelo celular', value: 'phone-only' },
+          { name: 'Apenas pelo Wi-Fi do relógio', value: 'wifi-only' },
+        ], (v) => s.setItem('syncRoute', clampSyncRoute(v))),
         Text({ style: styles.fieldHint }, 'O Wi-Fi só funciona em relógios com Wi-Fi que permitam acesso à internet pelo app. Para usar só o Wi-Fi, sincronize uma vez pelo celular antes, para o relógio receber o servidor e a chave. A troca vale depois do próximo sync.'),
       ]),
 
@@ -277,21 +262,12 @@ AppSettingsPage({
       View({ style: styles.card }, [
         Text({ style: styles.cardTitle, bold: true }, 'Lembretes de remédio'),
         Text({ style: styles.cardSubtitle }, 'Quanto tempo o botão Adiar da notificação espera antes de avisar de novo. A escolha é feita aqui, no app do celular — não há tela de adiamento no relógio.'),
-        View({ style: styles.fieldGroup }, [
-          Select({
-            label: 'Adiar lembrete por',
-            value: snooze,
-            options: [
-              { name: '5 minutos', value: '5' },
-              { name: '10 minutos (padrão)', value: '10' },
-              { name: '15 minutos', value: '15' },
-              { name: '30 minutos', value: '30' },
-            ],
-            subStyle: styles.select,
-            style: styles.select,
-            onChange: (v) => s.setItem('snoozeMinutes', String(v)),
-          }),
-        ]),
+        select('Adiar lembrete por', snooze, [
+          { name: '5 minutos', value: '5' },
+          { name: '10 minutos (padrão)', value: '10' },
+          { name: '15 minutos', value: '15' },
+          { name: '30 minutos', value: '30' },
+        ], (v) => s.setItem('snoozeMinutes', String(v))),
         Text({ style: styles.fieldHint }, 'O relógio aplica o novo tempo no próximo lembrete adiado, depois de sincronizar.'),
       ]),
 
@@ -299,21 +275,12 @@ AppSettingsPage({
       View({ style: styles.card }, [
         Text({ style: styles.cardTitle, bold: true }, 'Cuidado bucal'),
         Text({ style: styles.cardSubtitle }, 'Quando o relógio vibra durante a escovação. A vibração não interrompe o registro.'),
-        View({ style: styles.fieldGroup }, [
-          Select({
-            label: 'Vibrar ao atingir',
-            value: oralGoal,
-            options: [
-              { name: 'Desligada', value: '0' },
-              { name: '1 minuto', value: '1' },
-              { name: '2 minutos (padrão)', value: '2' },
-              { name: '3 minutos', value: '3' },
-            ],
-            subStyle: styles.select,
-            style: styles.select,
-            onChange: (v) => s.setItem('oralGoalMinutes', String(clampOralGoal(v))),
-          }),
-        ]),
+        select('Vibrar ao atingir', oralGoal, [
+          { name: 'Desligada', value: '0' },
+          { name: '1 minuto', value: '1' },
+          { name: '2 minutos (padrão)', value: '2' },
+          { name: '3 minutos', value: '3' },
+        ], (v) => s.setItem('oralGoalMinutes', String(clampOralGoal(v)))),
         Text({ style: styles.fieldHint }, 'O relógio aplica a nova meta na próxima escovação, depois de sincronizar.'),
       ]),
 
