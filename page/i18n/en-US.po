@@ -330,3 +330,18 @@ msgstr "Open app"
 
 msgid "oral.finishFirst"
 msgstr "Stop the session to save"
+
+msgid "dash.bothDown"
+msgstr "Phone and Wi-Fi unavailable"
+
+msgid "dash.viaPhone"
+msgstr "phone"
+
+msgid "dash.viaWifi"
+msgstr "Wi-Fi"
+
+msgid "dash.wifiNoFetch"
+msgstr "Watch Wi-Fi not available on this model"
+
+msgid "dash.wifiNoConfig"
+msgstr "No server on the watch: sync once via the phone"

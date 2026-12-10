@@ -4,7 +4,8 @@ import { showToast, onGesture, offGesture, GESTURE_LEFT } from '@zos/interaction
 import { getText as t } from '@zos/i18n'
 import { BasePage } from '@zeppos/zml/base-page'
 import { load, remove, loadCatalog, saveCatalog, loadDay, saveDay, selectedDate, setSel, shiftDate, dayRelation, addWater, applyPending } from '../utils/queue'
-import { saveConfig, canDirectSync, directSync } from '../utils/direct-sync'
+import { saveConfig, loadConfig, wifiStatus, directSync } from '../utils/direct-sync'
+import { clampSyncRoute, routeOrder, runSync } from '../utils/sync-route'
 import { theme, datePill } from '../utils/theme'
 import { collectHealth } from '../utils/sensors'
 import { scheduleReminders } from '../utils/reminders'
@@ -170,26 +171,44 @@ Page(BasePage({
       .then((r) => { if (r && r.config) saveConfig(r.config) })
       .catch(() => {})
 
-    const doSync = () => {
-      if (canDirectSync()) {
-        return directSync(load(), date).then((res) => { refreshConfig(); return res }).catch(() => doBleSync())
+    // Rotas: a ordem vem de config.syncRoute (padrão: celular primeiro, Wi-Fi como reserva).
+    // fallback = rota indisponível. Códigos 1/2/3 da ZML (sem resposta em ≤5 s, Bluetooth caído, serviço
+    // parado) ou `offline` (celular sem internet). Erro do servidor e código 4 (timeout depois do envio)
+    // ficam na mesma rota: o pedido pode estar em voo e reenviar duplicaria.
+    const mode = clampSyncRoute(loadConfig().syncRoute)
+    const phone = async () => {
+      try {
+        const res = await doBleSync()
+        return { res, fallback: !!(res && res.offline) }
+      } catch (err) {
+        return { res: { synced: [], disconnected: true }, fallback: [1, 2, 3].includes(err && err.code) }
       }
-      return doBleSync()
+    }
+    const wifi = async () => {
+      let st = wifiStatus()
+      // Sem servidor no relógio só no Wi-Fi puro: busca a config no celular antes de desistir (só lê preferências).
+      if (st === 'no-config' && mode === 'wifi-only') { await refreshConfig(); st = wifiStatus() }
+      if (st !== 'ok') return { res: { synced: [], wifi: st }, fallback: true }
+      const res = await directSync(load(), date)
+      return { res, fallback: !!res.offline }
     }
 
-    doSync()
-      .then(({ synced = [], catalog, day, alarms, error } = {}) => {
-        remove(synced)
-        if (catalog) saveCatalog(catalog)
-        // applyPending reaplica o que foi registrado durante os até 60 s de espera (a fila já sem os confirmados).
-        if (day) {
-          saveDay(applyPending(day))
-          try { scheduleReminders(alarms) } catch (e) {}
-        }
-        showToast({ content: error ? `${t('dash.error')}: ${error}` : `${synced.length} ${t('dash.sent')}` })
-        replace({ url: 'page/index' })
-      })
-      .catch(() => showToast({ content: t('dash.disconnected') }))
+    const { res, route, unavailable } = await runSync(routeOrder(mode), { phone, wifi }, (r) => remove(r.synced || []))
+    // O celular não entrou na rota: busca a config em segundo plano para o relógio não ficar preso (ex.: wifi-only).
+    if (route === 'wifi' && !res.error && !res.wifi && !unavailable.includes('phone')) refreshConfig()
+    const { synced = [], catalog, day, alarms, error } = res
+    remove(synced)
+    if (unavailable.length > 1) return showToast({ content: t('dash.bothDown') })
+    if (res.wifi) return showToast({ content: res.wifi === 'no-fetch' ? t('dash.wifiNoFetch') : t('dash.wifiNoConfig') })
+    if (res.disconnected) return showToast({ content: t('dash.disconnected') })
+    if (catalog) saveCatalog(catalog)
+    // applyPending reaplica o que foi registrado durante os até 60 s de espera (a fila já sem os confirmados).
+    if (day) {
+      saveDay(applyPending(day))
+      try { scheduleReminders(alarms) } catch (e) {}
+    }
+    showToast({ content: error ? `${t('dash.error')}: ${error}` : `${synced.length} ${t('dash.sent')} (${route === 'phone' ? t('dash.viaPhone') : t('dash.viaWifi')})` })
+    replace({ url: 'page/index' })
   },
   onDestroy() {
     offGesture?.()
