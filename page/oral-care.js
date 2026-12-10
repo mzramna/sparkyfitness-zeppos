@@ -137,8 +137,9 @@ Page({
       this.text(120, { text: D && D.oral ? this.countLabel(D) : t('oral.empty'), text_size: 22, color: theme.muted })
     } else {
       oralGroups(sessions).slice(-5).forEach(({ session: s, extras }, i) => {
-        const left = this.text(116 + i * 44, { x: 70, w: 130, h: 40, align_h: hmUI.align.LEFT, text: t(TYPES[s.type] || 'oral.brushing'), text_size: 22 })
-        const right = this.text(116 + i * 44, { x: 200, w: 210, h: 40, align_h: hmUI.align.RIGHT, text: `${s.at}${s.duration != null ? ` · ${clock(s.duration)}` : ''}${extras.length ? ` +${extras.length}` : ''}`, text_size: 22, color: theme.muted })
+        const brushing = s.type === 'brushing' // solta: rótulo é o nome do tipo (até ~204 px) e a direita só o horário
+        const left = this.text(116 + i * 44, { x: 70, w: brushing ? 130 : 230, h: 40, align_h: hmUI.align.LEFT, text: t(TYPES[s.type] || 'oral.brushing'), text_size: 22 })
+        const right = this.text(116 + i * 44, { x: brushing ? 200 : 300, w: brushing ? 210 : 110, h: 40, align_h: hmUI.align.RIGHT, text: `${s.at}${s.duration != null ? ` · ${clock(s.duration)}` : ''}${extras.length ? ` +${extras.length}` : ''}`, text_size: 22, color: theme.muted })
         for (const w of [left, right]) w.addEventListener(hmUI.event.CLICK_UP, () => { this.target = s; this.open('detail') })
       })
     }

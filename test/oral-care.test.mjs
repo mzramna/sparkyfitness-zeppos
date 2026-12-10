@@ -603,15 +603,29 @@ test('oral care: histórico mostra uma linha por escovação com +N complementos
   assert.equal(texts(Z).filter((s) => s === 'oral.brushing').length, 1)
 })
 
-test('oral care: linha do histórico com +N não sobrepõe o rótulo e fica dentro do círculo', async () => {
-  const { Z } = await hist([brush(), { type: 'flossing', at: '08:00', duration: null, ts: TS, id: 'f1' }])
-  const right = Z.widgets.find((w) => w.props.text === '08:00 · 2:00 +1').props
+test('oral care: linha do histórico com +N não sobrepõe o rótulo e fica dentro do círculo (pior caso)', async () => {
+  const x = (t) => ({ type: 'flossing', at: '23:59', duration: null, ts: TS, id: t })
+  const { Z } = await hist([brush({ at: '23:59', duration: 3600 }), x('f1'), { ...x('m1'), type: 'mouthwash' }, { ...x('t1'), type: 'tongue_cleaning' }])
+  const label = '23:59 · 60:00 +3'
+  const right = Z.widgets.find((w) => w.props.text === label).props
   const left = Z.widgets.find((w) => w.props.text === 'oral.brushing' && w.props.y === right.y).props
   assert.ok(left.x + left.w <= right.x, 'rótulo e horário não podem se sobrepor')
   // texto de 22 px ≈ 12 px por caractere: a caixa da direita precisa comportar o horário inteiro
-  assert.ok(right.w >= '08:00 · 2:00 +1'.length * 12, `caixa da direita estreita (${right.w})`)
+  assert.ok(right.w >= label.length * 12, `caixa da direita estreita (${right.w})`)
   for (const b of [left, right]) for (const [px, py] of [[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h]]) assert.ok(inCircle(px, py), `fora do círculo em (${px}, ${py})`)
 })
+
+for (const [type, nome] of [['tongue_cleaning', 'Limpeza de língua'], ['mouthwash', 'Enxaguante bucal']]) {
+  test(`oral care: linha solta de ${type} comporta o rótulo e fica dentro do círculo`, async () => {
+    const { Z } = await hist([{ type, at: '08:00', duration: null, ts: TS, id: 'x1' }])
+    const right = Z.widgets.find((w) => w.props.text === '08:00').props
+    const left = Z.widgets.find((w) => w.props.y === right.y && w.props !== right && w.props.text !== '08:00').props
+    assert.ok(left.w >= nome.length * 12, `rótulo estreito (${left.w}) para "${nome}"`)
+    assert.ok(left.x + left.w <= right.x, 'rótulo e horário não podem se sobrepor')
+    assert.ok(right.w >= '08:00'.length * 12, `caixa da direita estreita (${right.w})`)
+    for (const b of [left, right]) for (const [px, py] of [[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h]]) assert.ok(inCircle(px, py), `fora do círculo em (${px}, ${py})`)
+  })
+}
 
 test('oral care: tocar no registro do histórico abre os detalhes da sessão certa', async () => {
   const { Z, page } = await hist([brush({ id: 'a', ts: '2026-10-24T07:00:00.000Z', at: '07:00', duration: 60 }), brush()])
