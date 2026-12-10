@@ -125,7 +125,7 @@ test('dose tomada offline (markDone + push meds) sai do widget e mostra a próxi
   assert.ok(!next.includes('Vitamina D'), next)
 })
 
-// Geometria: o círculo de 480 px tem r = 240 no centro (240, 240); cada canto do botão e da linha da dose deve
+// Geometria: o círculo de 480 px tem r = 240 no centro (240, 240); cada canto do botão, da linha da dose e do convite sem dia deve
 // ficar a ≤ 232 px do centro (folga mínima de 8 px contra o recorte).
 const R_MAX = 232
 const corners = (p) => [[p.x, p.y], [p.x + p.w, p.y], [p.x, p.y + p.h], [p.x + p.w, p.y + p.h]]
@@ -147,4 +147,11 @@ test('linha da dose cabe no círculo 480 com w ≤ 340 e reticências pela largu
   assert.ok(insideCircle(dose.props), JSON.stringify(dose.props))
   assert.ok(dose.props.w <= 340, String(dose.props.w))
   assert.equal(dose.props.text_style, 'ELLIPSIS')
+})
+
+test('convite para sincronizar (sem dia) cabe no círculo 480', async () => {
+  const { Z } = await open()
+  const box = Z.widgets.find((w) => w.type === 'TEXT' && w.props.text === 'dash.syncToDownload')
+  assert.ok(box, 'convite existe')
+  assert.ok(insideCircle(box.props), JSON.stringify(box.props))
 })

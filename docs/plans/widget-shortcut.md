@@ -61,7 +61,7 @@ Nenhum campo novo no `Day`, na fila ou no `CONTRACT.md`.
 - **Sem dupla contagem:** `saveDay(fixture)` + `saveCatalog({ containers: [{ id: 'c1', volume_ml: 250, ... }] })`
   + `addWater(c1, 1, fixture.date)` → texto `750/2000 ml` (não `1000/2000`), com a fila ainda com 1 item.
 - **Dose tomada offline:** `markDone` + `push('meds', ...)` → próxima dose mostrada é a seguinte (ou "sem doses").
-- **Dentro do círculo:** para o `BUTTON` e o `TEXT` da dose, os quatro cantos de `x,y,w,h`
+- **Dentro do círculo:** para o `BUTTON`, o `TEXT` da dose e o convite sem dia (`h` 100 → 96, canto de 233,2 para 231,2 px), os quatro cantos de `x,y,w,h`
   ficam a ≤ 232 px de (240, 240) (folga mínima 8 px), nos estados com e sem dia.
 - **Dose com reticências:** o `TEXT` da dose tem `w ≤ 340` e o `text_style` escolhido.
 - Os seis testes atuais continuam passando (ajustar só coordenadas, se algum as fixar).

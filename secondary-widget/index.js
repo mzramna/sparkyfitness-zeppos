@@ -46,7 +46,7 @@ SecondaryWidget({
 
     if (!s) {
       add(hmUI.widget.IMG, { x: 190, y: 160, src: 'logo.png' })
-      text({ x: 40, y: 260, w: 400, h: 100, text: t('dash.syncToDownload'), color: theme.muted, text_style: hmUI.text_style.WRAP })
+      text({ x: 40, y: 260, w: 400, h: 96, text: t('dash.syncToDownload'), color: theme.muted, text_style: hmUI.text_style.WRAP })
       return
     }
 
