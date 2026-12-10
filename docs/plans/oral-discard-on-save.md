@@ -41,16 +41,16 @@ Pedido: **segurar o Salvar 3 s** → pedir confirmação → descartar a sessão
   - `at`: ISO do momento do `stop()` (vira o `completed_at` da escovação);
   - `date`: `selectedDate()` no `stop()` (o dia em que a escovação será gravada).
 - Criado em `stop()` (que deixa de chamar `addOral`; continua vibrando, liberando a tela e indo para `extras`).
-- Limpo (`this.pending = null`, `this.extras = {}`) **só** depois de gravar (`commit()`) ou de um descarte confirmado (`discard()`). `onInit()` só inicializa `null` (página nova, nada a perder). `startSession()` **não** limpa `pending`: só é alcançável pelo menu, e com sessão pendente a página está em `extras`/`confirm`, nunca no menu. Nenhuma limpeza apaga escovação não gravada sem antes gravá-la.
+- Limpo (`this.pending = null`, `this.extras = {}`) **só** depois de gravar (`commit()`) ou de um descarte confirmado (`discard()`). `onInit()` só inicializa `null` (página nova, nada a perder). `startSession()` **não** limpa `pending`: só é alcançável pelo menu, e com sessão pendente a página está em `extras`/`discard`, nunca no menu. Nenhuma limpeza apaga escovação não gravada sem antes gravá-la.
 - `renderExtras` continua mostrando `clock(this.pending.seconds)`.
 
 ## Gravar uma única vez
 
-- Telas: `menu`, `history`, `timer`, `extras`, **`confirm`** (nova) e **`done`** (nova, sem render: marca que a sessão já foi resolvida).
+- Telas: `menu`, `history`, `timer`, `extras`, **`discard`** (nova, render em `renderDiscard`) e **`done`** (nova, sem render: marca que a sessão já foi resolvida).
 - `commit()` (interna, sem navegação): `if (!this.pending || this.screen === 'done') return`; grava `addOral(p.seconds, p.at, p.date)` e cada complemento marcado com `addOralExtra(k, agora, p.date)`; limpa o estado; `this.screen = 'done'`.
 - `save()`: `if (this.screen !== 'extras') return`; `commit()`; `replace({ url: 'page/index' })`.
-- `discard()`: `if (this.screen !== 'confirm') return`; limpa o estado; `this.screen = 'done'`; `vibe(VIBRATOR_SCENE_SHORT_MIDDLE)`; `showToast({ content: t('oral.discarded') })`; `replace({ url: 'page/index' })`.
-- `onDestroy()`: `holdCancel()` e depois `commit()`: grava se ainda pendente, em `extras` **ou** `confirm`. Depois de `save()`/`discard()` o `replace` destrói a página com `screen === 'done'`, e o `commit()` não faz nada. Continua parando o timer, liberando a tela e chamando `offGesture`.
+- `discard()`: `if (this.screen !== 'discard') return`; limpa o estado; `this.screen = 'done'`; `vibe(VIBRATOR_SCENE_SHORT_MIDDLE)`; `showToast({ content: t('oral.discarded') })`; `replace({ url: 'page/index' })`.
+- `onDestroy()`: `holdCancel()` e depois `commit()`: grava se ainda pendente, em `extras` **ou** `discard`. Depois de `save()`/`discard()` o `replace` destrói a página com `screen === 'done'`, e o `commit()` não faz nada. Continua parando o timer, liberando a tela e chamando `offGesture`.
 - Qualquer evento depois de `done` (`CLICK_UP` atrasado, deslize, segundo toque, `onDestroy`, `save()` chamado de novo) não grava nem descarta: as guardas acima retornam.
 - Ressalva: o `onDestroy` pode não rodar se o sistema matar o app; aí a escovação se perde (risco residual aceito, decisão 6).
 
@@ -59,8 +59,8 @@ Pedido: **segurar o Salvar 3 s** → pedir confirmação → descartar a sessão
 - O Salvar vira `FILL_RECT` + `TEXT` (mesmo padrão do Pausar): `CLICK_DOWN` → `holdStart(() => this.askDiscard())`; `CLICK_UP` → `releaseSave()`.
 - `holdStart(action)` passa a receber a ação: `setTimeout(() => { this.hold = null; action() }, HOLD_MS)`. O timer chama `holdStart(() => { if (this.running && this.screen === 'timer') this.stop() })`.
 - `releaseSave()`: `if (this.screen !== 'extras' || !this.hold) return; this.holdCancel(); this.save()`. Toque curto (DOWN + UP antes de 3 s) salva; UP sem DOWN **não** salva (o `hold` só é armado pelo `CLICK_DOWN` do Salvar), para o dedo que segurou o Pausar 3 s e solta sobre o Salvar recém-desenhado não gravar na hora.
-- `askDiscard()`: `if (this.screen !== 'extras') return; this.screen = 'confirm'; this.render()`. O `CLICK_UP` que chega depois cai em `releaseSave()` com `screen === 'confirm'` e não faz nada.
-- Tela `confirm`: texto `oral.discardAsk` (y ≈ 110) e dois `BUTTON` **acima** da área do Salvar, para o dedo que solta depois dos 3 s não acertar nenhum deles: **Voltar** (`oral.back`, `x 60, y 200, w 150, h 80`, `theme.card`) e **Descartar** (`oral.discardYes`, `x 270, y 200, w 150, h 80`, `theme.danger`). Cantos: (60, 200) e (420, 280) ficam a ≤ 185 do centro.
+- `askDiscard()`: `if (this.screen !== 'extras') return; this.screen = 'discard'; this.render()`. O `CLICK_UP` que chega depois cai em `releaseSave()` com `screen === 'discard'` e não faz nada.
+- Tela `discard`: texto `oral.discardAsk` (y ≈ 110) e dois `BUTTON` **acima** da área do Salvar, para o dedo que solta depois dos 3 s não acertar nenhum deles: **Voltar** (`oral.back`, `x 60, y 200, w 150, h 80`, `theme.card`) e **Descartar** (`oral.discardYes`, `x 270, y 200, w 150, h 80`, `theme.danger`). Cantos: (60, 200) e (420, 280) ficam a ≤ 185 do centro.
 - Voltar: `this.screen = 'extras'; this.render()` (marcações e `pending` intactos).
 
 ## Caminhos de saída da tela de complementos
@@ -82,7 +82,7 @@ O botão físico de voltar pode chegar como `GESTURE_RIGHT` ou fechar a página 
 
 ## Contrato de dados
 
-Nenhuma mudança no `CONTRACT.md` nem em `utils/queue.js`: a escovação é gravada pelo mesmo `addOral(seconds, at, date)` de hoje, só que mais tarde. O `completed_at` continua sendo o horário do `stop()`; o dos complementos continua sendo o horário do Salvar.
+Nenhuma mudança no `CONTRACT.md` nem em `utils/queue.js`: a escovação é gravada pelo mesmo `addOral(seconds, at, date)` de hoje, só que mais tarde. O `completed_at` continua sendo o horário do `stop()`; o dos complementos também: `commit()` usa `pending.at` nos complementos (mesmo instante da escovação, plano do histórico).
 
 i18n (`page/i18n/pt-BR.po` e `en-US.po`), sem uma chave ser prefixo de outra:
 - `oral.discardHint`: "Segure 3 s para descartar" / "Hold 3 s to discard"
@@ -101,7 +101,7 @@ Complementos sobem para a dica caber (sugestão; o teste de círculo decide):
 
 | # | Passo | Modelo |
 |---|---|---|
-| 1 | `page/oral-care.js`: `stop()` sem `addOral` e com `pending` completo; `commit()`/`save()`/`discard()`/`askDiscard()`/`releaseSave()`; `onDestroy` chama `commit()`; `holdStart(action)`; telas `confirm`/`done`; deslize nos complementos sempre salva; layout e dica; comentário do topo (l. 1–3) atualizado | Sonnet |
+| 1 | `page/oral-care.js`: `stop()` sem `addOral` e com `pending` completo; `commit()`/`save()`/`discard()`/`askDiscard()`/`releaseSave()`; `onDestroy` chama `commit()`; `holdStart(action)`; telas `discard`/`done`; deslize nos complementos sempre salva; layout e dica; comentário do topo (l. 1–3) atualizado | Sonnet |
 | 2 | Testes em `test/oral-care.test.mjs` (novos e ajustes abaixo) | Sonnet |
 | 3 | i18n nas duas línguas | Haiku |
 | 4 | `npm test` e `node scripts/build.js --api all --verify` verdes | Haiku |
@@ -116,12 +116,12 @@ Novos em `test/oral-care.test.mjs`:
 - `oral care: Voltar na confirmação mantém a sessão e as marcações` — hold → `tap(Z, 'oral.back')`: volta a `extras` com fio dental marcado; depois `tap(Z, 'oral.save')` grava escovação + fio dental uma vez.
 - `oral care: deslizar na confirmação volta aos complementos` — `Z.gesture.callback(4) === true`, `screen === 'extras'`, nada gravado.
 - `oral care: toque curto no Salvar salva e não abre a confirmação` — DOWN + UP antes de 3 s: grava, `timeouts.size === 0`, sem `oral.discardAsk`.
-- `oral care: deslizar com o dedo no Salvar cancela a confirmação` — DOWN, deslize à direita, `runTimeouts()`: grava uma vez, nunca abre `confirm`.
+- `oral care: deslizar com o dedo no Salvar cancela a confirmação` — DOWN, deslize à direita, `runTimeouts()`: grava uma vez, nunca abre `discard`.
 - `oral care: deslizar nos complementos sem marcar salva a escovação` — devolve `true`, um `brushing` na fila.
 - `oral care: onDestroy grava uma vez` — `onDestroy()` em `extras` com fio dental marcado: fila com `brushing` + `flossing`, `timeouts.size === 0`; segundo `onDestroy()` não muda a fila.
-- `oral care: onDestroy na confirmação grava` — hold → `confirm` → `onDestroy()`: um `brushing` na fila.
+- `oral care: onDestroy na confirmação grava` — hold → `discard` → `onDestroy()`: um `brushing` na fila.
 - `oral care: salvar ou descartar uma única vez` — depois de `save()`, novos `save()`, `discard()` e `onDestroy()` não mudam a fila; depois de `discard()`, `save()` e `onDestroy()` não gravam nada (fila sem `oral`).
-- `oral care: confirmação e dica dentro do círculo` — `assertRound` na tela `confirm`; os quatro cantos da dica `oral.discardHint` dentro do círculo; botões da confirmação não cruzam a área do Salvar.
+- `oral care: confirmação e dica dentro do círculo` — `assertRound` na tela `discard`; os quatro cantos da dica `oral.discardHint` dentro do círculo; botões da confirmação não cruzam a área do Salvar.
 
 Ajustes em testes existentes (o comportamento mudou de propósito):
 - `oral care: sessão completa com pausa, continuar, parar e complementos`: as asserções de fila/cache logo após `oral.stop` passam para depois de `oral.save`.

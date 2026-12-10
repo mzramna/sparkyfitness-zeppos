@@ -35,10 +35,11 @@ AppSideService(BaseSideService({
     if (req.method !== 'sync') return res(null, { error: 'método inválido' })
     const sensorMode = config.sensorMode
     const synced = []
+    const seen = new Map() // day-summary por data, para a conferência do POST de oral
     try {
       for (const e of params.entries || []) {
         // Fora do modo direto, 'health' fica no Health Connect: não envia, mas confirma o id para o relógio descartar.
-        if (e.type !== 'health' || sensorMode === 'direct') await sendEntry(e)
+        if (e.type !== 'health' || sensorMode === 'direct') await sendEntry(e, seen)
         synced.push(e.id)
       }
       res(null, {

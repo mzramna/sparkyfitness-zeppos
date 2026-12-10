@@ -262,6 +262,42 @@ msgstr "Tongue cleaning"
 msgid "oral.save"
 msgstr "Save"
 
+msgid "oral.adjust"
+msgstr "Adjust time"
+
+msgid "oral.delete"
+msgstr "Delete"
+
+msgid "oral.confirmBrushing"
+msgstr "Delete brushing?"
+
+msgid "oral.confirmExtra"
+msgstr "Delete %s?"
+
+msgid "oral.yes"
+msgstr "Yes"
+
+msgid "oral.no"
+msgstr "No"
+
+msgid "oral.pick"
+msgstr "Choose"
+
+msgid "oral.ok"
+msgstr "OK"
+
+msgid "oral.deleted"
+msgstr "Deleted"
+
+msgid "oral.syncToEdit"
+msgstr "Sync to edit"
+
+msgid "oral.min"
+msgstr "min"
+
+msgid "oral.sec"
+msgstr "s"
+
 msgid "dash.loading"
 msgstr "Loading..."
 

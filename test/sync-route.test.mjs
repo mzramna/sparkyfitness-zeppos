@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { reset, load } from './helpers.mjs'
 import { SYNC_ROUTES, SYNC_ROUTE_DEFAULT, clampSyncRoute, routeOrder, runSync } from '../utils/sync-route.js'
 
 test('clampSyncRoute: 4 valores, padrão celular primeiro', () => {
@@ -49,4 +50,27 @@ test('runSync: as duas indisponíveis devolvem a última; a última não chama o
   assert.deepEqual(r, { res: { p: 1 }, route: 'phone', unavailable: ['wifi', 'phone'] })
   const one = await runSync(['phone'], { phone: async () => ({ res: { p: 1 }, fallback: true }) })
   assert.deepEqual(one, { res: { p: 1 }, route: 'phone', unavailable: ['phone'] })
+})
+
+test('oral: celular manda o POST e cai antes de responder; a reserva Wi-Fi confere e não duplica', async () => {
+  const Z = reset({ settings: { server: 'https://sf.test', apiKey: 'K' } })
+  const api = await load('app-side/api.js')
+  const { saveConfig, directSync } = await load('utils/direct-sync.js')
+  saveConfig({ server: 'https://sf.test', apiKey: 'K' })
+  const stored = [] // o "servidor": guarda o que o POST gravou
+  globalThis.fetch = async (req) => {
+    const m = req.method
+    if (m === 'GET' && req.url.includes('day-summary')) return { status: 200, body: JSON.stringify({ settings: { id: 1 }, sessions: stored }) }
+    if (m === 'POST') {
+      const b = JSON.parse(req.body)
+      stored.push({ care_type: b.care_type, end_time: b.end_time })
+      if (!Z.dropped) { Z.dropped = true; throw new Error('sem rede') } // gravou, mas a resposta se perdeu
+    }
+    return { status: 200, body: m === 'GET' ? '[]' : '{}' }
+  }
+  const entry = { id: 'e1', type: 'oral', date: '2026-10-25', data: { kind: 'brushing', duration_seconds: 120, completed_at: '2026-10-25T07:32:00.000Z' } }
+  await assert.rejects(api.sendEntry(entry), (e) => e.offline)
+  const res = await directSync([entry], '2026-10-25')
+  assert.deepEqual(res.synced, ['e1'])
+  assert.equal(stored.length, 1)
 })

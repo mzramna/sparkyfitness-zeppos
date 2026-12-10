@@ -5,15 +5,19 @@
 import * as hmUI from '@zos/ui'
 import { replace } from '@zos/router'
 import { getText as t } from '@zos/i18n'
-import { loadDay, addOral, addOralExtra, selectedDate, dayRelation } from '../utils/queue'
+import { loadDay, addOral, addOralExtra, selectedDate, dayRelation, oralGroups, deleteOralSession, setOralDuration, setOralExtra } from '../utils/queue'
 import { localStorage } from '@zos/storage'
 import { ORAL_GOAL_DEFAULT, clampOralGoal } from '../utils/oral-goal'
 import { theme } from '../utils/theme'
-import { showToast, onGesture, offGesture, GESTURE_RIGHT } from '@zos/interaction'
+import { showToast, onGesture, offGesture, onDigitalCrown, offDigitalCrown, GESTURE_RIGHT } from '@zos/interaction'
 import { setPageBrightTime, pauseDropWristScreenOff, resetPageBrightTime, resetDropWristScreenOff } from '@zos/display'
 import { Vibrator, VIBRATOR_SCENE_SHORT_MIDDLE, VIBRATOR_SCENE_DURATION_LONG } from '@zos/sensor'
 
 const HOLD_MS = 3000
+const CROWN_LOCK_MS = 150 // coroa dispara vários eventos por giro: um passo por trava (calibrar no relógio)
+const clamp = (s) => Math.min(3600, Math.max(1, Math.round(Number(s) || 0)))
+// Mesma sessão da lista: por id, senão por tipo+instante, senão (cache antigo, sem ts) por tipo+hora.
+const same = (a, b) => !!a && !!b && a.type === b.type && (a.id != null && b.id != null ? a.id === b.id : a.ts && b.ts ? Date.parse(a.ts) === Date.parse(b.ts) : a.at === b.at)
 
 // Meta de vibração em segundos (config em localStorage['config']); 0 = sem aviso.
 const configuredOralGoalSeconds = () => {
@@ -49,20 +53,30 @@ Page({
     this.running = false
     this.pending = null
     this.extras = {}
+    this.target = null // sessão aberta em detail/adjust
+    this.confirm = null // { session, back (tela após Sim) }
+    this.adj = 0
+    this.pick = [0, 0]
+    this.crownLock = null
   },
   build() {
     try { onGesture?.({ callback: (e) => this.onSwipe(e) }) } catch (e) {}
+    try { onDigitalCrown?.({ callback: (key, degree) => this.onCrown(degree) }) } catch (e) {}
     this.render()
   },
-  // Deslizar à direita: histórico volta ao menu; timer só pausa e avisa (não descarta a sessão); complementos salvam; confirmação volta aos complementos.
+  // Deslizar à direita: histórico volta ao menu; timer só pausa e avisa (não descarta a sessão); complementos salvam; descarte volta aos complementos; detalhes→histórico, confirmar/ajuste→detalhes, seletor→ajuste.
   onSwipe(e) {
     // Deslize que começou no Pausar não pode deixar o timer de 3 s armado (o CLICK_UP não chega).
     this.holdCancel()
     if (e !== GESTURE_RIGHT) return false
     if (this.screen === 'history') { this.open('menu'); return true }
     if (this.screen === 'timer') { this.pause(); showToast({ content: t('oral.finishFirst') }); return true }
+    if (this.screen === 'detail') { this.open('history'); return true }
+    if (this.screen === 'confirm') { this.open('detail'); return true }
+    if (this.screen === 'adjust') { this.open('detail'); return true }
+    if (this.screen === 'picker') { this.open('adjust'); return true }
     if (this.screen === 'extras') { this.save(); return true }
-    if (this.screen === 'confirm') { this.open('extras'); return true }
+    if (this.screen === 'discard') { this.open('extras'); return true }
     return false
   },
   render() {
@@ -71,12 +85,24 @@ Page({
     else if (this.screen === 'history') this.renderHistory()
     else if (this.screen === 'timer') this.renderTimer()
     else if (this.screen === 'extras') this.renderExtras()
+    else if (this.screen === 'detail') this.renderDetail()
     else if (this.screen === 'confirm') this.renderConfirm()
+    else if (this.screen === 'adjust') this.renderAdjust()
+    else if (this.screen === 'picker') this.renderPicker()
+    else if (this.screen === 'discard') this.renderDiscard()
+  },
+  // Coroa só age no ajuste: 1 s por evento, preso em 1..3600, com trava contra o giro que dispara vários eventos.
+  onCrown(degree) {
+    if (this.screen !== 'adjust' || this.crownLock || !degree) return
+    this.crownLock = setTimeout(() => { this.crownLock = null }, CROWN_LOCK_MS)
+    this.adj = clamp(this.adj + (degree > 0 ? 1 : -1))
+    if (this.adjTxt) this.adjTxt.setProperty(hmUI.prop.TEXT, clock(this.adj))
   },
   clear() {
     for (const w of this.widgets.slice().reverse()) hmUI.deleteWidget(w)
     this.widgets = []
     this.timeTxt = null
+    this.adjTxt = null
   },
   add(type, props) { const w = hmUI.createWidget(type, props); this.widgets.push(w); return w },
   text(y, props) { return this.add(hmUI.widget.TEXT, { x: 40, y, w: 400, h: 60, text_size: 24, color: theme.text, align_h: hmUI.align.CENTER_H, ...props }) },
@@ -110,9 +136,11 @@ Page({
     if (!sessions.length) {
       this.text(120, { text: D && D.oral ? this.countLabel(D) : t('oral.empty'), text_size: 22, color: theme.muted })
     } else {
-      sessions.slice(-5).forEach((s, i) => {
-        this.text(116 + i * 44, { x: 70, w: 200, h: 40, align_h: hmUI.align.LEFT, text: t(TYPES[s.type] || 'oral.brushing'), text_size: 22 })
-        this.text(116 + i * 44, { x: 270, w: 140, h: 40, align_h: hmUI.align.RIGHT, text: `${s.at}${s.duration != null ? ` · ${clock(s.duration)}` : ''}`, text_size: 22, color: theme.muted })
+      oralGroups(sessions).slice(-5).forEach(({ session: s, extras }, i) => {
+        const brushing = s.type === 'brushing' // solta: rótulo é o nome do tipo (até ~204 px) e a direita só o horário
+        const left = this.text(116 + i * 44, { x: 70, w: brushing ? 130 : 230, h: 40, align_h: hmUI.align.LEFT, text: t(TYPES[s.type] || 'oral.brushing'), text_size: 22 })
+        const right = this.text(116 + i * 44, { x: brushing ? 200 : 300, w: brushing ? 210 : 110, h: 40, align_h: hmUI.align.RIGHT, text: `${s.at}${s.duration != null ? ` · ${clock(s.duration)}` : ''}${extras.length ? ` +${extras.length}` : ''}`, text_size: 22, color: theme.muted })
+        for (const w of [left, right]) w.addEventListener(hmUI.event.CLICK_UP, () => { this.target = s; this.open('detail') })
       })
     }
     this.add(hmUI.widget.BUTTON, { x: 120, y: 380, w: 240, h: 56, radius: theme.radius,
@@ -201,7 +229,7 @@ Page({
     this.running = false
     this.startedAt = null
     vibe(VIBRATOR_SCENE_DURATION_LONG)
-    this.pending = { seconds: secs, at, date: selectedDate() }
+    this.pending = { seconds: secs, at, date: selectedDate() } // complementos usam o mesmo instante da escovação
     this.extras = {}
     this.screen = 'extras'
     this.render()
@@ -241,7 +269,7 @@ Page({
     }
     this.text(396, { x: 94, w: 292, h: 30, text: t('oral.discardHint'), text_size: 18, color: theme.muted })
   },
-  renderConfirm() {
+  renderDiscard() {
     this.text(110, { text: t('oral.discardAsk'), text_size: 26 })
     this.add(hmUI.widget.BUTTON, { x: 60, y: 200, w: 150, h: 80, radius: theme.radius,
       text: t('oral.back'), text_size: 22, color: theme.text, normal_color: theme.card, press_color: theme.track,
@@ -255,8 +283,8 @@ Page({
   commit() {
     if (!this.pending) return
     const p = this.pending
-    const at = new Date().toISOString()
-    addOral(p.seconds, p.at, p.date)
+    const at = p.at
+    addOral(p.seconds, at, p.date)
     for (const k of Object.keys(this.extras)) {
       if (this.extras[k]) addOralExtra(k, at, p.date)
     }
@@ -277,11 +305,11 @@ Page({
   },
   askDiscard() {
     if (this.screen !== 'extras') return
-    this.screen = 'confirm'
+    this.screen = 'discard'
     this.render()
   },
   discard() {
-    if (this.screen !== 'confirm') return
+    if (this.screen !== 'discard') return
     this.pending = null
     this.extras = {}
     this.screen = 'done'
@@ -289,10 +317,83 @@ Page({
     showToast({ content: t('oral.discarded') })
     replace({ url: 'page/index' })
   },
+  btn(y, text, color, fn, p = {}) {
+    return this.add(hmUI.widget.BUTTON, { x: 100, y, w: 280, h: 48, radius: theme.radius, text, text_size: 24, color: theme.text,
+      normal_color: color, press_color: theme.track, click_func: fn, ...p })
+  },
+  // Sessão aberta, atualizada do cache (ligar/desligar complemento muda o grupo).
+  current() {
+    const D = loadDay(selectedDate())
+    const rows = oralGroups((D && D.oral && D.oral.sessions) || [])
+    return rows.find((r) => same(r.session, this.target))
+  },
+  renderDetail() {
+    const row = this.current()
+    if (!row) { this.screen = 'history'; this.render(); return }
+    const { session: s, extras } = row
+    const editable = s.ts || s.id != null
+    this.text(24, { text: t(TYPES[s.type] || 'oral.brushing'), text_size: 30 })
+    this.text(68, { text: `${s.at}${s.duration != null ? ` · ${clock(s.duration)}` : ''}`, text_size: 22, color: theme.muted })
+    if (!editable) { this.text(130, { text: t('oral.syncToEdit'), text_size: 22, color: theme.muted }); return }
+    let y = 290
+    if (s.type === 'brushing' && s.ts) {
+      EXTRAS.forEach((x, i) => {
+        const have = extras.find((e) => e.type === x.kind)
+        this.btn(110 + i * 58, `${have ? '✓ ' : ''}${t(TYPES[x.kind] || 'oral.brushing')}`, have ? theme.success : theme.card,
+          () => (have ? this.askDelete(have, 'detail') : this.toggleSaved(s, x.kind)), { x: 70, w: 340, h: 50 })
+      })
+      if (!s.ext) this.btn(284, t('oral.adjust'), theme.card, () => { this.adj = clamp(s.duration); this.open('adjust') }, { h: 46 })
+      y = s.ext ? 284 : 336
+    }
+    this.btn(y, t('oral.delete'), theme.danger, () => this.askDelete(s, 'history'), { h: 46 })
+  },
+  toggleSaved(brushing, kind) {
+    if (!setOralExtra(selectedDate(), brushing, kind, true)) showToast({ content: t('oral.syncToEdit') })
+    this.render()
+  },
+  askDelete(session, back) {
+    this.confirm = { session, back }
+    this.open('confirm')
+  },
+  renderConfirm() {
+    const { session } = this.confirm
+    const isBrush = session.type === 'brushing'
+    this.text(130, { x: 30, w: 420, h: 100, text: t(isBrush ? 'oral.confirmBrushing' : 'oral.confirmExtra').replace('%s', t(TYPES[session.type] || 'oral.brushing').toLowerCase()), text_size: 30, align_v: hmUI.align.CENTER_V })
+    this.btn(260, t('oral.yes'), theme.danger, () => this.doDelete(), { x: 70, w: 160 })
+    this.btn(260, t('oral.no'), theme.card, () => this.open('detail'), { x: 250, w: 160 })
+  },
+  doDelete() {
+    const { session, back } = this.confirm
+    if (deleteOralSession(selectedDate(), session)) showToast({ content: t('oral.deleted') })
+    else showToast({ content: t('oral.syncToEdit') })
+    this.open(back)
+  },
+  renderAdjust() {
+    this.adjTxt = this.text(100, { h: 96, text: clock(this.adj), text_size: 72, align_v: hmUI.align.CENTER_V, color: theme.water })
+    this.btn(240, t('oral.pick'), theme.card, () => { this.pick = [Math.floor(this.adj / 60), this.adj % 60]; this.open('picker') }, { x: 120, w: 240 })
+    this.btn(310, t('oral.save'), theme.brand, () => this.saveAdjust(), { x: 120, w: 240 })
+  },
+  saveAdjust() {
+    if (!setOralDuration(selectedDate(), this.target, this.adj)) showToast({ content: t('oral.syncToEdit') })
+    this.open('detail')
+  },
+  renderPicker() {
+    const nums = (n) => Array.from({ length: n }, (_, i) => String(i))
+    this.add(hmUI.widget.WIDGET_PICKER, { nb_of_columns: 2, title: t('oral.adjust'),
+      data_config: [
+        { data_array: nums(61), init_val_index: this.pick[0], unit: t('oral.min'), support_loop: true },
+        { data_array: nums(60), init_val_index: this.pick[1], unit: t('oral.sec'), support_loop: true }
+      ],
+      picker_cb: (picker, event, col, idx) => { if (event === 2 && Number.isInteger(idx) && idx >= 0) this.pick[col] = idx } })
+    this.btn(350, t('oral.ok'), theme.brand, () => { this.adj = clamp(this.pick[0] * 60 + this.pick[1]); this.open('adjust') }, { x: 140, w: 200, h: 56 })
+  },
   onDestroy() {
+    if (this.crownLock) clearTimeout(this.crownLock)
+    this.crownLock = null
+    try { offDigitalCrown?.() } catch (e) {}
     this.stopTimer()
     this.holdCancel()
-    this.commit()
+    try { this.commit() } catch (e) {} // falha de storage não pode deixar tela acesa nem gesto registrado
     releaseScreen()
     try { offGesture?.() } catch (e) {}
   }

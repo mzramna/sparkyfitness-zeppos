@@ -456,3 +456,78 @@ test('directSync: prazo de 15 s por pedido; estourar não é offline', async () 
     assert.equal(waits[0], 15000)
   } finally { globalThis.setTimeout = realSet }
 })
+
+// ---- cuidado bucal: conferência, id/ts/ext, oral_edit/oral_delete (mesmo contrato do app-side) ----
+
+const ORAL_DAY = '2026-10-25'
+const oralSetup = async (handler) => {
+  reset()
+  const m = await load('utils/direct-sync.js')
+  m.saveConfig({ server: 'https://sparky.test', apiKey: 'k' })
+  const calls = []
+  globalThis.fetch = async (req) => {
+    calls.push({ url: req.url.replace('https://sparky.test', ''), method: req.method, body: req.body ? JSON.parse(req.body) : undefined })
+    return (handler && handler(req)) || { status: 200, body: req.method === 'GET' ? '[]' : '{}' }
+  }
+  return { directSync: m.directSync, calls }
+}
+const oralEntry = (data, id = 'e1', type = 'oral') => ({ id, type, date: ORAL_DAY, data })
+const writes = (calls) => calls.filter((c) => c.method !== 'GET' || c.url.includes('oral-care/entries'))
+
+test('oral: day-summary repassa id, ts e ext de cada sessão', async () => {
+  const { directSync } = await oralSetup((req) => req.url.includes('oral-care/day-summary') && { status: 200, body: JSON.stringify({ settings: { id: 1 }, brushing_count: 1,
+    sessions: [{ id: 's1', care_type: 'brushing', end_time: `${ORAL_DAY}T07:30:00Z`, provider: 'timer' },
+      { id: 's2', care_type: 'flossing', start_time: `${ORAL_DAY}T08:00:00Z`, provider: 'apple_health' },
+      { id: 's3', care_type: 'brushing', end_time: `${ORAL_DAY}T09:00:00Z`, provider: 'timer' }] }) })
+  const { day } = await directSync([], ORAL_DAY)
+  assert.deepEqual(day.oral.sessions.map(({ id, ts, ext }) => [id, ts, ext]), [['s1', `${ORAL_DAY}T07:30:00Z`, undefined], ['s2', `${ORAL_DAY}T08:00:00Z`, true], ['s3', `${ORAL_DAY}T09:00:00Z`, undefined]])
+})
+
+test('oral_edit/oral_delete: PUT e DELETE em /api/v2/oral-care/entries/:id com o mesmo corpo no BLE e no Wi-Fi', async () => {
+  const { directSync, calls } = await oralSetup()
+  const res = await directSync([oralEntry({ id: 'o1', duration_seconds: 9999 }, 'a', 'oral_edit'),
+    oralEntry({ id: 'o1', duration_seconds: 0 }, 'b', 'oral_edit'),
+    oralEntry({ id: 'o2', kind: 'brushing', ts: 'T', duration: 1 }, 'c', 'oral_delete')], ORAL_DAY)
+  assert.deepEqual(res.synced, ['a', 'b', 'c'])
+  assert.deepEqual(writes(calls), [
+    { url: '/api/v2/oral-care/entries/o1', method: 'PUT', body: { duration_seconds: 3600 } },
+    { url: '/api/v2/oral-care/entries/o1', method: 'PUT', body: { duration_seconds: 1 } },
+    { url: '/api/v2/oral-care/entries/o2', method: 'DELETE', body: undefined }])
+})
+
+test('oral_edit/oral_delete: 404 conta como confirmado; 500 para a fila', async () => {
+  for (const type of ['oral_edit', 'oral_delete']) {
+    let { directSync } = await oralSetup((req) => req.url.includes('/entries/x') && { status: 404, body: '' })
+    assert.deepEqual((await directSync([oralEntry({ id: 'x', duration_seconds: 5 }, 'a', type)], ORAL_DAY)).synced, ['a'])
+    ;({ directSync } = await oralSetup((req) => req.url.includes('/entries/x') && { status: 500, body: '' }))
+    const res = await directSync([oralEntry({ id: 'x', duration_seconds: 5 }, 'a', type)], ORAL_DAY)
+    assert.deepEqual(res.synced, [])
+    assert.match(res.error, /HTTP 500/)
+  }
+})
+
+test('oral: POST já gravado (resposta perdida) não é reenviado; o item entra em synced sem segundo POST', async () => {
+  const { directSync, calls } = await oralSetup((req) => req.url.includes('oral-care/day-summary') && { status: 200, body: JSON.stringify({
+    settings: { id: 1 }, sessions: [{ care_type: 'brushing', end_time: '2026-10-25T07:32:00.000000Z' }] }) })
+  const res = await directSync([oralEntry({ kind: 'brushing', duration_seconds: 120, completed_at: '2026-10-25T07:32:00.000Z' })], ORAL_DAY)
+  assert.deepEqual(res.synced, ['e1'])
+  assert.equal(calls.filter((c) => c.method === 'POST').length, 0)
+})
+
+test('oral: um GET de day-summary por data por sync, mesmo com vários itens oral', async () => {
+  const { directSync, calls } = await oralSetup()
+  await directSync([oralEntry({ kind: 'brushing', duration_seconds: 120, completed_at: '2026-10-25T07:32:00.000Z' }, 'a'),
+    oralEntry({ kind: 'flossing', completed_at: '2026-10-25T07:32:00.000Z' }, 'b')], ORAL_DAY)
+  // o GET do fetchDay (fim do sync) é outro; até o último POST só há um
+  const lastPost = calls.map((c) => c.method).lastIndexOf('POST')
+  assert.equal(calls.slice(0, lastPost).filter((c) => c.url.includes('oral-care/day-summary')).length, 1)
+  assert.equal(calls.filter((c) => c.method === 'POST').length, 2)
+})
+
+test('oral: falha no GET de conferência para o sync sem POST', async () => {
+  const { directSync, calls } = await oralSetup((req) => req.url.includes('oral-care/day-summary') && { status: 500, body: '' })
+  const res = await directSync([oralEntry({ kind: 'brushing', duration_seconds: 120, completed_at: '2026-10-25T07:32:00.000Z' })], ORAL_DAY)
+  assert.deepEqual(res.synced, [])
+  assert.match(res.error, /HTTP 500/)
+  assert.equal(calls.filter((c) => c.method === 'POST').length, 0)
+})

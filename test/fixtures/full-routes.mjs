@@ -49,6 +49,7 @@ export const sendRoutes = (d = DAY) => ({
   '/api/food-entries/': {},
   '/api/measurements/check-in': {},
   '/api/v2/oral-care/entries': {},
+  [`/api/v2/oral-care/day-summary?date=${d}`]: { settings: { id: 1 }, brushing_count: 0, sessions: [] },
   [`/api/v2/cycle/logs/${d}`]: {},
   '/api/fasting/current': { id: 'f1', start_time: 'S' }
 })
