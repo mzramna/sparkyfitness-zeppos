@@ -9,8 +9,8 @@ import { hhmm } from '../utils/time'
 
 const W = 480, H = 480
 
-// Resumo do dia em números/rótulos prontos. Puro: o teste confere sem UI.
-export function summarize(day) {
+// Resumo do dia em números/rótulos prontos. Sem `export`: entrada do relógio vira CommonJS e `exports` não existe lá.
+function summarize(day) {
   if (!day) return null
   const cal = day.calories || { eaten: 0, burned: 0, remaining: 0, goal: 0 }
   const water = day.water || { ml: 0, goal_ml: 0 }
