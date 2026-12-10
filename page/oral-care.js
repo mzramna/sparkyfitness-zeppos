@@ -91,7 +91,7 @@ Page({
   },
   // Coroa só age no ajuste: 1 s por evento, preso em 1..3600, com trava contra o giro que dispara vários eventos.
   onCrown(degree) {
-    if (this.screen !== 'adjust' || this.crownLock) return
+    if (this.screen !== 'adjust' || this.crownLock || !degree) return
     this.crownLock = setTimeout(() => { this.crownLock = null }, CROWN_LOCK_MS)
     this.adj = clamp(this.adj + (degree > 0 ? 1 : -1))
     if (this.adjTxt) this.adjTxt.setProperty(hmUI.prop.TEXT, clock(this.adj))
@@ -310,7 +310,7 @@ Page({
   renderConfirm() {
     const { session } = this.confirm
     const isBrush = session.type === 'brushing'
-    this.text(130, { x: 30, w: 420, h: 100, text: t(isBrush ? 'oral.confirmBrushing' : 'oral.confirmExtra').replace('%s', t(TYPES[session.type] || 'oral.brushing')), text_size: 30, align_v: hmUI.align.CENTER_V })
+    this.text(130, { x: 30, w: 420, h: 100, text: t(isBrush ? 'oral.confirmBrushing' : 'oral.confirmExtra').replace('%s', t(TYPES[session.type] || 'oral.brushing').toLowerCase()), text_size: 30, align_v: hmUI.align.CENTER_V })
     this.btn(260, t('oral.yes'), theme.danger, () => this.doDelete(), { x: 70, w: 160 })
     this.btn(260, t('oral.no'), theme.card, () => this.open('detail'), { x: 250, w: 160 })
   },
@@ -331,12 +331,12 @@ Page({
   },
   renderPicker() {
     const nums = (n) => Array.from({ length: n }, (_, i) => String(i))
-    this.add(hmUI.widget.WIDGET_PICKER, { x: 40, y: 30, w: 400, h: 300, nb_of_columns: 2,
+    this.add(hmUI.widget.WIDGET_PICKER, { nb_of_columns: 2, title: t('oral.adjust'),
       data_config: [
         { data_array: nums(61), init_val_index: this.pick[0], unit: t('oral.min'), support_loop: true },
         { data_array: nums(60), init_val_index: this.pick[1], unit: t('oral.sec'), support_loop: true }
       ],
-      picker_cb: (picker, event, col, idx) => { this.pick[col] = idx } })
+      picker_cb: (picker, event, col, idx) => { if (event === 2 && Number.isInteger(idx) && idx >= 0) this.pick[col] = idx } })
     this.btn(350, t('oral.ok'), theme.brand, () => { this.adj = clamp(this.pick[0] * 60 + this.pick[1]); this.open('adjust') }, { x: 140, w: 200, h: 56 })
   },
   onDestroy() {

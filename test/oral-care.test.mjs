@@ -270,7 +270,7 @@ test('oral care: complementos sem marcação salvam só a escovação', async ()
 // Tela redonda de 480 px (raio 240): os cantos de botões e retângulos têm de ficar dentro do círculo.
 const inCircle = (x, y) => (x - 240) ** 2 + (y - 240) ** 2 <= 240 ** 2
 function assertRound(Z, screen) {
-  for (const w of Z.widgets.filter((x) => x.type === 'BUTTON' || x.type === 'FILL_RECT')) {
+  for (const w of Z.widgets.filter((x) => x.type === 'BUTTON' || x.type === 'FILL_RECT' || (x.type === 'TEXT' && x.props.on_CLICK_UP))) {
     const { x, y, w: W, h: H } = w.props
     for (const [px, py] of [[x, y], [x + W, y], [x, y + H], [x + W, y + H]]) {
       assert.ok(inCircle(px, py), `${screen}: "${w.props.text}" sai do círculo em (${px}, ${py})`)
@@ -495,7 +495,8 @@ test('oral care: coroa soma e subtrai 1 s, uma vez por evento, presa em 1..3600'
   assert.equal(page.adj, 1)
   assert.ok(texts(Z).includes('0:01'))
   page.adj = 3600; runTimeouts(); crown(1); assert.equal(page.adj, 3600)
-  runTimeouts(); page.screen = 'detail'; crown(1); assert.equal(page.adj, 3600) // fora do ajuste não age
+  runTimeouts(); crown(0); assert.equal(page.adj, 3600); assert.ok(!page.crownLock) // giro 0 não age nem arma a trava
+  page.adj = 100; page.screen = 'detail'; crown(1); assert.equal(page.adj, 100) // fora do ajuste não age
 })
 
 test('oral care: picker abre com min/s atuais e OK aplica min*60+s', async () => {
@@ -506,10 +507,11 @@ test('oral care: picker abre com min/s atuais e OK aplica min*60+s', async () =>
   assert.equal(p.props.data_config[1].init_val_index, 5)
   assert.equal(p.props.data_config[0].data_array.length, 61)
   assert.equal(p.props.data_config[1].data_array.length, 60)
-  p.props.picker_cb(p, 0, 0, 7); p.props.picker_cb(p, 0, 1, 30)
+  p.props.picker_cb(p, 2, 0, 7); p.props.picker_cb(p, 2, 1, 30)
+  p.props.picker_cb(p, 0, 0, undefined); p.props.picker_cb(p, 1, 1, -1); p.props.picker_cb(p, 2, undefined, undefined) // foco/sem índice mantém
   tap(Z, 'oral.ok')
   assert.equal(page.screen, 'adjust'); assert.equal(page.adj, 450)
-  tap(Z, 'oral.pick'); p.props.picker_cb(p, 0, 0, 0); Z.widgets.find((w) => w.type === 'WIDGET_PICKER').props.picker_cb(null, 0, 1, 0)
+  tap(Z, 'oral.pick'); p.props.picker_cb(p, 2, 0, 0); Z.widgets.find((w) => w.type === 'WIDGET_PICKER').props.picker_cb(null, 2, 1, 0)
   page.pick = [0, 0]; tap(Z, 'oral.ok')
   assert.equal(page.adj, 1) // preso em 1
 })
