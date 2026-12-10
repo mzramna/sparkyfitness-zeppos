@@ -603,6 +603,16 @@ test('oral care: histórico mostra uma linha por escovação com +N complementos
   assert.equal(texts(Z).filter((s) => s === 'oral.brushing').length, 1)
 })
 
+test('oral care: linha do histórico com +N não sobrepõe o rótulo e fica dentro do círculo', async () => {
+  const { Z } = await hist([brush(), { type: 'flossing', at: '08:00', duration: null, ts: TS, id: 'f1' }])
+  const right = Z.widgets.find((w) => w.props.text === '08:00 · 2:00 +1').props
+  const left = Z.widgets.find((w) => w.props.text === 'oral.brushing' && w.props.y === right.y).props
+  assert.ok(left.x + left.w <= right.x, 'rótulo e horário não podem se sobrepor')
+  // texto de 22 px ≈ 12 px por caractere: a caixa da direita precisa comportar o horário inteiro
+  assert.ok(right.w >= '08:00 · 2:00 +1'.length * 12, `caixa da direita estreita (${right.w})`)
+  for (const b of [left, right]) for (const [px, py] of [[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h]]) assert.ok(inCircle(px, py), `fora do círculo em (${px}, ${py})`)
+})
+
 test('oral care: tocar no registro do histórico abre os detalhes da sessão certa', async () => {
   const { Z, page } = await hist([brush({ id: 'a', ts: '2026-10-24T07:00:00.000Z', at: '07:00', duration: 60 }), brush()])
   tapAt(Z, '08:00 · 2:00')
