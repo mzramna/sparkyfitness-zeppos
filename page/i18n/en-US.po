@@ -220,6 +220,18 @@ msgstr "Record"
 msgid "oral.back"
 msgstr "Back"
 
+msgid "oral.discardHint"
+msgstr "Hold 3 s to discard"
+
+msgid "oral.discardAsk"
+msgstr "Discard this brushing?"
+
+msgid "oral.discardYes"
+msgstr "Discard"
+
+msgid "oral.discarded"
+msgstr "Brushing discarded"
+
 msgid "oral.empty"
 msgstr "No records on this day"
 

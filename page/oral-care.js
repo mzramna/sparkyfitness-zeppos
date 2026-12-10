@@ -1,6 +1,7 @@
-// Cuidado bucal: menu → histórico ou registro. Timer em memória; a sessão só é enfileirada
-// ao parar. Deslizar para a direita no timer pausa e avisa (não descarta); sair da página
-// por outro caminho antes de parar descarta a sessão.
+// Cuidado bucal: menu → histórico ou registro. Timer em memória; ao parar a sessão fica pendente
+// em memória e só é enfileirada ao Salvar, ao deslizar ou ao sair da página (onDestroy). Segurar
+// o Salvar 3 s pede confirmação e Descartar não grava nada. Deslizar para a direita no timer
+// pausa e avisa; sair da página por outro caminho antes de parar descarta a sessão.
 import * as hmUI from '@zos/ui'
 import { replace } from '@zos/router'
 import { getText as t } from '@zos/i18n'
@@ -63,7 +64,7 @@ Page({
     try { onDigitalCrown?.({ callback: (key, degree) => this.onCrown(degree) }) } catch (e) {}
     this.render()
   },
-  // Deslizar à direita: histórico volta ao menu; timer só pausa e avisa (não descarta a sessão); complementos salvam os marcados.
+  // Deslizar à direita: histórico volta ao menu; timer só pausa e avisa (não descarta a sessão); complementos salvam; confirmação volta aos complementos.
   onSwipe(e) {
     // Deslize que começou no Pausar não pode deixar o timer de 3 s armado (o CLICK_UP não chega).
     this.holdCancel()
@@ -74,8 +75,8 @@ Page({
     if (this.screen === 'confirm') { this.open('detail'); return true }
     if (this.screen === 'adjust') { this.open('detail'); return true }
     if (this.screen === 'picker') { this.open('adjust'); return true }
-    // Complementos: deslizar salva os marcados como o Salvar; nenhum marcado = sistema volta.
-    if (this.screen === 'extras' && Object.values(this.extras).some(Boolean)) { this.save(); return true }
+    if (this.screen === 'extras') { this.save(); return true }
+    if (this.screen === 'discard') { this.open('extras'); return true }
     return false
   },
   render() {
@@ -88,6 +89,7 @@ Page({
     else if (this.screen === 'confirm') this.renderConfirm()
     else if (this.screen === 'adjust') this.renderAdjust()
     else if (this.screen === 'picker') this.renderPicker()
+    else if (this.screen === 'discard') this.renderDiscard()
   },
   // Coroa só age no ajuste: 1 s por evento, preso em 1..3600, com trava contra o giro que dispara vários eventos.
   onCrown(degree) {
@@ -165,7 +167,7 @@ Page({
       const label = this.add(hmUI.widget.TEXT, { ...area, text: t('oral.pause'), text_size: 26, color: theme.text,
         align_h: hmUI.align.CENTER_H, align_v: hmUI.align.CENTER_V })
       for (const w of [rect, label]) {
-        w.addEventListener(hmUI.event.CLICK_DOWN, () => this.holdStart())
+        w.addEventListener(hmUI.event.CLICK_DOWN, () => this.holdStart(() => { if (this.running && this.screen === 'timer') this.stop() }))
         w.addEventListener(hmUI.event.CLICK_UP, () => this.release())
       }
       this.text(398, { x: 90, w: 300, h: 30, text: t('oral.hold'), text_size: 18, color: theme.muted })
@@ -191,9 +193,9 @@ Page({
     }, 1000)
   },
   stopTimer() { if (this.timer) clearInterval(this.timer); this.timer = null },
-  holdStart() {
+  holdStart(action) {
     this.holdCancel()
-    this.hold = setTimeout(() => { this.hold = null; if (this.running && this.screen === 'timer') this.stop() }, HOLD_MS)
+    this.hold = setTimeout(() => { this.hold = null; action() }, HOLD_MS)
   },
   release() {
     if (!this.running || this.screen !== 'timer') return
@@ -225,48 +227,93 @@ Page({
     const at = new Date().toISOString()
     this.running = false
     this.startedAt = null
-    addOral(secs, at, selectedDate())
     vibe(VIBRATOR_SCENE_DURATION_LONG)
-    this.pending = { seconds: secs, at } // complementos usam o mesmo instante da escovação
+    this.pending = { seconds: secs, at, date: selectedDate() } // complementos usam o mesmo instante da escovação
     this.extras = {}
     this.screen = 'extras'
     this.render()
   },
   renderExtras() {
     this.text(30, { text: t('oral.extras'), text_size: 30 })
-    this.text(80, { text: clock((this.pending && this.pending.seconds) || 0), text_size: 22, color: theme.muted })
+    this.text(80, { h: 36, text: clock((this.pending && this.pending.seconds) || 0), text_size: 22, color: theme.muted })
     {
       const on = !!this.extras.flossing
-      this.add(hmUI.widget.BUTTON, { x: 70, y: 130, w: 340, h: 60, radius: theme.radius,
+      this.add(hmUI.widget.BUTTON, { x: 70, y: 120, w: 340, h: 60, radius: theme.radius,
         text: `${on ? '✓ ' : ''}${t('oral.floss')}`, text_size: 24, color: theme.text,
         normal_color: on ? theme.success : theme.card, press_color: theme.track,
         click_func: () => this.toggleExtra('flossing') })
     }
     {
       const on = !!this.extras.mouthwash
-      this.add(hmUI.widget.BUTTON, { x: 70, y: 200, w: 340, h: 60, radius: theme.radius,
+      this.add(hmUI.widget.BUTTON, { x: 70, y: 188, w: 340, h: 60, radius: theme.radius,
         text: `${on ? '✓ ' : ''}${t('oral.mouthwash')}`, text_size: 24, color: theme.text,
         normal_color: on ? theme.success : theme.card, press_color: theme.track,
         click_func: () => this.toggleExtra('mouthwash') })
     }
     {
       const on = !!this.extras.tongue_cleaning
-      this.add(hmUI.widget.BUTTON, { x: 70, y: 270, w: 340, h: 60, radius: theme.radius,
+      this.add(hmUI.widget.BUTTON, { x: 70, y: 256, w: 340, h: 60, radius: theme.radius,
         text: `${on ? '✓ ' : ''}${t('oral.tongue')}`, text_size: 24, color: theme.text,
         normal_color: on ? theme.success : theme.card, press_color: theme.track,
         click_func: () => this.toggleExtra('tongue_cleaning') })
     }
-    this.add(hmUI.widget.BUTTON, { x: 100, y: 344, w: 280, h: 64, radius: theme.radius,
-      text: t('oral.save'), text_size: 26, color: theme.text, normal_color: theme.brand, press_color: theme.track,
-      click_func: () => this.save() })
+    // FILL_RECT + TEXT (como o Pausar): toque curto salva, segurar 3 s pede para descartar.
+    const area = { x: 100, y: 326, w: 280, h: 64 }
+    const rect = this.add(hmUI.widget.FILL_RECT, { ...area, radius: theme.radius, color: theme.brand })
+    const label = this.add(hmUI.widget.TEXT, { ...area, text: t('oral.save'), text_size: 26, color: theme.text,
+      align_h: hmUI.align.CENTER_H, align_v: hmUI.align.CENTER_V })
+    for (const w of [rect, label]) {
+      w.addEventListener(hmUI.event.CLICK_DOWN, () => this.holdStart(() => this.askDiscard()))
+      w.addEventListener(hmUI.event.CLICK_UP, () => this.releaseSave())
+    }
+    this.text(396, { x: 94, w: 292, h: 30, text: t('oral.discardHint'), text_size: 18, color: theme.muted })
+  },
+  renderDiscard() {
+    this.text(110, { text: t('oral.discardAsk'), text_size: 26 })
+    this.add(hmUI.widget.BUTTON, { x: 60, y: 200, w: 150, h: 80, radius: theme.radius,
+      text: t('oral.back'), text_size: 22, color: theme.text, normal_color: theme.card, press_color: theme.track,
+      click_func: () => this.open('extras') })
+    this.add(hmUI.widget.BUTTON, { x: 270, y: 200, w: 150, h: 80, radius: theme.radius,
+      text: t('oral.discardYes'), text_size: 22, color: theme.text, normal_color: theme.danger, press_color: theme.track,
+      click_func: () => this.discard() })
   },
   toggleExtra(kind) { this.extras[kind] = !this.extras[kind]; this.render() },
-  save() {
-    const at = (this.pending && this.pending.at) || new Date().toISOString()
+  // Grava a sessão pendente (escovação + complementos marcados) uma única vez, sem navegar.
+  commit() {
+    if (!this.pending) return
+    const p = this.pending
+    const at = p.at
+    addOral(p.seconds, at, p.date)
     for (const k of Object.keys(this.extras)) {
-      if (this.extras[k]) addOralExtra(k, at, selectedDate())
+      if (this.extras[k]) addOralExtra(k, at, p.date)
     }
-    this.extras = {} // Salvar + deslize não gravam duas vezes
+    this.pending = null
+    this.extras = {}
+    this.screen = 'done'
+  },
+  save() {
+    if (this.screen !== 'extras') return
+    this.commit()
+    replace({ url: 'page/index' })
+  },
+  releaseSave() {
+    // só salva se o toque começou no Salvar (o hold só é armado pelo CLICK_DOWN dele); o dedo do Pausar não conta
+    if (this.screen !== 'extras' || !this.hold) return
+    this.holdCancel()
+    this.save()
+  },
+  askDiscard() {
+    if (this.screen !== 'extras') return
+    this.screen = 'discard'
+    this.render()
+  },
+  discard() {
+    if (this.screen !== 'discard') return
+    this.pending = null
+    this.extras = {}
+    this.screen = 'done'
+    vibe(VIBRATOR_SCENE_SHORT_MIDDLE)
+    showToast({ content: t('oral.discarded') })
     replace({ url: 'page/index' })
   },
   btn(y, text, color, fn, p = {}) {
@@ -345,6 +392,7 @@ Page({
     try { offDigitalCrown?.() } catch (e) {}
     this.stopTimer()
     this.holdCancel()
+    this.commit()
     releaseScreen()
     try { offGesture?.() } catch (e) {}
   }
