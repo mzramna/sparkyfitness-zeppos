@@ -1,20 +1,67 @@
 # CLAUDE.md — sparkyfitness-zeppos (SparkyFitness para Zepp OS)
 
-Leia também `HANDOFF.md` (estado atual), `CONTRACT.md` (contrato relógio↔celular↔servidor) e `README.md`.
+Leia também `HANDOFF.md` (estado geral), o handoff da branch em `docs/handoff/<slug>.md` (se estiver numa branch), `CONTRACT.md` (contrato relógio↔celular↔servidor) e `README.md`.
 
 ## Regras gerais
 - Responder ao usuário em **português (PT-BR)**.
-- **Nunca** commitar em `main`: branch `feat/...` + PR; pipeline `ci/test` e `ci/build` precisa passar.
-- **Uma feature por branch**: cada branch `feat/<slug>` tem o plano `docs/plans/<slug>.md` e **só** aquela feature. Antes de começar a próxima, feche a atual (CI verde + merge). Ver `docs/plans/README.md`.
+- **Nunca** commitar em `main`: branch `feat/...`, `fix/...` ou `docs/...` + PR; pipeline `ci/test` e `ci/build` precisa passar.
+- **Uma feature por branch**: cada branch tem **só** aquela feature (e, se for `feat/`, o plano `docs/plans/<slug>.md`; `fix/` e `docs/` dispensam plano — o handoff basta). Várias branches podem andar em paralelo, cada uma no seu worktree (ver "Fluxo de trabalho"); cada uma só termina com CI verde + merge. Ver `docs/plans/README.md`.
 - Features valem para **modern e `legacy/`** (API 1.0); se não der, dizer.
 - Segredos (API key) sempre mascarados na UI (`maskSecret`: só últimos 4).
 
-## Planos (obrigatório)
+## Planos (obrigatório só em branches `feat/`)
+Branches `fix/` e `docs/` **não** precisam de plano: o handoff da branch (`docs/handoff/<slug>.md`) basta.
+
+Em `feat/`:
+
 1. Escolha **um** item de `docs/plans/README.md` (lacunas) ou crie um plano novo.
 2. Escreva `docs/plans/<slug>.md` **antes** do código: problema, contrato de dados, passos, testes e o que só pode ser validado no relógio.
 3. Implemente apenas essa feature na branch `feat/<slug>`; ideia extra vira outro plano, não entra no diff.
 4. Atualize o status na tabela de `docs/plans/README.md` quando o plano for implementado ou cancelado.
 5. `legacy/` (API 1.0) entra no mesmo plano sempre que possível; se não der, o plano diz por quê.
+
+## Fluxo de trabalho (obrigatório)
+
+### Worktree e branch
+- Toda mudança vai em branch própria (`feat/<slug>`, `fix/<slug>` ou `docs/<slug>`), num **git worktree** próprio, nunca no checkout principal. A partir do checkout principal:
+  ```bash
+  git fetch origin
+  git worktree add ../sparkyfitness-zeppos-worktrees/<slug> -b <tipo>/<slug> origin/main
+  cd ../sparkyfitness-zeppos-worktrees/<slug> && npm ci
+  ```
+- Cada branch tem um **handoff** em `docs/handoff/<slug>.md` (escopo, passos, pendências), criado no primeiro commit. O `HANDOFF.md` da raiz continua sendo o estado geral do projeto; em `feat/` o plano continua em `docs/plans/<slug>.md` (`fix/` e `docs/` não têm plano).
+- O handoff da branch **não chega à `main`**: o último commit do PR só apaga `docs/handoff/<slug>.md`. Faça esse commit depois de tratar os achados do code review; se ainda entrar correção depois dele, recrie o handoff se precisar e repita a remoção no fim. O CI precisa estar verde nesse commit final.
+- Pendências que só valem no relógio/console ficam num checklist "Só no relógio" no corpo do PR (o handoff é apagado no último commit).
+- Depois do merge, a partir do checkout principal:
+  ```bash
+  git worktree remove ../sparkyfitness-zeppos-worktrees/<slug>
+  git pull --ff-only && git branch -d <tipo>/<slug>
+  ```
+
+### Um workflow por branch (isolamento)
+- Cada branch/worktree tem o **seu próprio workflow** (plano (só em `feat/`) → implementação → testes → code review), com subagentes que trabalham só dentro daquele worktree.
+- O trabalho de uma branch **não influencia outra** até o merge: nada de editar, usar como base, copiar arquivos ou depender de código de outro worktree. Se uma feature precisa de outra, espere o merge dela na `main` e faça `git fetch origin && git rebase origin/main`.
+- Cada worktree tem o seu `node_modules` (`npm ci`), `build/` e `dist/`; não compartilhe esses diretórios entre worktrees.
+- Workflows de branches diferentes podem rodar em paralelo, mas só se encontram na `main`, via PR.
+
+### Subagentes (todas as etapas são feitas por subagentes)
+Ative o advisor Opus na sessão (`/advisor opus`, ou `advisorModel: "opus"` nas settings do usuário, ou `claude --advisor opus`); os subagentes o herdam quando o pareamento permitir (advisor no mesmo nível ou acima do modelo do agente; Haiku 4.5 não atua como advisor). O recurso é experimental e cada consulta gasta tokens do modelo advisor (https://code.claude.com/docs/en/advisor.md).
+
+**Premissa padrão de todo subagente (qualquer modelo, qualquer etapa):** seguir a skill `andrej-karpathy-skills:karpathy-guidelines` (pensar antes de codar e explicitar premissas, simplicidade, mudanças cirúrgicas, critérios de sucesso verificáveis). Todo prompt de subagente deve mandar carregá-la (`Skill` → `andrej-karpathy-skills:karpathy-guidelines`; o nome curto é ambíguo nesta instalação).
+
+Modelo por tipo de trabalho:
+
+| Trabalho | Modelo |
+|---|---|
+| Plano (`docs/plans/<slug>.md`, só `feat/`) | **Opus** |
+| Implementação leve | **Haiku** |
+| Leitura de dados e pesquisa | **Haiku** |
+| Implementação mais complexa | **Sonnet** |
+| Code review | **Opus** |
+
+### Code review
+- Antes do merge de qualquer PR, faça o code review com **subagentes Opus** (sem exceção, nem para PR pequeno).
+- Faça o merge só depois de tratar os achados do review e com `ci/test` e `ci/build` verdes.
 
 ## Estrutura
 | Caminho | Papel |
@@ -34,6 +81,7 @@ Leia também `HANDOFF.md` (estado atual), `CONTRACT.md` (contrato relógio↔cel
 ```bash
 npm test                    # = node scripts/test.mjs (node --test + cobertura)
 node scripts/build.js --api all
+node scripts/build.js --api all --verify   # = npm run verify; rodar antes de abrir o PR
 ```
 
 ## Convenções
