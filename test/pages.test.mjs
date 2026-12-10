@@ -1117,6 +1117,15 @@ test('sync: falha parcial não duplica; o que já foi gravado sai da fila antes 
     phone: async (m) => ({ synced: [m.params.entries[0].id], error: 'Failed to fetch', offline: true }) })
   assert.equal(waterPosts(fresh.Z), 1)
   assert.equal(fresh.toasts.at(-1), SENT(2, 'viaWifi'))
+  // celular grava 1 e fica sem internet, Wi-Fi fora: a fila perde a confirmada e a tela é refeita (contador do botão).
+  const both = await route('phone-first', { wifi: 'down',
+    phone: async (m) => ({ synced: [m.params.entries[0].id], error: 'Failed to fetch', offline: true }) })
+  assert.equal(both.toasts.at(-1), 'dash.bothDown')
+  assert.equal(queue(both.Z).length, 1)
+  assert.equal(both.Z.calls.at(-1)[0], 'replace')
+  // nada confirmado: só o aviso, sem refazer a tela
+  const none = await route('phone-first', { phone: 'down', wifi: 'down' })
+  assert.equal(none.Z.calls.at(-1)[0], 'toast')
 })
 
 test('sync: wifi-only sem config no relógio pede a config ao celular; sem celular, avisa e não envia', async () => {

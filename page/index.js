@@ -207,9 +207,15 @@ Page(BasePage({
     if (route === 'wifi' && !unavailable.includes('phone') && !refreshed) refreshConfig()
     const { synced = [], catalog, day, alarms, error } = res
     remove(synced)
-    if (unavailable.length > 1) return showToast({ content: t('dash.bothDown') })
-    if (res.wifi) return showToast({ content: res.wifi === 'no-fetch' ? t('dash.wifiNoFetch') : t('dash.wifiNoConfig') })
-    if (res.disconnected) return showToast({ content: t('dash.disconnected') })
+    const down = unavailable.length > 1 ? t('dash.bothDown')
+      : res.wifi ? (res.wifi === 'no-fetch' ? t('dash.wifiNoFetch') : t('dash.wifiNoConfig'))
+        : res.disconnected ? t('dash.disconnected') : ''
+    if (down) {
+      showToast({ content: down })
+      // A primeira rota pode ter confirmado parte da fila antes de cair: refaz a tela para o contador do botão.
+      if (before) replace({ url: 'page/index' })
+      return
+    }
     if (catalog) saveCatalog(catalog)
     // applyPending reaplica o que foi registrado durante os até 60 s de espera (a fila já sem os confirmados).
     if (day) {
