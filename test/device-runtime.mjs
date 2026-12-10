@@ -182,8 +182,8 @@ export function run(entry, { self = 'declared', storage = {}, params } = {}) {
   errors.push(...log.filter((l) => l.startsWith('Page Error')))
   const def = defs[0]
   const steps = []
+  const that = def && (self === 'declared' ? def : { state: def.state })
   if (def) {
-    const that = self === 'declared' ? def : { state: def.state }
     const call = (name, ...a) => {
       if (typeof def[name] !== 'function') return
       try { def[name].apply(that, a) } catch (e) { errors.push(`${name}: ${e && e.stack || e}`) }
@@ -196,7 +196,7 @@ export function run(entry, { self = 'declared', storage = {}, params } = {}) {
     call('onResume')
   }
   const alive = rt.screen.filter((w) => w.alive)
-  return { registered: !!def, def, errors, steps, alive, shown: alive.filter(visible), log, destroy: () => def && def.onDestroy && def.onDestroy.call(self === 'declared' ? def : {}) }
+  return { registered: !!def, def, errors, steps, alive, shown: alive.filter(visible), log, destroy: () => def && def.onDestroy && def.onDestroy.call(that) }
 }
 
 // Mensagem de falha legível: primeira linha do erro + a linha do bundle (o arquivo de origem vem no comentário do esbuild).
