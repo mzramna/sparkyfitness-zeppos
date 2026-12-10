@@ -41,6 +41,7 @@ a tabela abaixo cita o arquivo pelo nome, e plano de branch ainda não mergeada 
 | `card-icon-tap.md` | Toque no ícone/margem esquerda do cartão do dashboard abre o cartão | relato do usuário ("o atalho não funciona direito") | `fix/card-icon-tap` | implementado (pendente de validação no relógio) |
 | `store-publication.md` | Publicação na loja Zepp: guia de publicação, textos e ícone da loja (appId, capturas e release por tag ficam fora ou pendentes) | pedido do usuário (pós-v1.1.0) | `feat/store-publication` | implementado (capturas pendentes do usuário) |
 | `sensor-permissions.md` | Permissões de distância/SpO₂/estresse no `app.json` | review do PR #26 (loja) | `fix/sensor-permissions` | planejado |
+| `med-reminder-alarms.md` | Lembrete de remédio robusto: falha na busca preserva alarmes, janela de 7 dias, sem alarmes fantasmas, não notifica dose já feita | relato do usuário ("parou de alertar na hora certa") | `fix/med-reminder-alarms` | planejado |
 
 ## Análise: planejado × implementado × novidades do SparkyFitness
 
