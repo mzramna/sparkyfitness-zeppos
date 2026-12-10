@@ -33,9 +33,16 @@ Só lê as preferências, sem chamar a API. Resposta: `{ config: Config }`. É o
 | symptom | `{ symptom_id, name, severity?: 1..5 }` |
 | weight | `{ weight_kg, unit: 'kg' }` |
 | oral | `{ kind: 'brushing' | 'flossing' | 'mouthwash' | 'tongue_cleaning', duration_seconds?, completed_at }` |
+| oral_edit | `{ id, duration_seconds }` — `id` da sessão no servidor; `duration_seconds` preso em `1..3600`. Envia `PUT /api/v2/oral-care/entries/:id` com `{ duration_seconds }` |
+| oral_delete | `{ id, kind, ts, duration }` — `kind`/`ts`/`duration` só servem para desfazer na fila; envia `DELETE /api/v2/oral-care/entries/:id` |
 | fast_start | `{ fasting_type, target_end_time }` (só hoje) |
 | fast_end | `{}` (só hoje) |
 | health | `{ type: 'steps'\|'active_calories'\|'distance'\|'heart_rate'\|'resting_heart_rate'\|'oxygen_saturation'\|'Stress'\|'SleepSession', value, ...extra }` — tipos aceitos por `POST /api/health-data` (distância em metros, FC/FC de repouso em bpm, SpO2 em %, estresse 1–100 e sono com `duration_in_seconds`). Só é enfileirado com `catalog.sensorMode === 'direct'`; fora dele o celular não envia, mas confirma o id |
+
+Regras de `oral`, `oral_edit` e `oral_delete`:
+- Identidade de um registro: `(date, kind, ts em ms)`, mais o `id` quando a sessão já está no servidor. A fila guarda **no máximo um item por identidade** e **um** `oral_edit`/`oral_delete` por `id`; a página não chama `push` para `oral*` direto (`utils/queue.js`).
+- `oral_edit`/`oral_delete` com **404** contam como confirmados (`synced`): a sessão já não existe. Outros erros seguem a regra de rota.
+- Antes de **todo** `POST` de `oral` (BLE e Wi-Fi), o envio faz `GET /api/v2/oral-care/day-summary?date=` (uma vez por data por sync). Se existe sessão com `care_type === kind` e `Date.parse(end_time) === Date.parse(completed_at)`, o item conta como `synced` **sem** `POST`. Se o `GET` falhar, o item não é enviado e o sync para com erro de envio. Regra pura em `utils/oral-dedupe.js` (`alreadyOnServer`).
 
 ## Catalog (cache `catalog` no relógio; só muda no sync)
 ```
@@ -66,9 +73,11 @@ Só lê as preferências, sem chamar a API. Resposta: `{ config: Config }`. É o
   fasting: { start_time, target_end_time, fasting_type, status } | null  // hoje: jejum atual; outros dias: o jejum do dia
   glucose: { value, unit: 'mg/dL' | 'mmol/L', at, trend: 'up'|'down'|'flat'|null } | null,  // última leitura do dia
   weight: { value, date, last } | null,                   // valor do dia (ou null) e último peso conhecido
-  oral: { count, last_at, sessions: [{ type, at, duration }] } | null  // sessões do dia (type=care_type, at=HH:mm local, duration=null fora da escovação)
+  oral: { count, last_at, sessions: [{ type, at, duration, ts, id?, ext? }] } | null  // sessões do dia (type=care_type, at=HH:mm local, duration=null fora da escovação; ts=instante ISO: end_time || start_time no servidor, completed_at na fila; id=id do servidor, ausente se só na fila; ext=true se provider fora de manual/timer, só excluir)
 }
 ```
+
+Grupo oral (escovação + complementos): um complemento (`flossing`, `mouthwash`, `tongue_cleaning`) pertence à escovação do **mesmo dia com o mesmo `ts`** (comparado em ms). Só é adotado quando existe **exatamente uma** escovação com esse instante; nenhuma ou mais de uma deixa o complemento solto. Ligar um complemento grava com o `completed_at` da escovação. Excluir a escovação não exclui os complementos, que ficam soltos. O grupo é calculado no relógio a cada render; não há campo "pai" guardado.
 
 ## Config (preferências do app no celular)
 Devolvido em toda resposta de `sync` (sucesso ou erro) e em `config`; o relógio grava em `localStorage['config']`:
@@ -82,7 +91,7 @@ Devolvido em toda resposta de `sync` (sucesso ou erro) e em `config`; o relógio
 | `oralGoalMinutes` | inteiro `0..3` | Meta da escovação em que o relógio vibra (`0` = desligada; padrão **2**) |
 | `syncRoute` | `'phone-first' \| 'wifi-first' \| 'phone-only' \| 'wifi-only'` | Prioridade da sincronização; ausente ou desconhecido → **`phone-first`** (regra em `utils/sync-route.js`) |
 
-`syncRoute`: com reserva (`*-first`), a outra rota só entra quando a primeira está **indisponível**: no celular, erro da ZML com `code` 1, 2 ou 3 (sem resposta em ≤5 s, Bluetooth caído, serviço do celular parado) ou resposta com `offline`; no Wi‑Fi, `fetch` rejeitado, relógio sem `fetch` ou sem `server`/`apiKey`. Erro HTTP e timeout depois do envio (código 4 no celular, prazo de 15 s por pedido no Wi‑Fi) **não** trocam de rota. Antes da reserva o relógio tira da fila o que a primeira rota já confirmou (`synced`). `directSync` (Wi‑Fi) devolve o mesmo formato do `sync` (`{ synced, error?, offline? }`) e não lança. No legacy (API 1.0) só existe o celular.
+`syncRoute`: com reserva (`*-first`), a outra rota só entra quando a primeira está **indisponível**: no celular, erro da ZML com `code` 1, 2 ou 3 (sem resposta em ≤5 s, Bluetooth caído, serviço do celular parado) ou resposta com `offline`; no Wi‑Fi, `fetch` rejeitado, relógio sem `fetch` ou sem `server`/`apiKey`. Erro HTTP e timeout depois do envio (código 4 no celular, prazo de 15 s por pedido no Wi‑Fi) **não** trocam de rota. Antes da reserva o relógio tira da fila o que a primeira rota já confirmou (`synced`). Na troca de rota, um `oral` que a primeira rota mandou sem confirmar é achado pela conferência do `day-summary` (ver "Regras de `oral`") e não é reenviado: a troca não duplica sessão de escovação. `directSync` (Wi‑Fi) devolve o mesmo formato do `sync` (`{ synced, error?, offline? }`) e não lança. No legacy (API 1.0) só existe o celular.
 
 `oralGoalMinutes` (ausente, inválido ou fora de `0..3` → **2**; regra em `utils/oral-goal.js`) é lido por `page/oral-care.js` ao iniciar a sessão. `snoozeMinutes` é a outra preferência do `config` que muda comportamento no relógio: `utils/reminders.js` a lê ao criar o alarme adiado. É escolhida na página de configurações do app no celular (5, 10, 15 ou 30 min; padrão **10**). Ausente, inválida ou fora de `1..60` → **10**. A regra fica em `utils/snooze.js`, compartilhada pelo `app-side` e pelo relógio.
 
