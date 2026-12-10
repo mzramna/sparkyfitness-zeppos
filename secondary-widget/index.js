@@ -5,12 +5,12 @@ import { push } from '@zos/router'
 import { getText as t } from '@zos/i18n'
 import { loadDay, todayStr } from '../utils/queue'
 import { theme } from '../utils/theme'
-import { hhmm } from '../utils/time'
+import { doseText } from '../utils/time'
 
 const W = 480, H = 480
 
-// Resumo do dia em números/rótulos prontos. Puro: o teste confere sem UI.
-export function summarize(day) {
+// Resumo do dia em números/rótulos prontos. Sem `export`: entrada do relógio vira CommonJS e `exports` não existe lá.
+function summarize(day) {
   if (!day) return null
   const cal = day.calories || { eaten: 0, burned: 0, remaining: 0, goal: 0 }
   const water = day.water || { ml: 0, goal_ml: 0 }
@@ -24,7 +24,7 @@ export function summarize(day) {
     burned: cal.burned || 0,
     water,
     waterPct: Math.min(1, (water.ml || 0) / (water.goal_ml || 1)),
-    dose: next ? `${t('dash.meds')}: ${hhmm(next.scheduled_for)} ${next.label}` : `${t('dash.meds')}: ${t('dash.noDoses')}`
+    dose: next ? `${t('dash.meds')}: ${doseText(next.scheduled_for, next.label)}` : `${t('dash.meds')}: ${t('dash.noDoses')}`
   }
 }
 

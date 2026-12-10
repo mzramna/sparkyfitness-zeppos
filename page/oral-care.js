@@ -249,5 +249,3 @@ Page({
     try { offGesture?.() } catch (e) {}
   }
 })
-
-export { HOLD_MS, clock, configuredOralGoalSeconds }

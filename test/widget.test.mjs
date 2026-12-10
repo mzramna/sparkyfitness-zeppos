@@ -233,3 +233,27 @@ test('texto do erro cabe no círculo 480', async () => {
   assert.ok(insideCircle(box.props), JSON.stringify(box.props))
   assert.ok(insideCircle(Z.widgets.find((x) => x.type === 'BUTTON').props), 'botão cabe no círculo')
 })
+
+// O app-side grava o rótulo com a hora ("consiv 09:00"): a linha não pode repetir a hora. ISO sem `Z` = hora local.
+test('linha da dose não repete a hora que já vem no rótulo; rótulo vazio mostra só a hora', async () => {
+  const doseLine = async (label) => {
+    const D = fixture()
+    D.doses = [{ medication_id: 'm1', schedule_id: 's1', scheduled_for: '2026-10-24T09:00:00', label, done: false }]
+    const { Z } = await open(D)
+    return texts(Z).find((x) => x.startsWith('dash.meds: '))
+  }
+  assert.equal(await doseLine('consiv 09:00'), 'dash.meds: consiv 09:00')
+  assert.equal(await doseLine('consiv'), 'dash.meds: 09:00 consiv')
+  assert.equal(await doseLine(''), 'dash.meds: 09:00')
+  assert.equal(await doseLine(undefined), 'dash.meds: 09:00')
+})
+
+test('doseText (moderno e legacy) com literais', async () => {
+  for (const { doseText } of [await import('../utils/time.js'), await import('../legacy/utils/time.js')]) {
+    assert.equal(doseText('2026-10-24T09:00:00', 'consiv 09:00'), 'consiv 09:00')
+    assert.equal(doseText('2026-10-24T09:00:00', 'Dipirona'), '09:00 Dipirona')
+    assert.equal(doseText('2026-10-24T09:00:00', 'Dipirona 21:00'), '09:00 Dipirona 21:00')
+    assert.equal(doseText('2026-10-24T09:00:00', '  '), '09:00')
+    assert.equal(doseText('2026-10-24T09:00:00', null), '09:00')
+  }
+})

@@ -4,7 +4,7 @@ import { saveConfig } from '../utils/direct-sync'
 import { theme } from '../utils/theme'
 import { collectHealth } from '../utils/sensors'
 import { scheduleReminders } from '../utils/reminders'
-import { hhmm } from '../utils/time'
+import { doseText } from '../utils/time'
 import { messageBuilder } from '../utils/message'
 
 const MACROS = ['protein', 'carbs', 'fat', 'fiber']
@@ -169,7 +169,7 @@ Page({
 
       const next = (T.doses || []).filter((d) => !d.done).sort((a, b) => a.scheduled_for.localeCompare(b.scheduled_for))[0]
       const cards = [
-        [`${t('dash.meds')}: ${next ? `${hhmm(next.scheduled_for)} ${next.label}` : t('dash.noDoses')}`, 'icons/medkit-outline.png', go('meds')],
+        [`${t('dash.meds')}: ${next ? doseText(next.scheduled_for, next.label) : t('dash.noDoses')}`, 'icons/medkit-outline.png', go('meds')],
         [`${t('dash.weight')}: ${T.weight && T.weight.value != null ? `${T.weight.value} kg` : '-'}`, 'icons/medkit-outline.png', go('weight')],
         [`${t('dash.cycle')}: ${T.cycle ? `${T.cycle.phase} ${T.cycle.cycleDay}` : '-'}`, 'icons/leaf-outline.png', go('cycle')],
         [t('dash.mood'), 'icons/happy-outline.png', go('mood')],
