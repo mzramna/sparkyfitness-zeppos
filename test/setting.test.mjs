@@ -165,14 +165,14 @@ test('estética do tema escuro: cartões estilizados, cabeçalho e dicas', async
   assert.equal(sensorSection.props.style.backgroundColor, '#1e293b')
 
   // 4. Reminders Card (o tempo é escolhido no celular, não no relógio)
-  const remindersCard = root.children[3]
+  const remindersCard = root.children[4]
   assert.equal(remindersCard.props.style.backgroundColor, '#1e293b')
   assert.equal(remindersCard.props.style.borderRadius, '14px')
   const remindersTexts = findDescendants(remindersCard, (n) => n.type === 'Text')
   assert.ok(remindersTexts.some((t) => typeof t.children === 'string' && t.children.includes('app do celular')))
 
   // 5. Tips Card
-  const tipsCard = root.children[5]
+  const tipsCard = root.children[6]
   assert.equal(tipsCard.props.style.backgroundColor, '#1e293b')
   const tipsTexts = findDescendants(tipsCard, (n) => n.type === 'Text')
   assert.ok(tipsTexts.some((t) => typeof t.children === 'string' && t.children.includes('Configurações Móveis')))
