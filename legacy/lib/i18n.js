@@ -20,6 +20,7 @@ const STRINGS = {
   'dash.over': { 'pt-BR': 'Acima da meta', 'en-US': 'Over goal' },
   'dash.protein': { 'pt-BR': 'Proteína', 'en-US': 'Protein' },
   'dash.remaining': { 'pt-BR': 'Restantes', 'en-US': 'Remaining' },
+  'dash.remindersStale': { 'pt-BR': 'lembretes não atualizados', 'en-US': 'reminders not updated' },
   'dash.sent': { 'pt-BR': 'enviados', 'en-US': 'sent' },
   'dash.symptom': { 'pt-BR': 'Sintomas', 'en-US': 'Symptoms' },
   'dash.sync': { 'pt-BR': 'Sincronizar', 'en-US': 'Sync' },

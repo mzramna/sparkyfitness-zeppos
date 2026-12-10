@@ -1,5 +1,5 @@
 import { MessageBuilder } from '../shared/message'
-import { fetchToday, sendEntry } from './api'
+import { fetchToday, fetchAlarms, sendEntry } from './api'
 
 const messageBuilder = new MessageBuilder()
 
@@ -33,7 +33,7 @@ AppSideService({
           }
           const today = await fetchToday()
           today.sensorMode = sensorMode
-          ctx.response({ data: { synced, today, sensorMode, config } })
+          ctx.response({ data: { synced, today, alarms: await fetchAlarms(), sensorMode, config } })
         } else {
           ctx.response({ data: { error: 'método inválido', config } })
         }

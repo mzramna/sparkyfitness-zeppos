@@ -1,6 +1,6 @@
 import { t } from '../lib/i18n'
 import { loadToday, saveToday, push, addWater, addWeight } from '../utils/queue'
-import { scheduleReminders } from '../utils/reminders'
+import { markReminderDone } from '../utils/reminders'
 import { hhmm } from '../utils/time'
 import { theme } from '../utils/theme'
 
@@ -26,7 +26,7 @@ const markDone = (d) => {
     }
   })
   saveToday(T)
-  try { scheduleReminders(T.doses) } catch (e) {}
+  try { markReminderDone(d, T.doses) } catch (e) {}
 }
 
 const round1 = (n) => Math.round(n * 10) / 10
