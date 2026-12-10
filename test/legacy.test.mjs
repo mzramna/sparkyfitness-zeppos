@@ -153,6 +153,19 @@ test('legacy: scheduleReminders cancela os ids guardados, limita a 30 e guarda a
   assert.deepEqual(t, [...t].sort((a, b) => a - b))
 })
 
+test('legacy: ids da versão anterior (SysPro) são cancelados uma vez e limpos', async () => {
+  const Z = reset()
+  legacyGlobals(Z)
+  files.set('sp:alarms', JSON.stringify([601, 602]))
+  Z.alarm._map.set(601, {}); Z.alarm._map.set(602, {})
+  const { scheduleReminders } = await load('legacy/utils/reminders.js')
+  scheduleReminders([], new Date(2026, 0, 1))
+  assert.equal(Z.alarm._map.size, 0)
+  assert.equal(files.get('sp:alarms'), '[]')
+  files.set('sp:alarms', '{ruim')
+  assert.equal(scheduleReminders([ldose(0)], new Date(2026, 0, 1)).length, 1) // SysPro corrompido é tolerado
+})
+
 test('legacy: markReminderDone reagenda a janela guardada sem a dose feita; sem janela usa o fallback', async () => {
   const Z = reset()
   legacyGlobals(Z)

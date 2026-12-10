@@ -52,7 +52,9 @@ Evidência no código (`main` em 9dfccb3):
   system reboot will clear" (confirmado) e não cita limite de tamanho (NÃO verificado). Por isso
   `alarms.json` e `alarm_doses.json` vão para arquivo, que persiste; `alarm_doses` guarda só doses
   agendáveis (não feitas e futuras), sem o teto de 30. Se `hmApp.alarmNew` persiste no reboot é
-  NÃO verificado (a doc 1.0 de alarmNew deu 404): ver "Só no relógio".
+  NÃO verificado (a doc 1.0 de alarmNew deu 404): ver "Só no relógio". Migração: os ids que a
+  versão anterior guardou em SysPro `'alarms'` são cancelados no primeiro agendamento e o SysPro é
+  zerado (senão os alarmes de hoje+amanhã da versão antiga duplicariam).
 - **Entrada sem `entry_date`** só conta como feita no 1º dia da janela (hoje); nos outros 6 dias
   exige `entry_date` igual ao dia. Se o servidor omite o campo é NÃO verificado.
 - **legacy: sync busca `fetchToday` e `fetchAlarms` em paralelo** (`Promise.all`) para não somar

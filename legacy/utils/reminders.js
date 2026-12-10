@@ -26,6 +26,13 @@ export const MAX_ALARMS = 30
 
 export function scheduleReminders(doses, now = new Date()) {
   const old = readJson('alarms.json')
+  // Versões anteriores guardavam os ids em SysPro: cancela-os uma vez e limpa, senão duplicam após atualizar.
+  try {
+    if (typeof hmFS !== 'undefined' && hmFS.SysProGetChars) {
+      old.push(...(JSON.parse(hmFS.SysProGetChars('alarms') || '[]') || []))
+      hmFS.SysProSetChars('alarms', '[]')
+    }
+  } catch (e) {}
 
   if (typeof hmApp !== 'undefined' && hmApp.alarmCancel) {
     old.forEach((id) => {
