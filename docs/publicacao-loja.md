@@ -55,9 +55,9 @@ Por idioma o console pede nome, perfil (resumo), detalhes e imagem de prévia (d
 ## 7. Privacidade e permissões
 O console pede declaração de privacidade (como coleta, usa e compartilha dados do usuário e do aparelho), permissões chamadas (marcar cada uma ou "None") e se inclui SDK (distribute).
 
-Permissões do pacote moderno (`build.config.js` `MODERN_PERMISSIONS`): `data:os.device.info`, `device:os.local_storage`, `data:user.hd.step`, `data:user.hd.calorie`, `data:user.hd.heart_rate`, `data:user.hd.sleep`, `device:os.alarm`, `device:os.notification`, `device:os.bg_service`. O `legacy/app.json` declara `permissions: []`. Os nomes das caixas de "permissões chamadas" no console e como mapeiam para essas strings: **NÃO verificado**; marque conforme o que o console listar.
+Permissões do pacote moderno (`build.config.js` `MODERN_PERMISSIONS`, 11 no total): `device:os.local_storage`, `data:user.hd.step`, `data:user.hd.calorie`, `data:user.hd.distance`, `data:user.hd.heart_rate`, `data:user.hd.spo2`, `data:user.hd.stress`, `data:user.hd.sleep`, `device:os.alarm`, `device:os.notification`, `device:os.bg_service`. O `legacy/app.json` declara `permissions: []`. Os nomes das caixas de "permissões chamadas" no console e como mapeiam para essas strings: **NÃO verificado**; marque conforme o que o console listar.
 
-Atenção: `utils/sensors.js` também lê SpO2 (`BloodOxygen`), estresse (`Stress`) e distância (`Distance`), mas `MODERN_PERMISSIONS` não declara permissão para eles. Se esses sensores exigem permissão própria: **NÃO verificado**. Conferir antes de enviar; a correção, se houver, está no PR #28 (branch `fix/sensor-permissions`); resolver antes de enviar à loja.
+`utils/sensors.js` lê SpO2, estresse e distância; as três permissões (`data:user.hd.spo2`, `data:user.hd.stress`, `data:user.hd.distance`) estão declaradas (typings 3.0.1 e docs v3+; branch `fix/sensor-permissions-impl`). `data:os.device.info` saiu porque nenhum arquivo do modern importa `@zos/device`. Falta validar no relógio e no console (checklist "Só no relógio" do PR).
 
 Dados que a política deve citar (roteiro, não texto jurídico): passos, calorias, FC, sono, SpO2, estresse, distância, água, remédios, ciclo menstrual, humor, sintomas, alimentação, peso, glicemia, cuidado bucal. Vão **somente** ao servidor SparkyFitness configurado pelo próprio usuário (via celular/BLE ou Wi-Fi direto); a API key fica no app Zepp; nenhum dado vai a terceiros.
 O console pede o **texto** da política (distribute: "Please provide the text content of this application's privacy policy"); URL pública é opcional e **NÃO verificada** como exigência. Texto/URL: `<PREENCHER: política de privacidade>`.
@@ -91,7 +91,7 @@ País/região: `<PREENCHER: países/regiões>`. Categoria sugerida "Health & Fit
 | Versão mínima do Zepp App | nenhuma | NÃO verificado |
 | Loja exige `version.code` > 110 | nenhuma | NÃO verificado |
 | Nomes das permissões no console e mapeamento para `MODERN_PERMISSIONS` | nenhuma | NÃO verificado |
-| Permissão própria para SpO2/estresse/distância | nenhuma | NÃO verificado |
+| Permissões de distância/SpO2/estresse | typings 3.0.1 + docs v3+ | verificado nos typings/docs; falta validar no relógio |
 | Nome exato da categoria no console | nenhuma | NÃO verificado |
 | Limites de caracteres dos textos | nenhuma | NÃO verificado |
 | Tag criada pela UI dispara o workflow | nenhuma | NÃO verificado |
@@ -105,7 +105,7 @@ Checklist do usuário:
 - [ ] Escolher países/regiões e categoria.
 - [ ] Revisar textos PT-BR/EN e capturas em `docs/store/`.
 - [ ] Gerar a release com o appId novo (tag `v1.1.1`) e conferir os 4 `.zab`.
-- [ ] Resolver as permissões dos sensores (PR #28, branch `fix/sensor-permissions`) antes de enviar à loja.
+- [x] Permissões dos sensores declaradas (branch `fix/sensor-permissions-impl`); falta validar no relógio antes de enviar à loja.
 - [ ] Enviar o `.zab` (seção 4), marcar as permissões, "Submit for Approval".
 - [ ] Acompanhar a revisão; se reprovar, corrigir e reenviar.
 - [ ] Testar a versão da loja em relógio real (alarme/notificação de remédio, BLE, widget, sync Wi-Fi) e desinstalar a de QR.
