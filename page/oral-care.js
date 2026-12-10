@@ -64,7 +64,7 @@ Page({
       // Hoje fica como seleção nula (como no index); se virou a meia-noite no seletor, a data antiga vira seleção explícita.
       if (/^\d{4}-\d{2}-\d{2}$/.test(back.date) && back.date !== selectedDate()) setSel(dayRelation(back.date) === 'today' ? null : back.date)
       this.target = back.target
-      this.adj = clamp(back.seconds)
+      this.adj = clampOralSeconds(back.seconds)
       // Registro pode ter sumido do cache (sync, troca de dia); refresca id/ts após sync.
       const row = this.current()
       if (row) this.target = row.session
