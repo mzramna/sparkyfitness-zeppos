@@ -17,7 +17,7 @@ muda. Plano completo: `docs/plans/settings-layout.md`.
 - [ ] 3. Rodada A de capturas no celular (orquestrador)
 - [ ] 4. Se A falhar: largura no Select; senão pergunta 2 ao usuário (Haiku)
 - [ ] 5. `legacy/setting/index.js` — depende da pergunta 1 (Haiku)
-- [ ] 6. `npm test` + `node scripts/build.js --api all --verify`; status na tabela
+- [x] 6. `npm test` + `node scripts/build.js --api all --verify`; status na tabela
 - [ ] 7. Code review Opus; tratar achados; commit final apagando este handoff
 
 ## Pendências / riscos
