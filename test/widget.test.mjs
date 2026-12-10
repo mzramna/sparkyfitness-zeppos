@@ -155,3 +155,13 @@ test('convite para sincronizar (sem dia) cabe no círculo 480', async () => {
   assert.ok(box, 'convite existe')
   assert.ok(insideCircle(box.props), JSON.stringify(box.props))
 })
+
+// Regressão da tela preta (H2): dose pendente sem scheduled_for fazia summarize lançar antes de qualquer desenho.
+test('dose sem scheduled_for não derruba o build: título e botão aparecem', async () => {
+  const D = fixture()
+  D.doses.push({ medication_id: 'm9', label: 'Sem hora', done: false })
+  const { Z } = await open(D)
+  const t = texts(Z)
+  assert.ok(t.includes('SparkyFitness'))
+  assert.ok(t.includes('widget.open'))
+})
