@@ -232,3 +232,19 @@ for (const file of ['setting/index.js', 'legacy/setting/index.js']) {
     walk(Z.setting.build({ settingsStorage }))
   })
 }
+
+test('prioridade da sincronização: 4 modos, padrão celular primeiro e valida o valor salvo', async () => {
+  const Z = reset()
+  const m = new Map([['syncRoute', 'lixo']])
+  const settingsStorage = { getItem: (k) => m.get(k), setItem: (k, v) => m.set(k, v) }
+  await load('setting/index.js')
+  const sel = () => findDescendants(Z.setting.build({ settingsStorage }), (n) => n.type === 'Select')
+    .map((n) => n.props).find((p) => p.label === 'Sincronizar')
+  assert.equal(sel().value, 'phone-first')
+  assert.deepEqual(sel().options.map((o) => o.value), ['phone-first', 'wifi-first', 'phone-only', 'wifi-only'])
+  sel().onChange('wifi-only')
+  assert.equal(m.get('syncRoute'), 'wifi-only')
+  assert.equal(sel().value, 'wifi-only')
+  sel().onChange('qualquer')
+  assert.equal(m.get('syncRoute'), 'phone-first')
+})

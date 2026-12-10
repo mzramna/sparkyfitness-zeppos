@@ -1,4 +1,5 @@
 import { clampOralGoal } from '../utils/oral-goal'
+import { clampSyncRoute } from '../utils/sync-route'
 
 const THEME = {
   bg: '#0f172a',
@@ -191,6 +192,7 @@ AppSettingsPage({
     const mode = s.getItem('sensorMode') || 'health-connect'
     const isDirect = mode === 'direct'
     const snooze = s.getItem('snoozeMinutes') || '10'
+    const syncRoute = clampSyncRoute(s.getItem('syncRoute'))
     const oralGoal = String(clampOralGoal(s.getItem('oralGoalMinutes')))
     const help = isDirect
       ? 'Envia a cada Sincronizar: passos, calorias ativas, distância, FC, FC de repouso, SpO₂, estresse e sono. Não ative também essas métricas no Health Connect do app SparkyFitness, ou os dados aparecem em dobro.'
@@ -247,6 +249,28 @@ AppSettingsPage({
           }, isDirect ? '⚠️ Atenção: Modo Direto Ativo' : 'ℹ️ Modo Recomendado: Health Connect'),
           Text({ style: styles.noticeHelp, paragraph: true }, help),
         ]),
+      ]),
+
+      // 3b. Prioridade da sincronização (configurado no celular; o relógio só lê)
+      View({ style: styles.card }, [
+        Text({ style: styles.cardTitle, bold: true }, 'Prioridade da sincronização'),
+        Text({ style: styles.cardSubtitle }, 'Por onde o relógio envia os registros: pelo celular (Bluetooth) ou pelo Wi-Fi do próprio relógio. Com reserva, a outra rota só é usada se a primeira estiver indisponível; erro do servidor não troca de rota.'),
+        View({ style: styles.fieldGroup }, [
+          Select({
+            label: 'Sincronizar',
+            value: syncRoute,
+            options: [
+              { name: 'Celular primeiro (Wi-Fi do relógio como reserva) (padrão)', value: 'phone-first' },
+              { name: 'Wi-Fi do relógio primeiro (celular como reserva)', value: 'wifi-first' },
+              { name: 'Apenas pelo celular', value: 'phone-only' },
+              { name: 'Apenas pelo Wi-Fi do relógio', value: 'wifi-only' },
+            ],
+            subStyle: styles.select,
+            style: styles.select,
+            onChange: (v) => s.setItem('syncRoute', clampSyncRoute(v)),
+          }),
+        ]),
+        Text({ style: styles.fieldHint }, 'O Wi-Fi só funciona em relógios com Wi-Fi que permitam acesso à internet pelo app. Para usar só o Wi-Fi, sincronize uma vez pelo celular antes, para o relógio receber o servidor e a chave. A troca vale depois do próximo sync. Esta opção não existe no app para Zepp OS 1.0.'),
       ]),
 
       // 4. Medication Reminders Card (configurado no celular; o relógio só lê)
