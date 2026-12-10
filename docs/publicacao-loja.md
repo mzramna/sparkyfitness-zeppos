@@ -94,6 +94,7 @@ País/região: `<PREENCHER: países/regiões>`. Categoria sugerida "Health & Fit
 | Nome exato da categoria no console | nenhuma | NÃO verificado |
 | Limites de caracteres dos textos | nenhuma | NÃO verificado |
 | Tag criada pela UI dispara o workflow | nenhuma | NÃO verificado |
+| `minVersion` inclusivo (app-json: "`v <= minVersion`, cannot be upgraded or installed") ou piso que instala (compatibility) | app-json, compatibility (contraditórias) | NÃO verificado |
 
 Checklist do usuário:
 - [ ] Conta de desenvolvedor em <https://console.zepp.com/>.
