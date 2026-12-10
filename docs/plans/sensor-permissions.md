@@ -34,6 +34,7 @@ docs.zepp.com (páginas do sensor, v3+).
 | `BloodOxygen` | `utils/sensors.js` | `data:user.hd.spo2` | 2.0 (`getLastFewHour` 3.0) | typings + docs (**falta**) |
 | `Stress` | `utils/sensors.js` | `data:user.hd.stress` | 2.0 | typings + docs (**falta**) |
 | `Vibrator` | `page/oral-care.js` | nenhuma | — | typings (sem `@permissionCode`) |
+| `VIBRATOR_SCENE_*` (constantes) | `page/oral-care.js` | nenhuma | — | typings (sem `@permissionCode`) |
 
 Outras permissões do modern continuam: `device:os.local_storage` (`@zos/storage`),
 `device:os.alarm` (`@zos/alarm`), `device:os.notification` (`@zos/notification`),
@@ -66,8 +67,8 @@ const MODERN_PERMISSIONS = [
    perfil padrão;
    - lê os `import { ... } from '@zos/sensor'` de todos os `.js` do modern (sem `legacy/`,
      `test/`, `node_modules/`) e exige que cada classe da tabela acima tenha a permissão em
-     `MODERN_PERMISSIONS`; classe desconhecida (fora da tabela) falha o teste, para forçar
-     atualizar a tabela;
+     `MODERN_PERMISSIONS`; nome importado desconhecido (fora da tabela, incluindo constantes
+     como `VIBRATOR_SCENE_*`) falha o teste, para forçar atualizar a tabela;
    - o mesmo para `@zos/alarm`, `@zos/notification`, `@zos/app-service`, `@zos/storage`;
    - nenhuma permissão declarada sem import correspondente (pega o `data:os.device.info`).
 3. Rodar `npm test` e `node scripts/build.js --api all --verify`; conferir as permissões nos
