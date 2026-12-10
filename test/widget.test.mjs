@@ -40,6 +40,7 @@ test('widget sem dia em cache: logo, convite para sincronizar e botão', async (
   const t = texts(Z)
   assert.ok(t.includes('dash.syncToDownload'))
   assert.ok(t.includes('widget.open'))
+  assert.ok(!t.some((x) => x.startsWith('dash.meds: ')))
   assert.ok(!Z.widgets.some((w) => w.type === 'ARC_PROGRESS'))
   assert.ok(Z.widgets.some((w) => w.type === 'IMG' && w.props.src === 'logo.png'))
   tap(Z, 'widget.open')
@@ -87,4 +88,70 @@ test('onResume relê o cache do dia e onDestroy apaga os widgets', async () => {
   assert.ok(n > 0)
   r.w.onDestroy()
   assert.equal(r.Z.widgets.length, 0)
+})
+
+// Regressão da fila: o cache do dia já contém os pendentes (addWater/markDone gravam na hora),
+// então o widget não pode aplicar a fila de novo (contaria em dobro).
+test('água registrada offline (cache + fila) aparece no widget uma vez, sem dupla contagem', async () => {
+  const Z = reset()
+  const Q = await import('../utils/queue.js')
+  const D = fixture()
+  Q.saveDay(D)
+  const c = { id: 'c1', name: 'Copo', volume_ml: 250 }
+  Q.saveCatalog({ containers: [c] })
+  Q.addWater(c, 1, D.date)
+  assert.equal(Q.load().length, 1)
+  await load('secondary-widget/index.js')
+  Z.widget.build()
+  const t = texts(Z)
+  assert.ok(t.includes('750/2000 ml'), t.join(' | '))
+  assert.ok(!t.includes('1000/2000 ml'))
+})
+
+test('dose tomada offline (markDone + push meds) sai do widget e mostra a próxima', async () => {
+  const Z = reset()
+  const Q = await import('../utils/queue.js')
+  const D = fixture()
+  D.doses.push({ medication_id: 'm3', schedule_id: 's3', scheduled_for: '2026-10-24T22:00:00.000Z', label: 'Omega', dose_amount: 1, dose_unit: 'cp', done: false })
+  Q.saveDay(D)
+  const dose = D.doses[1]
+  Q.markDone(dose, D.date)
+  Q.push('meds', { medication_id: dose.medication_id, status: 'taken', schedule_id: dose.schedule_id, scheduled_for: dose.scheduled_for, dose_amount: dose.dose_amount, dose_unit: dose.dose_unit }, D.date)
+  assert.equal(Q.load().length, 1)
+  await load('secondary-widget/index.js')
+  Z.widget.build()
+  const next = texts(Z).find((x) => x.startsWith('dash.meds: '))
+  assert.ok(next && next.includes('Omega'), next)
+  assert.ok(!next.includes('Vitamina D'), next)
+})
+
+// Geometria: o círculo de 480 px tem r = 240 no centro (240, 240); cada canto do botão, da linha da dose e do convite sem dia deve
+// ficar a ≤ 232 px do centro (folga mínima de 8 px contra o recorte).
+const R_MAX = 232
+const corners = (p) => [[p.x, p.y], [p.x + p.w, p.y], [p.x, p.y + p.h], [p.x + p.w, p.y + p.h]]
+const insideCircle = (p) => corners(p).every(([x, y]) => Math.hypot(x - 240, y - 240) <= R_MAX)
+
+test('botão Abrir app cabe no círculo 480, com e sem dia', async () => {
+  for (const day of [fixture(), undefined]) {
+    const { Z } = await open(day)
+    const btn = Z.widgets.find((w) => w.type === 'BUTTON')
+    assert.ok(btn, 'botão existe')
+    assert.ok(insideCircle(btn.props), JSON.stringify(btn.props))
+  }
+})
+
+test('linha da dose cabe no círculo 480 com w ≤ 340 e reticências pela largura (ELLIPSIS)', async () => {
+  const { Z } = await open(fixture())
+  const dose = Z.widgets.find((w) => w.type === 'TEXT' && String(w.props.text).startsWith('dash.meds: '))
+  assert.ok(dose, 'linha da dose existe')
+  assert.ok(insideCircle(dose.props), JSON.stringify(dose.props))
+  assert.ok(dose.props.w <= 340, String(dose.props.w))
+  assert.equal(dose.props.text_style, 'ELLIPSIS')
+})
+
+test('convite para sincronizar (sem dia) cabe no círculo 480', async () => {
+  const { Z } = await open()
+  const box = Z.widgets.find((w) => w.type === 'TEXT' && w.props.text === 'dash.syncToDownload')
+  assert.ok(box, 'convite existe')
+  assert.ok(insideCircle(box.props), JSON.stringify(box.props))
 })

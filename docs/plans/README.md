@@ -36,6 +36,7 @@ a tabela abaixo cita o arquivo pelo nome, e plano de branch ainda não mergeada 
 | `watch-health-metrics.md` | Todos os dados automáticos do relógio no botão Sincronizar (distância, FC, SpO₂, estresse) | `POST /api/health-data` | `feat/watch-health-metrics` | implementado |
 | `watch-widget.md` | Atalho no mostrador (widget) com resumo do dia e botão para abrir o app | v1.1 — pedido do usuário | `feat/watch-widget` | implementado |
 | `oral-care-recording.md` | Histórico + gravação de sessão (pausa, 3 s, vibração, complementos) | pedido do usuário | `feat/oral-care-recording` | implementado |
+| `widget-shortcut.md` | Endurecimento do widget: layout no círculo 480 e teste contra dupla contagem da fila | revisão após o relato do atalho (resolvido no PR #24) | `fix/widget-shortcut` | implementado (validação no relógio pendente) |
 | `card-icon-tap.md` | Toque no ícone/margem esquerda do cartão do dashboard abre o cartão | relato do usuário ("o atalho não funciona direito") | `fix/card-icon-tap` | implementado (pendente de validação no relógio) |
 | `store-publication.md` | Publicação na loja Zepp: guia de publicação, textos e ícone da loja (appId, capturas e release por tag ficam fora ou pendentes) | pedido do usuário (pós-v1.1.0) | `feat/store-publication` | implementado (capturas pendentes do usuário) |
 | `sensor-permissions.md` | Permissões de distância/SpO₂/estresse no `app.json` | review do PR #26 (loja) | `fix/sensor-permissions` | planejado |
