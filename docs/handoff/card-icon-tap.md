@@ -9,14 +9,14 @@ Plano: `docs/plans/card-icon-tap.md` (leia antes). Trabalhe só nesta branch; nu
 
 ### 1. Modern — `page/index.js` `card()` (~l.33–40) — modelo: **Haiku**
 - Guardar o retorno do `FILL_RECT` e do `IMG` e chamar em cada um
-  `.addEventListener(hmUI.event.CLICK_UP, click)`.
+  `.addEventListener(hmUI.event.CLICK_UP, once)` (`once` = trava de 300 ms em volta de `click`; o BUTTON também recebe `once`).
 - Usar `CLICK_UP` (não `CLICK_DOWN`): o cartão está num VIEW_CONTAINER rolável.
 - Manter o BUTTON em `x: 110, w: 320` e o `return btn(...)` (o `syncBtn` depende dele).
 - Trocar o comentário `shortcut: toque no ícone não dispara o cartão ...` por uma linha:
   por que o fundo e o ícone também têm o listener (BUTTON centraliza o texto e começa em x=110).
 
 ### 2. Legacy — `legacy/page/index.js` `card()` (~l.48–52) — modelo: **Haiku**
-- Mesma mudança, com `?.`: `.addEventListener?.(hmUI.event.CLICK_UP, click)` (padrão já
+- Mesma mudança, com `?.`: `.addEventListener?.(hmUI.event.CLICK_UP, once)` (padrão já
   usado na linha da água, ~l.126–139).
 
 ### 3. Testes — modelo: **Sonnet**
