@@ -41,6 +41,7 @@ Só lê as preferências, sem chamar a API. Resposta: `{ config: Config }`. É o
 
 Regras de `oral`, `oral_edit` e `oral_delete`:
 - Identidade de um registro: `(date, kind, ts em ms)`, mais o `id` quando a sessão já está no servidor. A fila guarda **no máximo um item por identidade** e **um** `oral_edit`/`oral_delete` por `id`; a página não chama `push` para `oral*` direto (`utils/queue.js`).
+- Sessão com `id` (já no servidor) é ajustada/excluída por `oral_edit`/`oral_delete`, e o item `oral` da mesma identidade que ainda esteja na fila (resposta do `POST` perdida) sai dela; `applyPending` não repete na tela uma sessão `oral` que o dia do servidor já traz.
 - `oral_edit`/`oral_delete` com **404** contam como confirmados (`synced`): a sessão já não existe. Outros erros seguem a regra de rota.
 - Antes de **todo** `POST` de `oral` (BLE e Wi-Fi), o envio faz `GET /api/v2/oral-care/day-summary?date=` (uma vez por data por sync). Se existe sessão com `care_type === kind` e `Date.parse(end_time) === Date.parse(completed_at)`, o item conta como `synced` **sem** `POST`. Se o `GET` falhar, o item não é enviado e o sync para com erro de envio. Regra pura em `utils/oral-dedupe.js` (`alreadyOnServer`).
 
