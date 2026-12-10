@@ -708,22 +708,26 @@ test('oral care: coroa soma e subtrai 1 s, uma vez por evento, presa em 1..3600'
   page.adj = 100; page.screen = 'detail'; crown(1); assert.equal(page.adj, 100) // fora do ajuste não age
 })
 
-test('oral care: picker abre com min/s atuais e OK aplica min*60+s', async () => {
-  const { Z, page } = await hist([brush({ duration: 125 })])
-  tapAt(Z, '08:00 · 2:05'); tap(Z, 'oral.adjust'); tap(Z, 'oral.pick')
-  const p = Z.widgets.find((w) => w.type === 'WIDGET_PICKER')
-  assert.equal(p.props.data_config[0].init_val_index, 2)
-  assert.equal(p.props.data_config[1].init_val_index, 5)
-  assert.equal(p.props.data_config[0].data_array.length, 61)
-  assert.equal(p.props.data_config[1].data_array.length, 60)
-  p.props.picker_cb(p, 2, 0, 7); p.props.picker_cb(p, 2, 1, 30)
-  p.props.picker_cb(p, 0, 0, undefined); p.props.picker_cb(p, 1, 1, -1); p.props.picker_cb(p, 2, undefined, undefined) // foco/sem índice mantém
-  p.props.picker_cb(p, 1, 0, 3); p.props.picker_cb(p, 0, 1, 9) // evento que não é 2 (rolagem/foco) com índice válido não grava
-  tap(Z, 'oral.ok')
-  assert.equal(page.screen, 'adjust'); assert.equal(page.adj, 450)
-  tap(Z, 'oral.pick'); p.props.picker_cb(p, 2, 0, 0); Z.widgets.find((w) => w.type === 'WIDGET_PICKER').props.picker_cb(null, 2, 1, 0)
-  page.pick = [0, 0]; tap(Z, 'oral.ok')
-  assert.equal(page.adj, 1) // preso em 1
+test('oral care: Escolher navega (replace) para page/oral-picker com todo o contexto e sem criar picker', async () => {
+  const { Z, page, Q } = await hist([brush({ duration: 125 })])
+  tapAt(Z, '08:00 · 2:05'); tap(Z, 'oral.adjust'); Z.crown.callback(0, 1); runTimeouts()
+  tap(Z, 'oral.pick')
+  const r = Z.calls.filter((c) => c[0] === 'replace').at(-1)[1]
+  assert.equal(r.url, 'page/oral-picker')
+  assert.deepEqual(JSON.parse(r.params), { date: Q.todayStr(), target: brush({ duration: 125 }), adj: 126 })
+  assert.ok(!Z.widgets.some((w) => w.type === 'WIDGET_PICKER'))
+})
+
+test('oral care: volta do seletor abre o ajuste do mesmo registro com os segundos escolhidos', async () => {
+  const { Z, Q } = await hist([brush({ duration: 125 })])
+  const back = { date: Q.todayStr(), target: brush({ duration: 125 }), seconds: 450 }
+  Z.page.onInit(JSON.stringify(back)); Z.page.build()
+  assert.equal(Z.page.screen, 'adjust'); assert.equal(Z.page.adj, 450); assert.ok(texts(Z).includes('7:30'))
+  tap(Z, 'oral.save')
+  assert.deepEqual(queueOf(Z).map((x) => [x.data.id, x.data.duration_seconds]), [['b1', 450]])
+  Z.page.onInit(JSON.stringify({ ...back, seconds: 99999 })); assert.equal(Z.page.adj, 3600)
+  Z.page.onInit('{}'); assert.equal(Z.page.screen, 'menu')
+  Z.page.onInit({ ...back, date: '2020-01-01' }); assert.equal(Q.selectedDate(), '2020-01-01') // data do contexto vira o dia selecionado
 })
 
 test('oral care: salvar ajuste grava a duração e volta aos detalhes', async () => {
@@ -736,11 +740,10 @@ test('oral care: salvar ajuste grava a duração e volta aos detalhes', async ()
   assert.equal(Q.loadDay(Q.todayStr()).oral.sessions[0].duration, 200)
 })
 
-test('oral care: deslize à direita volta uma tela em detalhes, confirmação, ajuste e picker sem salvar', async () => {
+test('oral care: deslize à direita volta uma tela em detalhes, confirmação e ajuste sem salvar', async () => {
   const { Z, page } = await hist([brush()])
   const swipe = () => Z.gesture.callback(4)
-  tapAt(Z, '08:00 · 2:00'); tap(Z, 'oral.adjust'); tap(Z, 'oral.pick')
-  assert.equal(swipe(), true); assert.equal(page.screen, 'adjust')
+  tapAt(Z, '08:00 · 2:00'); tap(Z, 'oral.adjust')
   assert.equal(swipe(), true); assert.equal(page.screen, 'detail')
   tap(Z, 'oral.delete'); assert.equal(page.screen, 'confirm')
   assert.equal(swipe(), true); assert.equal(page.screen, 'detail')
@@ -766,7 +769,6 @@ test('oral care: telas novas dentro do círculo 480', async () => {
   tapAt(Z, '08:00 · 2:00 +1'); assertRound(Z, 'detail')
   tap(Z, 'oral.delete'); assertRound(Z, 'confirm'); tap(Z, 'oral.no')
   tap(Z, 'oral.adjust'); assertRound(Z, 'adjust')
-  tap(Z, 'oral.pick'); assertRound(Z, 'picker')
   page.screen = 'detail'; page.target = { type: 'brushing', ts: 'nada', at: '99' }; page.render() // sessão sumiu
   assert.equal(page.screen, 'history')
 })
