@@ -288,6 +288,8 @@ test('sobreposição: rótulo claro acima de cada campo, controle sem label e Se
       if (control.type === 'Select') {
         assert.equal(control.props.style?.height, undefined)
         assert.equal(control.props.style?.padding, undefined)
+        // rodada B: só largura, para o Select ficar da mesma largura do TextInput
+        assert.deepEqual(control.props.style, { width: '100%' })
       }
     }
   }

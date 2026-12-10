@@ -187,7 +187,7 @@ AppSettingsPage({
       const opt = options.find((o) => o.value === value)
       return View({ style: styles.fieldGroup }, [
         Text({ style: styles.fieldLabel, bold: true }, name),
-        Select({ title: name, value, options, onChange }),
+        Select({ title: name, value, options, onChange, style: { width: '100%' } }),
         Text({ style: styles.fieldHint }, `Atual: ${opt ? opt.name : `${value} minutos`}`),
       ])
     }
