@@ -1,3 +1,5 @@
+import { clampOralGoal } from '../utils/oral-goal'
+
 const THEME = {
   bg: '#0f172a',
   cardBg: '#1e293b',
@@ -189,6 +191,7 @@ AppSettingsPage({
     const mode = s.getItem('sensorMode') || 'health-connect'
     const isDirect = mode === 'direct'
     const snooze = s.getItem('snoozeMinutes') || '10'
+    const oralGoal = String(clampOralGoal(s.getItem('oralGoalMinutes')))
     const help = isDirect
       ? 'Envia a cada Sincronizar: passos, calorias ativas, distância, FC, FC de repouso, SpO₂, estresse e sono. Não ative também essas métricas no Health Connect do app SparkyFitness, ou os dados aparecem em dobro.'
       : '1) App Zepp: permitir passos, FC, sono, calorias e distância no Health Connect. 2) Health Connect: pôr o Zepp à frente nas prioridades. 3) SparkyFitness Android: ativar essas métricas em Sync. Veja docs/health-connect.md.'
@@ -268,7 +271,29 @@ AppSettingsPage({
         Text({ style: styles.fieldHint }, 'O relógio aplica o novo tempo no próximo lembrete adiado, depois de sincronizar.'),
       ]),
 
-      // 5. Quick Tips & Footer Card
+      // 5. Oral care goal (configurado no celular; o relógio só lê)
+      View({ style: styles.card }, [
+        Text({ style: styles.cardTitle, bold: true }, 'Cuidado bucal'),
+        Text({ style: styles.cardSubtitle }, 'Quando o relógio vibra durante a escovação. A vibração não interrompe o registro.'),
+        View({ style: styles.fieldGroup }, [
+          Select({
+            label: 'Vibrar ao atingir',
+            value: oralGoal,
+            options: [
+              { name: 'Desligada', value: '0' },
+              { name: '1 minuto', value: '1' },
+              { name: '2 minutos (padrão)', value: '2' },
+              { name: '3 minutos', value: '3' },
+            ],
+            subStyle: styles.select,
+            style: styles.select,
+            onChange: (v) => s.setItem('oralGoalMinutes', String(clampOralGoal(v))),
+          }),
+        ]),
+        Text({ style: styles.fieldHint }, 'O relógio aplica a nova meta na próxima escovação, depois de sincronizar.'),
+      ]),
+
+      // 6. Quick Tips & Footer Card
       View({ style: styles.tipsCard }, [
         Text({ style: styles.cardTitle, bold: true }, 'Dicas de Sincronização'),
         Text({ style: styles.fieldHint }, '• Água, remédios e jejum são sincronizados em segundo plano ou manualmente no relógio.'),

@@ -78,8 +78,9 @@ Devolvido em toda resposta de `sync` (sucesso ou erro) e em `config`; o relógio
 | `apiKey` | string | Chave pessoal de autenticação; a UI nunca a mostra inteira |
 | `sensorMode` | `'health-connect' \| 'direct'` | De onde vêm passos/FC/sono/calorias: Health Connect do celular ou envio direto do relógio |
 | `snoozeMinutes` | inteiro `1..60` | Tempo do botão **Adiar** da notificação de remédio |
+| `oralGoalMinutes` | inteiro `0..3` | Meta da escovação em que o relógio vibra (`0` = desligada; padrão **2**) |
 
-`snoozeMinutes` é a única preferência do `config` que muda comportamento no relógio: `utils/reminders.js` a lê ao criar o alarme adiado. É escolhida na página de configurações do app no celular (5, 10, 15 ou 30 min; padrão **10**). Ausente, inválida ou fora de `1..60` → **10**. A regra fica em `utils/snooze.js`, compartilhada pelo `app-side` e pelo relógio.
+`oralGoalMinutes` (ausente, inválido ou fora de `0..3` → **2**; regra em `utils/oral-goal.js`) é lido por `page/oral-care.js` ao iniciar a sessão. `snoozeMinutes` é a outra preferência do `config` que muda comportamento no relógio: `utils/reminders.js` a lê ao criar o alarme adiado. É escolhida na página de configurações do app no celular (5, 10, 15 ou 30 min; padrão **10**). Ausente, inválida ou fora de `1..60` → **10**. A regra fica em `utils/snooze.js`, compartilhada pelo `app-side` e pelo relógio.
 
 ## Cache e seleção no relógio
 - `catalog`, `days`, `queue`, `alarms` ficam em `localStorage`. `sel` (data selecionada) vive em `localStorage` mas `app.js` o apaga a cada abertura; ausente = hoje.

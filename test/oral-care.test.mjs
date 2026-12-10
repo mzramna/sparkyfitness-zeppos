@@ -61,6 +61,33 @@ test('oral care: menu de hoje, histórico vazio e dia sem cache', async () => {
   assert.ok(texts(Z).includes('oral.empty'))
 })
 
+test('oral care: meta configurada no celular (1 min, 3 min, desligada, config inválida)', async () => {
+  const Z = reset()
+  const Q = await import('../utils/queue.js')
+  const run = async (cfg) => {
+    timers.clear(); timeouts.clear()
+    if (cfg !== undefined) Z.storage.setItem('config', cfg)
+    Q.saveDay({ ...fixture(), date: Q.todayStr(), oral: { count: 0, last_at: null, sessions: [] } })
+    await load('page/oral-care.js')
+    const now = Date.parse('2026-12-03T10:00:00Z'); const realNow = Date.now
+    Date.now = () => now
+    try {
+      Z.page.onInit(); Z.page.build(); tap(Z, 'oral.record')
+      const base = Z.vibrations.length
+      const [tm] = timers.values()
+      const at = (s) => { Date.now = () => now + s * 1000; tm.fn(); return Z.vibrations.length - base }
+      return { at }
+    } finally { Date.now = realNow }
+  }
+  const mk = async (cfg, secs) => { const r = await run(cfg); return secs.map((s) => r.at(s)) }
+  assert.deepEqual(await mk(JSON.stringify({ oralGoalMinutes: 1 }), [59, 60, 61]), [0, 1, 1])
+  assert.deepEqual(await mk(JSON.stringify({ oralGoalMinutes: 3 }), [120, 179, 180]), [0, 0, 1])
+  assert.deepEqual(await mk(JSON.stringify({ oralGoalMinutes: 0 }), [60, 120, 600]), [0, 0, 0]) // desligada
+  assert.deepEqual(await mk('{ruim', [119, 120]), [0, 1]) // config ilegível → 2 min
+  assert.deepEqual(await mk(JSON.stringify({ oralGoalMinutes: 77 }), [119, 120]), [0, 1])
+  assert.deepEqual(await mk(JSON.stringify({}), [119, 120]), [0, 1])
+})
+
 test('oral care: sessão completa com pausa, continuar, parar e complementos', async () => {
   timers.clear(); timeouts.clear()
   const Z = reset()
@@ -94,15 +121,18 @@ test('oral care: sessão completa com pausa, continuar, parar e complementos', a
     const stopBtn = Z.widgets.find((w) => w.props.text === 'oral.stop')
     assert.equal(resumeBtn.props.x, 60)
     assert.equal(stopBtn.props.x, 270)
+    assert.equal(resumeBtn.props.x, 480 - (stopBtn.props.x + stopBtn.props.w))
     assert.equal(resumeBtn.props.y, 310)
     assert.equal(stopBtn.props.y, 310)
     const counter = Z.widgets.find((w) => w.props.text === '1:05')
-    assert.equal(counter.props.y, 70)
+    assert.equal(counter.props.y, 72)
+    assert.ok(counter.props.h >= 96)
+    assert.equal(counter.props.align_v, 'CENTER_V')
     // continuar
     tap(Z, 'oral.resume')
     assert.ok(texts(Z).includes('oral.pause'))
     const counter2 = Z.widgets.find((w) => w.props.text === '1:05')
-    assert.equal(counter2.props.y, 190)
+    assert.equal(counter2.props.y, 192)
     // pausar de novo e parar
     tap(Z, 'oral.pause')
     tap(Z, 'oral.stop')
@@ -134,7 +164,7 @@ test('oral care: sessão completa com pausa, continuar, parar e complementos', a
   }
 })
 
-test('oral care: toque de 3 s para e vibra; soltar antes cancela', async () => {
+test('oral care: toque curto pausa; segurar 3 s para e vibra', async () => {
   timers.clear(); timeouts.clear()
   const Z = reset()
   const Q = await import('../utils/queue.js')
@@ -146,18 +176,59 @@ test('oral care: toque de 3 s para e vibra; soltar antes cancela', async () => {
   tap(Z, 'oral.record')
   assert.equal(Z.vibrations.length, 1)
   const pauseBtn = Z.widgets.find((w) => w.props.text === 'oral.pause')
+  const rect = Z.widgets.find((w) => w.type === 'FILL_RECT' && w.props.y === 310)
+  assert.ok(rect && pauseBtn.props.on_CLICK_DOWN && rect.props.on_CLICK_UP)
+  assert.equal(pauseBtn.props.click_func, undefined)
+  // toque curto (DOWN + UP): pausa uma vez
   pauseBtn.props.on_CLICK_DOWN()
   assert.equal(timeouts.size, 1)
-  // soltar antes: cancela, não para
   pauseBtn.props.on_CLICK_UP()
   assert.equal(timeouts.size, 0)
-  assert.ok(texts(Z).includes('oral.pause'))
-  // segurar 3 s: para
-  pauseBtn.props.on_CLICK_DOWN()
+  assert.ok(!texts(Z).includes('oral.pause') && texts(Z).includes('oral.resume'))
+  tap(Z, 'oral.resume')
+  // UP sem DOWN também pausa
+  tap(Z, 'oral.pause')
+  assert.ok(texts(Z).includes('oral.resume'))
+  tap(Z, 'oral.resume')
+  // segurar 3 s: para e vibra; o UP depois não muda nada
+  const p2 = Z.widgets.find((w) => w.props.text === 'oral.pause')
+  p2.props.on_CLICK_DOWN()
   runTimeouts()
   assert.ok(texts(Z).includes('oral.extras'))
   assert.equal(Z.vibrations.length, 2)
+  p2.props.on_CLICK_UP()
+  assert.ok(texts(Z).includes('oral.extras'))
   assert.equal(timers.size, 0)
+})
+
+test('oral care: vibra uma vez ao chegar a 2 min e não de novo', async () => {
+  timers.clear(); timeouts.clear()
+  const Z = reset()
+  const Q = await import('../utils/queue.js')
+  Q.saveDay({ ...fixture(), date: Q.todayStr(), oral: { count: 0, last_at: null, sessions: [] } })
+  await load('page/oral-care.js')
+  const page = Z.page
+  const now = Date.parse('2026-12-03T10:00:00Z')
+  const realNow = Date.now
+  Date.now = () => now
+  try {
+    page.onInit(); page.build()
+    tap(Z, 'oral.record')
+    assert.equal(Z.vibrations.length, 1)
+    const [tm] = timers.values()
+    Date.now = () => now + 119_000
+    tm.fn()
+    assert.equal(Z.vibrations.length, 1)
+    Date.now = () => now + 120_000
+    tm.fn()
+    assert.equal(Z.vibrations.length, 2)
+    Date.now = () => now + 121_000
+    tm.fn()
+    assert.equal(Z.vibrations.length, 2)
+  } finally {
+    Date.now = realNow
+    timers.clear()
+  }
 })
 
 test('oral care: fechar antes de parar descarta; onDestroy limpa o timer', async () => {
@@ -194,4 +265,127 @@ test('oral care: complementos sem marcação salvam só a escovação', async ()
   const all = JSON.parse(Z.storage.getItem('queue')).filter((x) => x.type === 'oral')
   assert.equal(all.length, 1)
   assert.equal(all[0].data.kind, 'brushing')
+})
+
+// Tela redonda de 480 px (raio 240): os cantos de botões e retângulos têm de ficar dentro do círculo.
+const inCircle = (x, y) => (x - 240) ** 2 + (y - 240) ** 2 <= 240 ** 2
+function assertRound(Z, screen) {
+  for (const w of Z.widgets.filter((x) => x.type === 'BUTTON' || x.type === 'FILL_RECT')) {
+    const { x, y, w: W, h: H } = w.props
+    for (const [px, py] of [[x, y], [x + W, y], [x, y + H], [x + W, y + H]]) {
+      assert.ok(inCircle(px, py), `${screen}: "${w.props.text}" sai do círculo em (${px}, ${py})`)
+    }
+  }
+}
+
+test('oral care: layout redondo — botões dentro do círculo e contador centralizado', async () => {
+  timers.clear(); timeouts.clear()
+  const Z = reset()
+  const Q = await import('../utils/queue.js')
+  const today = Q.todayStr()
+  const sessions = Array.from({ length: 6 }, (_, i) => ({ type: 'brushing', at: `0${i}:00`, duration: 120 }))
+  Q.saveDay({ ...fixture(), date: today, oral: { count: 6, last_at: '05:00', sessions } })
+  await load('page/oral-care.js')
+  const page = Z.page
+  page.onInit(); page.build()
+  assertRound(Z, 'menu')
+  tap(Z, 'oral.history')
+  assertRound(Z, 'histórico')
+  // histórico mostra só as 5 últimas sessões
+  assert.equal(texts(Z).filter((s) => s === 'oral.brushing').length, 5)
+  assert.ok(texts(Z).includes('01:00 · 2:00'))
+  assert.ok(!texts(Z).includes('00:00 · 2:00'))
+  tap(Z, 'oral.back')
+  tap(Z, 'oral.record')
+  assertRound(Z, 'timer rodando')
+  const counter = () => Z.widgets.find((w) => w.props.text_size === 72)
+  assert.equal(counter().props.y + counter().props.h / 2, 240)
+  tap(Z, 'oral.pause')
+  assertRound(Z, 'timer pausado')
+  assert.equal(counter().props.y + counter().props.h / 2, 120)
+  tap(Z, 'oral.stop')
+  assertRound(Z, 'complementos')
+})
+
+test('oral care: gesto de voltar por tela e offGesture no onDestroy', async () => {
+  timers.clear(); timeouts.clear()
+  const Z = reset()
+  const Q = await import('../utils/queue.js')
+  Q.saveDay({ ...fixture(), date: Q.todayStr(), oral: { count: 0, last_at: null, sessions: [] } })
+  await load('page/oral-care.js')
+  const page = Z.page
+  page.onInit(); page.build()
+  const swipe = (e) => Z.gesture.callback(e)
+  assert.equal(swipe(3), false)
+  assert.equal(swipe(4), false) // menu: sistema volta
+  tap(Z, 'oral.history')
+  assert.equal(swipe(4), true)
+  assert.equal(page.screen, 'menu')
+  tap(Z, 'oral.record')
+  // deslize para cima que começou no Pausar: desarma o timer de 3 s e continua rodando
+  Z.widgets.find((w) => w.props.text === 'oral.pause').props.on_CLICK_DOWN()
+  assert.equal(timeouts.size, 1)
+  assert.equal(swipe(1), false)
+  assert.equal(timeouts.size, 0)
+  assert.equal(page.running, true)
+  assert.equal(swipe(4), true)
+  assert.equal(page.running, false)
+  assert.equal(page.screen, 'timer')
+  assert.ok(Z.calls.some((c) => c[0] === 'toast' && c[1] === 'oral.finishFirst'))
+  assert.equal(JSON.parse(Z.storage.getItem('queue', '[]')).length, 0)
+  page.screen = 'extras'
+  assert.equal(swipe(4), false) // nenhum marcado: só sai
+  page.onDestroy()
+  assert.ok(Z.calls.some((c) => c[0] === 'offGesture'))
+})
+
+test('oral-care: tela acesa no timer, liberada ao parar e ao destruir; falha do display não quebra', async () => {
+  const Z = reset()
+  timers.clear(); timeouts.clear()
+  Z.storage.setItem('queue', '[]')
+  await load('page/oral-care.js')
+  const page = Z.page
+  const names = () => Z.calls.map((c) => c[0]).filter((n) => /BrightTime|DropWrist/.test(n))
+  page.onInit(); page.build()
+  tap(Z, 'oral.record')
+  assert.deepEqual(names(), ['setPageBrightTime', 'pauseDropWristScreenOff'])
+  assert.deepEqual(Z.calls.find((c) => c[0] === 'setPageBrightTime')[1], { brightTime: 3600000 })
+  assert.deepEqual(Z.calls.find((c) => c[0] === 'pauseDropWristScreenOff')[1], { duration: 0 })
+  page.pause(); page.stop()
+  assert.deepEqual(names().slice(2), ['resetPageBrightTime', 'resetDropWristScreenOff'])
+  // onDestroy depois do stop não reseta de novo; sair com o timer rodando reseta
+  page.onDestroy()
+  assert.equal(names().length, 4)
+  page.screen = 'menu'; page.startSession(); page.onDestroy()
+  assert.deepEqual(names().slice(4), ['setPageBrightTime', 'pauseDropWristScreenOff', 'resetPageBrightTime', 'resetDropWristScreenOff'])
+  // falha só na 1ª função: a 2ª ainda roda (um try por chamada)
+  Z.throwDisplay = 'setPageBrightTime'
+  const before = names().length
+  page.screen = 'menu'; page.startSession()
+  assert.deepEqual(names().slice(before), ['pauseDropWristScreenOff'])
+  Z.throwDisplay = 'resetPageBrightTime'
+  const before2 = names().length
+  page.stop()
+  assert.deepEqual(names().slice(before2), ['resetDropWristScreenOff'])
+  Z.throwDisplay = true
+  page.screen = 'menu'
+  page.startSession(); page.stop(); page.onDestroy()
+  assert.equal(page.screen, 'extras')
+})
+
+test('oral care: deslizar nos complementos salva os marcados uma única vez', async () => {
+  timers.clear(); timeouts.clear()
+  const Z = reset()
+  const Q = await import('../utils/queue.js')
+  Q.saveDay({ ...fixture(), date: Q.todayStr(), oral: { count: 0, last_at: null, sessions: [] } })
+  await load('page/oral-care.js')
+  const page = Z.page
+  page.onInit(); page.build()
+  tap(Z, 'oral.record'); tap(Z, 'oral.pause'); tap(Z, 'oral.stop')
+  tap(Z, 'oral.floss'); tap(Z, 'oral.tongue')
+  assert.equal(Z.gesture.callback(4), true)
+  assert.deepEqual(Z.calls.find((c) => c[0] === 'replace')[1], { url: 'page/index' })
+  Z.page.save() // Salvar depois do deslize: nada novo
+  const kinds = JSON.parse(Z.storage.getItem('queue')).filter((x) => x.type === 'oral').map((x) => x.data.kind)
+  assert.deepEqual(kinds, ['brushing', 'flossing', 'tongue_cleaning'])
 })

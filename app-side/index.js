@@ -2,6 +2,7 @@ import { BaseSideService, settingsLib } from '@zeppos/zml/base-side'
 import { fetchCatalog, fetchDay, fetchAlarms, sendEntry } from './api'
 import { dayStr } from './doses'
 import { clampSnooze } from '../utils/snooze'
+import { clampOralGoal } from '../utils/oral-goal'
 
 // Preferências da página de configurações do app no celular. No sync Wi-Fi o relógio não
 // passa por aqui, então o método `config` devolve só isto, sem tocar na rede.
@@ -10,7 +11,9 @@ const readConfig = () => ({
   apiKey: settingsLib.getItem('apiKey') || '',
   sensorMode: settingsLib.getItem('sensorMode') || 'health-connect',
   // Escolhido no app do celular; padrão e faixa definidos em utils/snooze.js.
-  snoozeMinutes: clampSnooze(settingsLib.getItem('snoozeMinutes'))
+  snoozeMinutes: clampSnooze(settingsLib.getItem('snoozeMinutes')),
+  // Meta de vibração da escovação em minutos (0 = desligada); regra em utils/oral-goal.js.
+  oralGoalMinutes: clampOralGoal(settingsLib.getItem('oralGoalMinutes'))
 })
 
 AppSideService(BaseSideService({

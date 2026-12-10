@@ -1,14 +1,23 @@
 // Cuidado bucal: menu → histórico ou registro. Timer em memória; a sessão só é enfileirada
-// ao parar. Fechar a página antes de parar descarta a sessão.
+// ao parar. Deslizar para a direita no timer pausa e avisa (não descarta); sair da página
+// por outro caminho antes de parar descarta a sessão.
 import * as hmUI from '@zos/ui'
 import { replace } from '@zos/router'
 import { getText as t } from '@zos/i18n'
 import { loadDay, addOral, addOralExtra, selectedDate, dayRelation } from '../utils/queue'
+import { localStorage } from '@zos/storage'
+import { ORAL_GOAL_DEFAULT, clampOralGoal } from '../utils/oral-goal'
 import { theme } from '../utils/theme'
+import { showToast, onGesture, offGesture, GESTURE_RIGHT } from '@zos/interaction'
+import { setPageBrightTime, pauseDropWristScreenOff, resetPageBrightTime, resetDropWristScreenOff } from '@zos/display'
 import { Vibrator, VIBRATOR_SCENE_SHORT_MIDDLE, VIBRATOR_SCENE_DURATION_LONG } from '@zos/sensor'
 
-const GOAL_SECONDS = 120
 const HOLD_MS = 3000
+
+// Meta de vibração em segundos (config em localStorage['config']); 0 = sem aviso.
+const configuredOralGoalSeconds = () => {
+  try { return clampOralGoal(JSON.parse(localStorage.getItem('config', '')).oralGoalMinutes) * 60 } catch (e) { return ORAL_GOAL_DEFAULT * 60 }
+}
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 
@@ -20,6 +29,13 @@ const EXTRAS = [
 ]
 
 const vibe = (mode) => { try { new Vibrator().start({ mode }) } catch (e) {} }
+
+// Tela acesa durante o timer; firmware sem a função não pode quebrar a página.
+const safe = (f, o) => { try { f(o) } catch (e) {} }
+// lit evita resetar de novo no onDestroy depois do stop (ou sem nunca ter ligado).
+let lit = false
+const keepOn = () => { lit = true; safe(setPageBrightTime, { brightTime: 3600000 }); safe(pauseDropWristScreenOff, { duration: 0 }) }
+const releaseScreen = () => { if (!lit) return; lit = false; safe(resetPageBrightTime); safe(resetDropWristScreenOff) }
 
 Page({
   onInit() {
@@ -33,7 +49,21 @@ Page({
     this.pending = null
     this.extras = {}
   },
-  build() { this.render() },
+  build() {
+    try { onGesture?.({ callback: (e) => this.onSwipe(e) }) } catch (e) {}
+    this.render()
+  },
+  // Deslizar à direita: histórico volta ao menu; timer só pausa e avisa (não descarta a sessão); complementos salvam os marcados.
+  onSwipe(e) {
+    // Deslize que começou no Pausar não pode deixar o timer de 3 s armado (o CLICK_UP não chega).
+    this.holdCancel()
+    if (e !== GESTURE_RIGHT) return false
+    if (this.screen === 'history') { this.open('menu'); return true }
+    if (this.screen === 'timer') { this.pause(); showToast({ content: t('oral.finishFirst') }); return true }
+    // Complementos: deslizar salva os marcados como o Salvar; nenhum marcado = sistema volta.
+    if (this.screen === 'extras' && Object.values(this.extras).some(Boolean)) { this.save(); return true }
+    return false
+  },
   render() {
     this.clear()
     if (this.screen === 'menu') this.renderMenu()
@@ -78,12 +108,12 @@ Page({
     if (!sessions.length) {
       this.text(120, { text: D && D.oral ? this.countLabel(D) : t('oral.empty'), text_size: 22, color: theme.muted })
     } else {
-      sessions.slice(-6).forEach((s, i) => {
-        this.text(120 + i * 44, { x: 40, w: 220, align_h: hmUI.align.LEFT, text: t(TYPES[s.type] || 'oral.brushing'), text_size: 22 })
-        this.text(120 + i * 44, { x: 260, w: 180, align_h: hmUI.align.RIGHT, text: `${s.at}${s.duration != null ? ` · ${clock(s.duration)}` : ''}`, text_size: 22, color: theme.muted })
+      sessions.slice(-5).forEach((s, i) => {
+        this.text(116 + i * 44, { x: 70, w: 200, h: 40, align_h: hmUI.align.LEFT, text: t(TYPES[s.type] || 'oral.brushing'), text_size: 22 })
+        this.text(116 + i * 44, { x: 270, w: 140, h: 40, align_h: hmUI.align.RIGHT, text: `${s.at}${s.duration != null ? ` · ${clock(s.duration)}` : ''}`, text_size: 22, color: theme.muted })
       })
     }
-    this.add(hmUI.widget.BUTTON, { x: 50, y: 404, w: 380, h: 56, radius: theme.radius,
+    this.add(hmUI.widget.BUTTON, { x: 120, y: 380, w: 240, h: 56, radius: theme.radius,
       text: t('oral.back'), text_size: 22, color: theme.text, normal_color: theme.card, press_color: theme.track,
       click_func: () => this.open('menu') })
   },
@@ -92,21 +122,26 @@ Page({
     this.startedAt = Date.now()
     this.elapsedMs = 0
     this.running = true
+    this.goalHit = false
+    this.goalSeconds = configuredOralGoalSeconds() // lido uma vez por sessão, fora do tick
     vibe(VIBRATOR_SCENE_SHORT_MIDDLE)
+    keepOn()
     this.render()
     this.startTimer()
   },
   renderTimer() {
-    this.text(30, { text: t('oral.title'), text_size: 30 })
-    const counterY = this.running ? 190 : 70
-    this.timeTxt = this.text(counterY, { text: clock(this.seconds()), text_size: 72, color: theme.water })
+    this.timeTxt = this.text(this.running ? 192 : 72, { h: 96, text: clock(this.seconds()), text_size: 72, align_v: hmUI.align.CENTER_V, color: theme.water })
     if (this.running) {
-      const pauseBtn = this.add(hmUI.widget.BUTTON, { x: 140, y: 310, w: 200, h: 80, radius: theme.radius,
-        text: t('oral.pause'), text_size: 26, color: theme.text, normal_color: theme.brand, press_color: theme.track,
-        click_func: () => this.pause() })
-      pauseBtn.addEventListener(hmUI.event.CLICK_DOWN, () => this.holdStart())
-      pauseBtn.addEventListener(hmUI.event.CLICK_UP, () => this.holdCancel())
-      this.text(400, { text: t('oral.hold'), text_size: 18, color: theme.muted })
+      // FILL_RECT + TEXT (BUTTON só documenta click_func/longpress): toque curto pausa, segurar 3 s para.
+      const area = { x: 140, y: 310, w: 200, h: 80 }
+      const rect = this.add(hmUI.widget.FILL_RECT, { ...area, radius: theme.radius, color: theme.brand })
+      const label = this.add(hmUI.widget.TEXT, { ...area, text: t('oral.pause'), text_size: 26, color: theme.text,
+        align_h: hmUI.align.CENTER_H, align_v: hmUI.align.CENTER_V })
+      for (const w of [rect, label]) {
+        w.addEventListener(hmUI.event.CLICK_DOWN, () => this.holdStart())
+        w.addEventListener(hmUI.event.CLICK_UP, () => this.release())
+      }
+      this.text(398, { x: 90, w: 300, h: 30, text: t('oral.hold'), text_size: 18, color: theme.muted })
     } else {
       this.add(hmUI.widget.BUTTON, { x: 60, y: 310, w: 150, h: 80, radius: theme.radius,
         text: t('oral.resume'), text_size: 22, color: theme.text, normal_color: theme.success, press_color: theme.track,
@@ -122,13 +157,21 @@ Page({
   startTimer() {
     this.stopTimer()
     this.timer = setInterval(() => {
-      if (this.timeTxt) this.timeTxt.setProperty(hmUI.prop.TEXT, clock(this.seconds()))
+      const s = this.seconds()
+      if (this.timeTxt) this.timeTxt.setProperty(hmUI.prop.TEXT, clock(s))
+      // Meta configurada no celular (0 = desligada): vibra uma vez por sessão e não para o registro.
+      if (!this.goalHit && this.goalSeconds > 0 && s >= this.goalSeconds) { this.goalHit = true; vibe(VIBRATOR_SCENE_SHORT_MIDDLE) }
     }, 1000)
   },
   stopTimer() { if (this.timer) clearInterval(this.timer); this.timer = null },
   holdStart() {
     this.holdCancel()
     this.hold = setTimeout(() => { this.hold = null; if (this.running && this.screen === 'timer') this.stop() }, HOLD_MS)
+  },
+  release() {
+    if (!this.running || this.screen !== 'timer') return
+    this.holdCancel()
+    this.pause()
   },
   holdCancel() { if (this.hold) clearTimeout(this.hold); this.hold = null },
   pause() {
@@ -150,6 +193,7 @@ Page({
     if (this.screen !== 'timer') return
     this.holdCancel()
     this.stopTimer()
+    releaseScreen()
     const secs = Math.min(3600, Math.max(1, Math.round(this.seconds())))
     const at = new Date().toISOString()
     this.running = false
@@ -185,7 +229,7 @@ Page({
         normal_color: on ? theme.success : theme.card, press_color: theme.track,
         click_func: () => this.toggleExtra('tongue_cleaning') })
     }
-    this.add(hmUI.widget.BUTTON, { x: 50, y: 350, w: 380, h: 70, radius: theme.radius,
+    this.add(hmUI.widget.BUTTON, { x: 100, y: 344, w: 280, h: 64, radius: theme.radius,
       text: t('oral.save'), text_size: 26, color: theme.text, normal_color: theme.brand, press_color: theme.track,
       click_func: () => this.save() })
   },
@@ -195,12 +239,15 @@ Page({
     for (const k of Object.keys(this.extras)) {
       if (this.extras[k]) addOralExtra(k, at, selectedDate())
     }
+    this.extras = {} // Salvar + deslize não gravam duas vezes
     replace({ url: 'page/index' })
   },
   onDestroy() {
     this.stopTimer()
     this.holdCancel()
+    releaseScreen()
+    try { offGesture?.() } catch (e) {}
   }
 })
 
-export { GOAL_SECONDS, HOLD_MS, clock }
+export { HOLD_MS, clock, configuredOralGoalSeconds }

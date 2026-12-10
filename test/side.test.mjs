@@ -106,6 +106,13 @@ test('sensorMode: direct vem na resposta e no catálogo', async () => {
   assert.equal(r.catalog.sensorMode, 'direct')
 })
 
+test('config: oralGoalMinutes validado no celular (padrão 2, 0 = desligada)', async () => {
+  for (const [saved, want] of [[undefined, 2], ['0', 0], ['3', 3], ['9', 2], ['x', 2]]) {
+    const Z = base({}, { ...S, oralGoalMinutes: saved })
+    assert.equal((await run(Z, 'config')).config.oralGoalMinutes, want, String(saved))
+  }
+})
+
 test('modo health-connect: health não é enviado, mas o id entra em synced; demais tipos passam', async () => {
   const Z = base({ '/api/mood': {} })
   const r = await run(Z, 'sync', { entries: [item('1', 'mood', { mood_value: 3 }), item('2', 'health', { type: 'steps', value: 4200 }),
