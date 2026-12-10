@@ -728,6 +728,30 @@ test('oral care: volta do seletor abre o ajuste do mesmo registro com os segundo
   Z.page.onInit(JSON.stringify({ ...back, seconds: 99999 })); assert.equal(Z.page.adj, 3600)
   Z.page.onInit('{}'); assert.equal(Z.page.screen, 'menu')
   Z.page.onInit({ ...back, date: '2020-01-01' }); assert.equal(Q.selectedDate(), '2020-01-01') // data do contexto vira o dia selecionado
+  // sem target (ou JSON quebrado/undefined) nunca abre o ajuste com target nulo
+  Z.page.onInit(JSON.stringify({ seconds: 450 })); assert.equal(Z.page.screen, 'menu'); assert.equal(Z.page.target, null)
+  Z.page.onInit('{'); assert.equal(Z.page.screen, 'menu')
+  Z.page.onInit(undefined); assert.equal(Z.page.screen, 'menu')
+})
+
+test('oral care: volta do seletor valida a data e não fixa hoje como seleção', async () => {
+  const { Z, Q } = await hist([brush()])
+  const back = { date: Q.todayStr(), target: brush(), seconds: 450 }
+  Q.setSel('2020-01-01')
+  Z.page.onInit(JSON.stringify({ ...back, date: 'xx' })); assert.equal(Q.selectedDate(), '2020-01-01')
+  Z.page.onInit(JSON.stringify(back)); assert.equal(Q.selectedDate(), Q.todayStr())
+  assert.equal(Q.getSel(), null)
+  assert.equal(Z.page.screen, 'adjust')
+})
+
+test('oral care: volta do seletor com registro inexistente abre o histórico; Escolher só sai uma vez', async () => {
+  const { Z, Q } = await hist([brush()])
+  Z.page.onInit(JSON.stringify({ date: Q.todayStr(), target: brush({ id: 'zz', ts: '2020-01-01T00:00:00.000Z' }), seconds: 450 }))
+  Z.page.build(); assert.equal(Z.page.screen, 'history')
+  const b = await hist([brush()])
+  tapAt(b.Z, '08:00 · 2:00'); tap(b.Z, 'oral.adjust')
+  tap(b.Z, 'oral.pick'); tap(b.Z, 'oral.pick')
+  assert.equal(b.Z.calls.filter((c) => c[0] === 'replace').length, 1)
 })
 
 test('oral care: salvar ajuste grava a duração e volta aos detalhes', async () => {

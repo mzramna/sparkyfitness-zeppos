@@ -59,11 +59,16 @@ Page({
     this.confirm = null // { session, back (tela após Sim) }
     this.adj = 0
     this.crownLock = null
+    this.leaving = false
     if (back && back.target && back.seconds != null) {
-      if (back.date && back.date !== selectedDate()) setSel(back.date)
+      // Hoje fica como seleção nula (como no index); se virou a meia-noite no seletor, a data antiga vira seleção explícita.
+      if (/^\d{4}-\d{2}-\d{2}$/.test(back.date) && back.date !== selectedDate()) setSel(dayRelation(back.date) === 'today' ? null : back.date)
       this.target = back.target
       this.adj = clamp(back.seconds)
-      this.screen = 'adjust'
+      // Registro pode ter sumido do cache (sync, troca de dia); refresca id/ts após sync.
+      const row = this.current()
+      if (row) this.target = row.session
+      this.screen = row ? 'adjust' : 'history'
     }
   },
   build() {
@@ -375,7 +380,11 @@ Page({
   },
   renderAdjust() {
     this.adjTxt = this.text(100, { h: 96, text: clock(this.adj), text_size: 72, align_v: hmUI.align.CENTER_V, color: theme.water })
-    this.btn(240, t('oral.pick'), theme.card, () => replace({ url: 'page/oral-picker', params: JSON.stringify({ date: selectedDate(), target: this.target, adj: this.adj }) }), { x: 120, w: 240 })
+    this.btn(240, t('oral.pick'), theme.card, () => {
+      if (this.leaving) return
+      this.leaving = true
+      replace({ url: 'page/oral-picker', params: JSON.stringify({ date: selectedDate(), target: this.target, adj: this.adj }) })
+    }, { x: 120, w: 240 })
     this.btn(310, t('oral.save'), theme.brand, () => this.saveAdjust(), { x: 120, w: 240 })
   },
   saveAdjust() {
