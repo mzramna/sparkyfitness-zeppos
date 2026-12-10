@@ -1,0 +1,74 @@
+// Cada tela empacotada e executada como no relógio (test/device-runtime.mjs): falha com `tela X ficou preta: <erro>`.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { run, explain, zosModule } from './device-runtime.mjs'
+
+const fixture = () => JSON.parse(readFileSync(new URL('./fixtures/day.json', import.meta.url)))
+const pad = (n) => String(n).padStart(2, '0')
+const today = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+const withDay = () => ({ days: JSON.stringify({ [today()]: { ...fixture(), date: today() } }) })
+
+const SCREENS = [
+  ['page/index'], ['page/list', JSON.stringify({ key: 'water' })], ['page/fasting'], ['page/oral-care'], ['secondary-widget/index']
+]
+
+for (const [entry, params] of SCREENS) {
+  for (const [label, storage] of [['sem dados', {}], ['com o dia em cache', withDay()]]) {
+    test(`${entry} desenha conteúdo visível no runtime estrito (${label})`, () => {
+      const r = run(`${entry}.js`, { storage, params })
+      assert.equal(explain(`${entry}.js`, r), '')
+      // Nenhum passo depois do onInit (onResume depois do build, inclusive) pode deixar a tela vazia.
+      for (const s of r.steps.slice(1)) assert.ok(s.visible > 0, `tela ${entry} ficou preta depois de ${s.name}`)
+      r.destroy()
+    })
+  }
+}
+
+test('widget: fundo, título e botão "Abrir app" continuam depois de build → onResume → onPause → onResume', () => {
+  const r = run('secondary-widget/index.js', { storage: withDay() })
+  assert.equal(explain('secondary-widget/index.js', r), '')
+  const types = r.shown.map((w) => `${w.type}:${w.props.text ?? ''}`)
+  assert.ok(r.shown.some((w) => w.type === 'FILL_RECT' && w.props.w === 480 && w.props.h === 480), types.join(', '))
+  assert.ok(r.shown.some((w) => w.type === 'TEXT' && w.props.text === 'SparkyFitness'), types.join(', '))
+  assert.ok(r.shown.some((w) => w.type === 'BUTTON' && w.props.text === 'widget.open'), types.join(', '))
+  // onResume redesenha sem acumular: um fundo só.
+  assert.equal(r.shown.filter((w) => w.type === 'FILL_RECT' && w.props.w === 480).length, 1)
+})
+
+test('runtime estrito: nome que as tipagens não declaram lança; os usados pelas telas existem', () => {
+  const ui = zosModule('@zos/ui')
+  assert.throws(() => ui.deleteWidgets, /@zos\/ui\.deleteWidgets não existe/)
+  assert.throws(() => ui.align.MIDDLE, /hmUI\.align\.MIDDLE não existe/)
+  assert.throws(() => zosModule('@zos/display').setBrightTime, /não existe/)
+  assert.throws(() => zosModule('@zos/nada'), /não existe nas tipagens/)
+  // Constantes e funções usadas só nas duas telas que ficavam pretas: existem no runtime (não são a causa).
+  for (const v of [ui.deleteWidget, ui.align.CENTER_V, ui.align.RIGHT, ui.event.CLICK_DOWN, ui.text_style.ELLIPSIS,
+    zosModule('@zos/display').setPageBrightTime, zosModule('@zos/display').pauseDropWristScreenOff,
+    zosModule('@zos/interaction').GESTURE_RIGHT, zosModule('@zos/sensor').VIBRATOR_SCENE_DURATION_LONG]) assert.ok(v)
+  assert.throws(() => ui.createWidget(ui.widget.TEXT, { x: 0, y: 0, w: 10, h: 10, color: '#fff' }), /cor 0xRRGGBB/)
+  assert.throws(() => ui.deleteWidget({}), /não é um widget criado/)
+  assert.throws(() => zosModule('@zos/router').push({ url: 'page/nao-existe' }), /fora do app.json/)
+})
+
+// `this` real do runtime: NÃO verificado. A amostra oficial (calories/secondary-widget) chama this.getData() no
+// onResume, então o provável é this = objeto declarado (os testes acima). Aqui, o cenário alternativo.
+test('this separado do objeto declarado (cenário improvável): as páginas com BasePage ainda desenham', () => {
+  for (const [entry, params] of SCREENS.slice(0, 3)) {
+    const r = run(`${entry}.js`, { self: 'instance', params })
+    assert.equal(explain(`${entry}.js`, r), '')
+  }
+})
+
+// O zeus empacota cada entrada do relógio em CommonJS: um `export` no arquivo de entrada vira `exports.X`/`module.exports`
+// no bundle, global que o relógio não tem; a entrada lança antes de registrar a tela. Vale também para app.js,
+// app-service e legacy/ (fora do harness acima).
+test('nenhuma entrada do relógio exporta nada', () => {
+  const app = JSON.parse(readFileSync(new URL('../app.json', import.meta.url))).targets.common.module
+  const legacy = JSON.parse(readFileSync(new URL('../legacy/app.json', import.meta.url))).targets
+  const entries = ['app.js', ...app.page.pages.map((p) => `${p}.js`), ...app['secondary-widget'].widgets.map((w) => `${w.path}.js`),
+    ...app['app-service'].services.map((s) => `${s}.js`), 'legacy/app.js',
+    ...new Set(Object.values(legacy).flatMap((t) => t.module.page.pages.map((p) => `legacy/${p}.js`)))]
+  const bad = entries.filter((f) => /^\s*export\b/m.test(readFileSync(new URL(`../${f}`, import.meta.url), 'utf8')))
+  assert.deepEqual(bad, [])
+})
