@@ -4,8 +4,8 @@ export const ORAL_GOAL_DEFAULT = 2
 export const ORAL_GOAL_MIN = 0
 export const ORAL_GOAL_MAX = 3
 
-// Inteiro em 0..3; ausente, inválido ('' incluso) ou fora da faixa → padrão.
+// Inteiro em 0..3; ausente, inválido (vazio/só espaços incluso: Number(' ') é 0 = desligada) ou fora da faixa → padrão.
 export const clampOralGoal = (v) => {
-  const n = v === '' || v === null ? NaN : Math.round(Number(v))
+  const n = v == null || String(v).trim() === '' ? NaN : Math.round(Number(v))
   return n >= ORAL_GOAL_MIN && n <= ORAL_GOAL_MAX ? n : ORAL_GOAL_DEFAULT
 }
