@@ -43,6 +43,7 @@ a tabela abaixo cita o arquivo pelo nome, e plano de branch ainda não mergeada 
 | `wifi-direct-sync.md` | Prioridade de sincronização configurável no app do celular (celular primeiro [padrão], Wi-Fi primeiro, só celular, só Wi-Fi) e fim do reenvio duplicado na troca de rota | pedido do usuário | `fix/wifi-direct-sync` | implementado (pendente de validação no relógio) |
 | `sensor-permissions.md` | Permissões de distância/SpO₂/estresse no `app.json` | review do PR #26 (loja) | `fix/sensor-permissions-impl` | implementado (pendente de validação no relógio) |
 | `widget-black-screen.md` | Widget do mostrador abre só tela preta: parte fixa antes da variável, `try/catch` com o erro na tela, `onCreate` do `app.js` protegido | relato do usuário ("atalho" = widget, só tela preta) | `fix/widget-black-screen` | implementado (pendente de validação no relógio) |
+| `widget-black-screen-2.md` | Widget do mostrador segue preto após o PR #31: bisseção no aparelho (builds de diagnóstico) e correção só da causa confirmada (`onResume`, zml no `app.js`, import do widget ou pacote) | captura pela bridge no Amazfit Balance (tela 100% preta) | `fix/widget-black-screen-2` | planejado |
 | `med-reminder-alarms.md` | Lembrete de remédio robusto: falha na busca preserva alarmes, janela de 7 dias, sem alarmes fantasmas, não notifica dose já feita | relato do usuário ("parou de alertar na hora certa") | `fix/med-reminder-alarms` | implementado (pendente de validação no relógio) |
 
 ## Análise: planejado × implementado × novidades do SparkyFitness
