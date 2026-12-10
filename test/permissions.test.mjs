@@ -16,9 +16,11 @@ const jsFiles = (d) => readdirSync(join(ROOT, d), { withFileTypes: true }).flatM
   return e.name.endsWith('.js') ? [p] : []
 })
 
-// Nome importado -> @permissionCode (@zeppos/device-types 3.0.1); null = sem permissão.
-// Nome fora desta tabela falha o teste: confira os typings e acrescente aqui.
+// Módulo -> nome importado -> @permissionCode (@zeppos/device-types 3.0.1); null no nome = sem permissão.
+// Módulo null = nenhuma função do módulo tem @permissionCode (typings 3.0.1). Módulo fora da tabela falha:
+// confira os typings e acrescente aqui.
 const TABLE = {
+  '@zos/ui': null, '@zos/router': null, '@zos/display': null, '@zos/i18n': null,
   '@zos/sensor': {
     Step: 'data:user.hd.step', Calorie: 'data:user.hd.calorie', Distance: 'data:user.hd.distance',
     HeartRate: 'data:user.hd.heart_rate', BloodOxygen: 'data:user.hd.spo2', Stress: 'data:user.hd.stress',
@@ -33,30 +35,40 @@ const TABLE = {
   '@zos/storage': { localStorage: 'device:os.local_storage' },
   '@zos/alarm': { set: 'device:os.alarm', cancel: 'device:os.alarm' },
   '@zos/notification': { notify: 'device:os.notification' },
+  // bg_service: typings marcam `exit` com @permissionCode; a doc do App Service diz que execução única via alarme não precisa (NÃO verificado no relógio).
   '@zos/app-service': { exit: 'device:os.bg_service' },
 }
 
+// Qualquer forma de import (nomeado, namespace, default); `[^;'"]` impede atravessar outro import.
 const imports = jsFiles('.').flatMap((f) =>
-  [...read(f).matchAll(/import\s*\{([^}]*)\}\s*from\s*['"](@zos\/[\w-]+)['"]/g)]
-    .filter(([, , mod]) => mod in TABLE)
-    .flatMap(([, names, mod]) => names.split(',').map((n) => n.trim().split(/\s+as\s+/)[0]).filter(Boolean)
-      .map((name) => ({ f, mod, name }))))
+  [...read(f).matchAll(/import\s+([^;'"]*?)\s*from\s*['"](@zos\/[\w-]+)['"]/g)].flatMap(([, clause, mod]) => {
+    const names = /\{([^}]*)\}/.exec(clause)
+    const bare = !names || /[*]|^\s*\w+\s*,/.test(clause)
+    return [{ f, mod, bare, names: names ? names[1].split(',').map((n) => n.trim().split(/\s+as\s+/)[0]).filter(Boolean) : [] }]
+  }))
 
-const modern = ['3.0', '3.6', '4.0'].map((api) => [api, config.profiles[api].permissions])
+const modern = Object.entries(config.profiles).filter(([, p]) => p.tree === 'modern').map(([api, p]) => [api, p.permissions])
 
 test('perfis modern e app.json da raiz declaram a mesma lista', () => {
   const def = config.profiles[config.default].permissions
   assert.ok(Array.isArray(def) && def.length, `perfil padrão ${config.default} sem permissões`)
   for (const [api, perms] of modern) assert.deepEqual(perms, def, `perfil ${api}`)
+  assert.ok(modern.length >= 3, 'esperava os perfis modern 3.0, 3.6 e 4.0')
   assert.deepEqual(JSON.parse(read('app.json')).permissions, def, 'app.json da raiz (zeus dev/preview)')
+  assert.deepEqual(JSON.parse(read('legacy/app.json')).permissions, [], 'legacy (API 1.0) sem permissões')
 })
 
 test('todo import de @zos/* com permissão está declarado, e nada sobra', () => {
-  assert.ok(imports.some((i) => i.name === 'Stress'), 'não achei os imports de @zos/sensor; regex quebrou?')
+  assert.ok(imports.some((i) => i.names.includes('Stress')), 'não achei os imports de @zos/sensor; regex quebrou?')
   const needed = new Set()
-  for (const { f, mod, name } of imports) {
-    assert.ok(name in TABLE[mod], `${f}: ${name} de ${mod} fora da tabela de test/permissions.test.mjs`)
-    if (TABLE[mod][name]) needed.add(TABLE[mod][name])
+  for (const { f, mod, bare, names } of imports) {
+    assert.ok(mod in TABLE, `${f}: módulo ${mod} fora da tabela de test/permissions.test.mjs`)
+    if (!TABLE[mod]) continue
+    assert.ok(!bare, `${f}: use import nomeado de ${mod} (namespace/default escapa da checagem de permissões)`)
+    for (const name of names) {
+      assert.ok(name in TABLE[mod], `${f}: ${name} de ${mod} fora da tabela de test/permissions.test.mjs`)
+      if (TABLE[mod][name]) needed.add(TABLE[mod][name])
+    }
   }
   for (const [api, perms] of modern) {
     for (const p of needed) assert.ok(perms.includes(p), `perfil ${api}: falta ${p}`)
