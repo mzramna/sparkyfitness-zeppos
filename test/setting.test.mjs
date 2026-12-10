@@ -135,6 +135,8 @@ test('adiamento configurável no app do celular: 5/10/15/30, padrão 10 e grava 
   assert.equal(m.get('snoozeMinutes'), '15')
   select = snoozeSelect()
   assert.equal(select.value, '15')
+  select.onChange(30) // grava sempre string, mesmo se o componente devolver número
+  assert.equal(m.get('snoozeMinutes'), '30')
   // Sem campo no relógio: a página é a mesma do app no celular e só grava a preferência.
   assert.equal(findDescendants(Z.setting.build({ settingsStorage }), (n) => n.type === 'TextInput').length, 2)
 })
