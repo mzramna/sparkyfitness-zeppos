@@ -48,12 +48,19 @@ as MessageBuilder in the Page."
 
 ## Fatos confirmados (fonte)
 
-> NÃO verificado nesta revisão: que `getApp()._options.globalData` do widget seja o mesmo objeto
-> `this.globalData` do App no runtime real (inferido de `zml-page.js` e do modelo do zeus); o
-> `AppWidget` do modelo envolver o `onResume` em `try/catch` e `os2.0/app/calories` ler
-> `getApp()._options.globalData` no topo do módulo (o caminho do template do zeus-cli não está no
-> repo); o texto do guia está citado sem trecho exato. O teste de integração `app.js` -> widget
-> só prova a consistência dos dois lados no fake.
+> **Confirmado (fonte):** o guia lista "Communicating through the global app object" entre os meios
+> de comunicação widget ↔ páginas, recomenda "add `try catch` statements to the life cycle of
+> Widget and Shortcut cards" e diz "the Widget and Shortcut cards cannot display some real-time data
+> through Bluetooth connection [...] initialize the BLE-related connection such as MessageBuilder in
+> Page"; a tipagem (`@zeppos/device-types`, `declare function getApp`) mostra `this.globalData` no
+> `onCreate` e `getApp()._options.globalData` como o mesmo dado; o próprio zml depende disso (o
+> mixin do app grava `this.globalData.messaging` e o `BasePage` lê `getApp()._options.globalData`).
+>
+> NÃO verificado: que isso valha **no runtime do widget** (o guia não cita `getApp` nem
+> `globalData`); o `AppWidget` do modelo envolver o `onResume` em `try/catch` e
+> `os2.0/app/calories` ler `getApp()._options.globalData` no topo do módulo (o caminho do template
+> do zeus-cli não está no repo). O teste de integração `app.js` -> widget só prova a consistência
+> dos dois lados no fake. Se `getApp()` lançar no widget, o erro vira a linha `app: <erro>`.
 
 | Fato | Fonte |
 |---|---|
@@ -100,7 +107,8 @@ as MessageBuilder in the Page."
   normalmente** (o cache do dia não depende do BLE) e acrescenta uma linha `app: <erro>`
   (ELLIPSIS, y=58, dentro do círculo de 480) sem sobrepor o anel; `fail()` só é usado quando o
   `body` lança (com `typeof getApp === 'function'` antes, pois o fake de teste não
-  define `getApp`).
+  define `getApp`). Se o próprio `getApp()` lançar, o erro dele vira a linha `app: <erro>` e o
+  resumo continua.
 - `onResume` continua apagando e chamando `build()`: herda a proteção.
 - **Não** adicionar botão de cuidado bucal; **não** usar `applyPending` (decisões do usuário e do
   `widget-shortcut.md`).
@@ -137,8 +145,9 @@ as MessageBuilder in the Page."
 
 ## Passos
 
-1. **Teste que reproduz H2** (`test/widget.test.mjs`) — **Haiku**: `saveDay` com uma dose
-   pendente sem `scheduled_for`; hoje o `build()` lança (teste falha antes da correção).
+1. **Teste de injeção de falha (H2 teórica, não reproduz o bug relatado)** (`test/widget.test.mjs`)
+   — **Haiku**: `saveDay` com uma dose pendente sem `scheduled_for`; antes da correção o `build()`
+   lançava (teste falhava).
 2. **Parte fixa antes da variável + `try/catch` com texto do erro** (`secondary-widget/index.js`)
    — **Sonnet**: funções pequenas `frame()` (fundo/título/botão) e `fail(e)`; parte variável
    depois do `frame()`.
@@ -174,7 +183,8 @@ lança.
 - O widget aparece (Settings → Preferences → Widget → "+"; deslizar à esquerda do mostrador) e
   **não** fica preto: no mínimo título e botão vermelho "Abrir app".
 - Toque em **Abrir app** abre o dashboard.
-- Layout no círculo 480; quadrado 390 **NÃO verificado** (fora do escopo).
+- Layout no círculo 480 (`W = H = 480` fixos; o guia diz que a área de desenho é a tela do
+  aparelho, com 466 × 466 de exemplo); quadrado 390 e redondo 466 **NÃO verificados** (fora do escopo).
 - Se aparecer texto de erro: qual é (vira o próximo `fix/`).
 
 ## O que trazer do relógio
