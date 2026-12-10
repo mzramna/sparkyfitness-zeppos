@@ -38,7 +38,7 @@ zeus preview  # QR code para instalar no relógio (modo desenvolvedor)
 Passos, calorias, distância, FC, SpO₂, estresse e sono do relógio chegam ao SparkyFitness pelo Health Connect por padrão. No modo **Direto pela API**, o botão **Sincronizar** envia todos esses dados ao servidor. Guia de ativação: [docs/health-connect.md](docs/health-connect.md).
 
 ## Pendências
-- `appId` em `app.json` é provisório (gerar no Zepp Developer Console).
+- `appId` em `app.json` é provisório: o appId definitivo (console Zepp) e a troca estão em [docs/publicacao-loja.md](docs/publicacao-loja.md).
 
 - Não testado em dispositivo/simulador nem contra uma instância real.
 
