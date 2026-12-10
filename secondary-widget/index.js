@@ -47,11 +47,11 @@ function frame() {
 }
 
 // Erro na parte variável (ou no App): mantém a parte fixa e mostra o texto. Sem laço se o próprio fallback falhar.
-function fail(e, prefix = '') {
+function fail(e) {
   try {
     clear()
     frame()
-    text({ x: 70, y: 150, w: 340, h: 120, text: prefix + msg(e), color: theme.over, text_style: hmUI.text_style.WRAP })
+    text({ x: 70, y: 150, w: 340, h: 120, text: msg(e), color: theme.over, text_style: hmUI.text_style.WRAP })
   } catch (_) { /* nada mais a fazer */ }
 }
 
@@ -89,8 +89,9 @@ SecondaryWidget({
       frame()
       const app = typeof getApp === 'function' ? getApp() : null
       const boot = app && app._options && app._options.globalData && app._options.globalData.bootError
-      if (boot) return fail(boot, 'app: ')
       body(summarize(loadDay(todayStr())))
+      // O cache do dia não depende do BLE: os dados aparecem mesmo com o App em erro; o erro vai numa linha discreta no topo.
+      if (boot) text({ x: 110, y: 58, w: 260, h: 24, text: 'app: ' + msg(boot), text_size: 18, color: theme.over, text_style: hmUI.text_style.ELLIPSIS })
     } catch (e) { fail(e) }
   },
   // Sai do foco e volta: os números podem ter mudado no app enquanto isso.

@@ -156,8 +156,8 @@ test('convite para sincronizar (sem dia) cabe no círculo 480', async () => {
   assert.ok(insideCircle(box.props), JSON.stringify(box.props))
 })
 
-// Regressão da tela preta (H2): dose pendente sem scheduled_for fazia summarize lançar antes de qualquer desenho.
-test('dose sem scheduled_for não derruba o build: título e botão aparecem', async () => {
+// Injeção de falha (H2, teórica: o app nunca grava dose sem scheduled_for; só cache corrompido/antigo): summarize lança antes do desenho.
+test('exceção em summarize (dose sem scheduled_for) não derruba o build: título e botão aparecem', async () => {
   const D = fixture()
   D.doses.push({ medication_id: 'm9', label: 'Sem hora', done: false })
   const { Z } = await open(D)
@@ -170,8 +170,9 @@ const bad = (D) => { D.doses.push({ medication_id: 'm9', label: 'x', done: false
 
 test('erro no build mostra o texto do erro além de título e botão, e o botão abre o app', async () => {
   const { Z } = await open(bad(fixture()))
-  const t = texts(Z)
-  assert.ok(t.some((x) => /localeCompare|undefined/.test(x)), t.join(' | '))
+  const err = Z.widgets.find((x) => x.type === 'TEXT' && x.props.color === theme.over)
+  assert.ok(err, 'texto de erro existe')
+  assert.match(err.props.text, /localeCompare/)
   tap(Z, 'widget.open')
   assert.deepEqual(pushes(Z), [{ url: 'page/index' }])
 })
@@ -202,13 +203,18 @@ test('globalData.bootError do app aparece como "app: ..." no widget', async () =
     const { Z } = await open(fixture())
     assert.ok(texts(Z).includes('app: ble quebrou'), texts(Z).join(' | '))
     assert.ok(texts(Z).includes('widget.open'))
+    assert.ok(texts(Z).includes('800'), 'resumo continua na tela')
+    const line = Z.widgets.find((w) => w.type === 'TEXT' && w.props.text === 'app: ble quebrou')
+    assert.ok(insideCircle(line.props), JSON.stringify(line.props))
   } finally { delete globalThis.getApp }
 })
 
 test('se até o fallback falhar, o build não lança', async () => {
   const { Z, w } = await open()
-  Z.ui.createWidget = () => { throw new Error('tudo falha') }
+  let n = 0
+  Z.ui.createWidget = () => { n++; throw new Error('tudo falha') }
   assert.doesNotThrow(() => w.build())
+  assert.equal(n, 2, 'frame no try + frame no fail, sem laço')
 })
 
 test('texto do erro cabe no círculo 480', async () => {
@@ -216,4 +222,5 @@ test('texto do erro cabe no círculo 480', async () => {
   const box = Z.widgets.find((x) => x.type === 'TEXT' && x.props.color === theme.over)
   assert.ok(box, 'texto de erro existe')
   assert.ok(insideCircle(box.props), JSON.stringify(box.props))
+  assert.ok(insideCircle(Z.widgets.find((x) => x.type === 'BUTTON').props), 'botão cabe no círculo')
 })
