@@ -10,11 +10,12 @@ mesmos `.po`), formatos (decimal, data, 12/24 h) e testes que impedem texto novo
 
 ## Estado
 - [x] Plano escrito (Opus).
-- [ ] Respostas do usuário às Dúvidas (idiomas extras, seletor × sistema, 12/24 h e unidades, ordem de merge com cuidado bucal).
-- [ ] Passos 1–9 do plano.
+- [x] Decisões do usuário: só pt-BR/en-US (estrutura pronta), idioma do sistema, decimal por idioma + 24 h + conversão kg/lb e ml/oz (passo 10 isolado), cuidado bucal entra primeiro.
+- [ ] Passos 1–10 do plano (4 cancelado).
 - [ ] Code review (Opus), CI verde, remover este handoff.
 
 ## Pendências e riscos
+- NÃO VERIFICADO: nomes dos campos de unidade de peso/água em `/api/user-preferences` e se o servidor aceita peso com 2 casas (passo 10).
 - NÃO VERIFICADO: fallback do `getText` para chave ausente num `.po` existente; de onde o app de configurações tira o idioma; se o build legacy lê `page/i18n` via `gettext` de `'i18n'`.
 - Provável bug atual: `legacy/lib/i18n.js` compara `HmUtils.getLanguage()` (número na API 1.0) com `'pt-BR'` → legacy sempre em pt-BR.
-- Conflito com branches de cuidado bucal: prefixos próprios (`err.*`, `fmt.*`, `set.*`), não tocar `oral.*`, `page/oral-care.js` só no passo 7 após rebase.
+- Conflito com branches de cuidado bucal: prefixos próprios (`err.*`, `fmt.*`, `set.*`), não tocar `oral.*`, `page/oral-care.js` só no passo 7, depois que as branches de cuidado bucal (descarte e histórico) entrarem e esta rebasear em `origin/main`.
