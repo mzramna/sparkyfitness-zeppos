@@ -270,7 +270,8 @@ Page({
     replace({ url: 'page/index' })
   },
   releaseSave() {
-    if (this.screen !== 'extras') return
+    // só salva se o toque começou no Salvar (o hold só é armado pelo CLICK_DOWN dele); o dedo do Pausar não conta
+    if (this.screen !== 'extras' || !this.hold) return
     this.holdCancel()
     this.save()
   },

@@ -58,7 +58,7 @@ Pedido: **segurar o Salvar 3 s** → pedir confirmação → descartar a sessão
 
 - O Salvar vira `FILL_RECT` + `TEXT` (mesmo padrão do Pausar): `CLICK_DOWN` → `holdStart(() => this.askDiscard())`; `CLICK_UP` → `releaseSave()`.
 - `holdStart(action)` passa a receber a ação: `setTimeout(() => { this.hold = null; action() }, HOLD_MS)`. O timer chama `holdStart(() => { if (this.running && this.screen === 'timer') this.stop() })`.
-- `releaseSave()`: `if (this.screen !== 'extras') return; this.holdCancel(); this.save()`. Toque curto (DOWN + UP antes de 3 s) salva; UP sem DOWN também salva (é o que `tap()` dos testes faz).
+- `releaseSave()`: `if (this.screen !== 'extras' || !this.hold) return; this.holdCancel(); this.save()`. Toque curto (DOWN + UP antes de 3 s) salva; UP sem DOWN **não** salva (o `hold` só é armado pelo `CLICK_DOWN` do Salvar), para o dedo que segurou o Pausar 3 s e solta sobre o Salvar recém-desenhado não gravar na hora.
 - `askDiscard()`: `if (this.screen !== 'extras') return; this.screen = 'confirm'; this.render()`. O `CLICK_UP` que chega depois cai em `releaseSave()` com `screen === 'confirm'` e não faz nada.
 - Tela `confirm`: texto `oral.discardAsk` (y ≈ 110) e dois `BUTTON` **acima** da área do Salvar, para o dedo que solta depois dos 3 s não acertar nenhum deles: **Voltar** (`oral.back`, `x 60, y 200, w 150, h 80`, `theme.card`) e **Descartar** (`oral.discardYes`, `x 270, y 200, w 150, h 80`, `theme.danger`). Cantos: (60, 200) e (420, 280) ficam a ≤ 185 do centro.
 - Voltar: `this.screen = 'extras'; this.render()` (marcações e `pending` intactos).
@@ -140,6 +140,7 @@ Ajustes em testes existentes (o comportamento mudou de propósito):
 
 - [ ] O `FILL_RECT`+`TEXT` do Salvar recebe `CLICK_DOWN`/`CLICK_UP` (mesmo mecanismo do Pausar).
 - [ ] Toque curto no Salvar salva sem atraso perceptível; o cartão do painel conta +1.
+- [ ] Segurar o Pausar 3 s e soltar o dedo: continua nos complementos, sem salvar.
 - [ ] Segurar 3 s abre a confirmação; soltar o dedo depois **não** aciona Voltar nem Descartar.
 - [ ] Descartar: vibra, aviso "Escovação descartada", painel com a contagem anterior e o contador do Sincronizar igual ao de antes.
 - [ ] Voltar na confirmação preserva as marcações.
