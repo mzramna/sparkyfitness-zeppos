@@ -67,14 +67,15 @@ Reaproveita `THEME` e `styles` do arquivo; não adiciona cores novas.
   1. **Rótulo**: `Text({ style: styles.fieldLabel, bold: true }, nome)`, com
      `fieldLabel = { color: THEME.textPrimary (#f8fafc), fontSize: '13px', fontWeight: '600' }`.
   2. **Controle**: `TextInput` com `style: styles.input` (largura 100%, `#0f172a`, borda `#334155`,
-     raio 10 px), sem `label`; ou `Select` só com `options`, `value`, `onChange` (e `title` = nome do
-     campo), sem `label` nem `subStyle`. A largura `style: { width: '100%' }` entrou de antemão (commit 1f25315),
+     raio 10 px), sem `label`; ou `Select` só com `options`, `value`, `onChange`, **sem `title`** (repetia o
+     rótulo em preto dentro da caixa; o espaço dele vira `gap: 16px` no grupo do Select), sem `label` nem `subStyle`. A largura `style: { width: '100%' }` entrou de antemão (commit 1f25315),
      depois que a rodada A mostrou o Select mais estreito (passo 4); `style` no Select é **NÃO
      verificado** na doc, e a captura B decide se ela fica.
   3. **Atual** (só nos Selects): `Text({ style: styles.fieldHint }, 'Atual: ' + nomeDaOpção)`,
      `#94a3b8`, 11 px. Garante que o valor salvo fica visível mesmo se o componente não o mostrar, e
      serve de diagnóstico do item "Wi-Fi primeiro".
   4. **Ajuda** (`styles.fieldHint`) quando já existe.
+  5. **Nomes das opções** com no máximo 30 caracteres (o popup cortava): rota de sync = "Celular, depois Wi-Fi (padrão)", "Wi-Fi, depois celular", "Só celular", "Só Wi-Fi do relógio"; a explicação da reserva fica no texto do cartão.
 - Larguras: todos os controles ficam dentro do mesmo `fieldGroup` 100%. Se no celular o Select
   continuar mais estreito que o TextInput, o passo 2 testa `style: { width: '100%' }` **só** com
   largura (sem altura nem padding) e fica com o que a captura aprovar.
