@@ -31,12 +31,18 @@ const FAKE = {
     const FMT = {}
     for (const m of readFileSync(${JSON.stringify(fileURLToPath(new URL('../page/i18n/pt-BR.po', import.meta.url)))}, 'utf8').matchAll(/^msgid "(fmt\\.[^"]*)"\\nmsgstr "(.*)"$/gm)) FMT[m[1]] = m[2]
     export const getText = (k) => FMT[k] ?? k`,
+  // gettext do celular: setting/i18n/<Z.lang ou pt-BR>.po real; chave desconhecida volta como veio.
+  'i18n': `import { readFileSync } from 'node:fs'
+    const cache = {}
+    const table = (l) => cache[l] ??= Object.fromEntries([...readFileSync(${JSON.stringify(fileURLToPath(new URL('../setting/i18n/', import.meta.url)))} + l + '.po', 'utf8').matchAll(/^msgid "(.*)"\\nmsgstr "(.*)"$/gm)].map((m) => [m[1], m[2].replace(/\\\\"/g, '"')]))
+    export const gettext = (k) => table(Z.lang || 'pt-BR')[k] ?? k`,
   '@zeppos/zml/base-page': 'export const BasePage = (o) => o',
   '@zeppos/zml/base-app': 'export const BaseApp = (o) => ({ ...o, onCreate(...a) { if (Z.mixinThrows) throw new Error(Z.mixinThrows); return o.onCreate.apply(this, a) } })',
   '@zeppos/zml/base-side': 'export const BaseSideService = (o) => o; export const settingsLib = { getItem: (k) => Z.settings.getItem(k), setItem: (k, v) => Z.settings.setItem(k, v) }'
 }
 
 export async function resolve(spec, ctx, next) {
+  if (spec === 'i18n') return { url: 'zos-fake:i18n', shortCircuit: true } // gettext do app de configurações (celular)
   const [parent, query = ''] = (ctx.parentURL ?? '').split('?')
   const params = new URLSearchParams(query)
   if (/^@(zos|zeppos\/zml)\//.test(spec)) return { url: `zos-fake:${spec}`, shortCircuit: true }

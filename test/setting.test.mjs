@@ -370,3 +370,14 @@ test('sem caminho de repositório: nenhum texto mostrado ao usuário cita docs/ 
     }
   }
 })
+
+test('configurações seguem o idioma do app (en-US) com os mesmos campos', async () => {
+  const Z = reset()
+  Z.lang = 'en-US'
+  await load('setting/index.js')
+  const root = Z.setting.build({ settingsStorage: { getItem: () => undefined, setItem() {} } })
+  const all = texts(root)
+  assert.ok(all.includes('Server & Authentication'), all.join(' | '))
+  assert.ok(all.includes('Current: Phone, then Wi-Fi (default)'))
+  assert.ok(!all.some((x) => /Servidor|Atual/.test(x)))
+})

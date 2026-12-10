@@ -161,10 +161,13 @@ const ALLOW = {
   'app: ': 'prefixo de depuração do widget (erro de boot), não é texto de interface',
   'Bearer ': 'cabeçalho HTTP Authorization',
   ': HTTP ': 'mensagem técnica do servidor (HTTP 500 - ...) repassada como veio',
+  '⚡ SparkyFitness': 'marca do produto',
+  '1px solid ': 'valor CSS', '4px solid ': 'valor CSS', 'rgba(56, 189, 248, 0.15)': 'valor CSS',
+  '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif': 'lista de fontes CSS',
   'HTTP ': 'mensagem técnica do servidor (HTTP 500 - ...) repassada como veio'
 }
 // Pastas ainda fora da varredura: esvaziadas pelos passos seguintes do plano (configurações do celular e legacy).
-const PENDING_DIRS = ['setting', 'legacy/page', 'legacy/utils', 'legacy/app-side', 'legacy/setting', 'legacy/lib']
+const PENDING_DIRS = ['legacy/page', 'legacy/utils', 'legacy/app-side', 'legacy/setting', 'legacy/lib']
 const SCAN_DIRS = ['page', 'secondary-widget', 'app-service', 'app-side', 'utils', 'setting', 'legacy/page', 'legacy/utils', 'legacy/app-side', 'legacy/setting', 'legacy/lib']
   .filter((d) => !PENDING_DIRS.includes(d))
 const visibleText = (l) => /[A-Za-zÀ-ÿ]{3,}/.test(l.text) && (/\s/.test(l.text) || /[À-ÿ]/.test(l.text)) && !/^[a-z]+\.[\w.]+$/.test(l.text)
@@ -184,3 +187,26 @@ test('o detector de texto fixo pega português acentuado e frases, e ignora chav
   const hits = literals(src).filter(visibleText).map((l) => l.text)
   assert.deepEqual(hits, ['sem rede', 'valor ', ' enviado', 'ação']) // 'Cancelar' (palavra solta sem acento) não é detectável: limite conhecido
 })
+
+// ---- configurações do celular: gettext('set.*') contra setting/i18n/*.po ----
+const SET_LANGS = readdirSync(join(ROOT, 'setting/i18n')).filter((f) => f.endsWith('.po')).map((f) => f.slice(0, -3)).sort()
+const setKeys = (dir) => new Set(jsFilesAll(dir).flatMap((f) => [...read(f).matchAll(/gettext\('([^']+)'\)/g)].map((m) => m[1])))
+const setPo = (l) => [...read(`setting/i18n/${l}.po`).matchAll(/^msgid "(.*)"\nmsgstr "(.*)"$/gm)].map((m) => ({ id: m[1], str: m[2] }))
+
+test('setting/i18n tem os mesmos idiomas de page/i18n', () => {
+  assert.deepEqual(SET_LANGS, LANGS)
+})
+
+for (const l of SET_LANGS) {
+  test(`setting ${l}: toda chave gettext(...) existe, nenhuma sobra e há tradução`, () => {
+    const used = setKeys('setting'), have = setPo(l)
+    const ids = have.map((e) => e.id)
+    assert.equal(new Set(ids).size, ids.length, 'msgid duplicado')
+    assert.deepEqual([...used].filter((k) => !ids.includes(k)).sort(), [], 'chave usada sem tradução')
+    assert.deepEqual(ids.filter((k) => !used.has(k)).sort(), [], 'chave sobrando')
+    assert.deepEqual(have.filter((e) => !e.str.trim()).map((e) => e.id), [], 'msgstr vazio')
+    const ph = (x) => [...x.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(',')
+    const base = Object.fromEntries(setPo(DEFAULT).map((e) => [e.id, ph(e.str)]))
+    assert.deepEqual(have.filter((e) => ph(e.str) !== base[e.id]).map((e) => e.id), [], 'placeholders diferentes do pt-BR')
+  })
+}
