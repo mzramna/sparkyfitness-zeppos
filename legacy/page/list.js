@@ -1,7 +1,7 @@
 import { t } from '../lib/i18n'
 import { loadToday, saveToday, push, addWater, addWeight } from '../utils/queue'
 import { markReminderDone } from '../utils/reminders'
-import { hhmm } from '../utils/time'
+import { doseText } from '../utils/time'
 import { theme } from '../utils/theme'
 
 const go = (key, extra) => () =>
@@ -59,7 +59,7 @@ const SCREENS = {
     icon: 'icons/medkit-outline.png',
     rows: (T) => [
       ...(T.doses || []).map((d) => ({
-        text: `${d.done ? '✓ ' : ''}${hhmm(d.scheduled_for)} ${d.label}`,
+        text: `${d.done ? '✓ ' : ''}${doseText(d.scheduled_for, d.label)}`,
         color: d.done ? theme.muted : theme.text,
         pick: d.done ? undefined : go('dose', { dose: d })
       })),

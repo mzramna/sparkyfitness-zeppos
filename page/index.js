@@ -9,7 +9,7 @@ import { clampSyncRoute, routeOrder, runSync } from '../utils/sync-route'
 import { theme, datePill } from '../utils/theme'
 import { collectHealth } from '../utils/sensors'
 import { scheduleReminders } from '../utils/reminders'
-import { hhmm, dayLabel } from '../utils/time'
+import { doseText, dayLabel } from '../utils/time'
 
 const MACROS = ['protein', 'carbs', 'fat', 'fiber']
 
@@ -110,7 +110,7 @@ Page(BasePage({
       const go = (key) => () => navigate({ url: 'page/list', params: JSON.stringify({ key }) })
       // Ícones e cores como no app Android (Icon.tsx); ciclo usa folha, não gota, como no app.
       const cards = [
-        [`${t('dash.meds')}: ${next ? `${hhmm(next.scheduled_for)} ${next.label}` : t('dash.noDoses')}`, 'icons/medkit-outline.png', go('meds')],
+        [`${t('dash.meds')}: ${next ? doseText(next.scheduled_for, next.label) : t('dash.noDoses')}`, 'icons/medkit-outline.png', go('meds')],
         [`${t('dash.weight')}: ${T.weight && T.weight.value != null ? `${T.weight.value} kg` : '-'}`, 'icons/medkit-outline.png', go('weight')],
         [`${t('dash.cycle')}: ${T.cycle ? `${T.cycle.phase} ${T.cycle.cycleDay}` : '-'}`, 'icons/leaf-outline.png', go('cycle')],
         // Somente leitura: a glicemia é medida pelo CGM, não digitada no relógio.

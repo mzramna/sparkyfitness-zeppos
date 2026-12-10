@@ -4,7 +4,7 @@ import { showToast } from '@zos/interaction'
 import { getText as t } from '@zos/i18n'
 import { BasePage } from '@zeppos/zml/base-page'
 import { loadDay, loadCatalog, push, addWater, addWeight, markDone, selectedDate, dayRelation } from '../utils/queue'
-import { hhmm, dayLabel } from '../utils/time'
+import { doseText, dayLabel } from '../utils/time'
 import { theme, datePill } from '../utils/theme'
 const go = (key, extra) => () => navigate({ url: 'page/list', params: JSON.stringify({ key, ...extra }) })
 const dose = (d) => (d.dose_amount ? `${d.dose_amount}${d.dose_unit || ''}` : '')
@@ -29,7 +29,7 @@ const SCREENS = {
     rows: (D, C, p) => C.containers.flatMap((c) => [1, -1].map((ch) => (
       { text: `${ch > 0 ? '+' : '−'} ${c.name} ${c.volume}${c.unit}`, pick: () => addWater(c, ch, p.sel) }))) },
   meds: { icon: 'icons/medkit-outline.png', rows: (D, C, p) => [
-    ...D.doses.map((d) => ({ text: `${d.done ? '✓ ' : ''}${hhmm(d.scheduled_for)} ${d.label}`,
+    ...D.doses.map((d) => ({ text: `${d.done ? '✓ ' : ''}${doseText(d.scheduled_for, d.label)}`,
       color: d.done ? theme.muted : theme.text, pick: d.done ? undefined : go('dose', { dose: d }) })),
     ...(C.medications.length ? [{ text: t('list.prn'), color: theme.muted }] : []),
     ...C.medications.map((m) => ({ text: `${m.name} ${dose(m)}`.trim(),

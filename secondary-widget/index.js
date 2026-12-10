@@ -5,7 +5,7 @@ import { push } from '@zos/router'
 import { getText as t } from '@zos/i18n'
 import { loadDay, todayStr } from '../utils/queue'
 import { theme } from '../utils/theme'
-import { hhmm } from '../utils/time'
+import { doseText } from '../utils/time'
 
 const W = 480, H = 480
 
@@ -24,7 +24,7 @@ function summarize(day) {
     burned: cal.burned || 0,
     water,
     waterPct: Math.min(1, (water.ml || 0) / (water.goal_ml || 1)),
-    dose: next ? `${t('dash.meds')}: ${hhmm(next.scheduled_for)} ${next.label}` : `${t('dash.meds')}: ${t('dash.noDoses')}`
+    dose: next ? `${t('dash.meds')}: ${doseText(next.scheduled_for, next.label)}` : `${t('dash.meds')}: ${t('dash.noDoses')}`
   }
 }
 
