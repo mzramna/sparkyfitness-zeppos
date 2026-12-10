@@ -2,11 +2,13 @@
 // (or ZEPP_API=<level>) picks one; `--api all` builds every profile.
 
 const MODERN_PERMISSIONS = [
-  "data:os.device.info",
   "device:os.local_storage",
   "data:user.hd.step",
   "data:user.hd.calorie",
+  "data:user.hd.distance",
   "data:user.hd.heart_rate",
+  "data:user.hd.spo2",
+  "data:user.hd.stress",
   "data:user.hd.sleep",
   "device:os.alarm",
   "device:os.notification",

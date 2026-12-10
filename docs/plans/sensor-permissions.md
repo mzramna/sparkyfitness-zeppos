@@ -1,6 +1,6 @@
 # Plano: permissões dos sensores
 
-Status: planejado · Branch: `fix/sensor-permissions` · Origem: review do PR #26 (publicação na loja Zepp)
+Status: implementado (pendente de validação no relógio) · Branch: `fix/sensor-permissions-impl` (o PR #28 mesclou só este plano) · Origem: review do PR #26 (publicação na loja Zepp)
 
 Branch `fix/` em vez de `feat/<slug>`: este plano assume a exceção, pois é correção e não feature.
 
@@ -18,6 +18,12 @@ Fora do escopo: `debug: false` do legacy e appId (usuário tratará depois).
    que entram no bundle) referencia `require("@zos/device").getDeviceInfo`, mas só lê a
    propriedade e descarta o valor (conferido: nunca é chamada), então a remoção deve ser segura;
    a conferência no relógio continua necessária.
+
+## Decisões do usuário
+
+- `debug: false` no `legacy/app.json` e `appId` ficam fora deste PR (o usuário trata depois).
+- Um plano só: este arquivo. O `docs/plans/sensor-permissions-impl.md` citado na tarefa não
+  existe na `main`; a implementação foi registrada aqui, sem plano duplicado.
 
 ## Contrato (sensor → permissão)
 
@@ -72,6 +78,10 @@ const MODERN_PERMISSIONS = [
      como `VIBRATOR_SCENE_*`) falha o teste, para forçar atualizar a tabela;
    - o mesmo para `@zos/alarm`, `@zos/notification`, `@zos/app-service`, `@zos/storage`;
    - nenhuma permissão declarada sem import correspondente (pega o `data:os.device.info`).
+   - Como ficou: a tabela do teste mapeia **nome importado → permissão** por módulo
+     (`@zos/sensor`, `@zos/device`, `@zos/interaction`, `@zos/storage`, `@zos/alarm`,
+     `@zos/notification`, `@zos/app-service`); `@zos/display` não tem `@permissionCode` e fica
+     fora. `exit` de `@zos/app-service` tem `device:os.bg_service` nos typings (l.1011).
 3. Rodar `npm test` e `node scripts/build.js --api all --verify`; conferir as permissões nos
    `build/api-*/app.json`.
 4. `docs/plans/README.md`: status → implementado.
@@ -92,6 +102,18 @@ const MODERN_PERMISSIONS = [
   referencia `getDeviceInfo`; se o app não abrir sem a permissão, ela volta).
 - Instalar em um modelo sem sensor de SpO₂ ou estresse com a permissão declarada: o app instala
   e os outros sensores continuam lendo.
+
+## Conferido na implementação
+
+- Typings 3.0.1: `Distance` l.6272, `BloodOxygen` l.6499, `Stress` l.6616, `getDeviceInfo` l.2305
+  (`data:os.device.info`). Nenhum `@zos/device` no modern (grep sem `legacy/ test/ build/`).
+- docs.zepp.com v3+: `Stress` e `BloodOxygen` dão `data:user.hd.stress` / `data:user.hd.spo2`,
+  "Start from API_LEVEL 2.0"; o guia de permissões diz que o controle chegou no Zepp OS 2.0.
+- docs 1.0: `app.json` só tem o exemplo `"permissions": []`; a página de `hmSensor` `DISTANCE`
+  não cita permissão. O legacy usa `STEP`, `CALORIE`, `DISTANCE`, `HEART`, `VIBRATE` e continua
+  com `[]`.
+- `npm test` (226 testes) e `node scripts/build.js --api all --verify` verdes; `build/api-3.0`,
+  `3.6` e `4.0` saem com as 11 permissões; `build/api-1.0` com `[]`.
 
 ## Não verificado
 
