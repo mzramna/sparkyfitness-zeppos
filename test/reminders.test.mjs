@@ -119,6 +119,21 @@ test('cobertura: med_reminder percorre os ramos numa instância', async () => {
   assert.equal(Z.calls.filter((c) => c[0] === 'exit').length, 6)
 })
 
+test('serviço: dose já feita no cache do dia não notifica; sem cache continua notificando', async () => {
+  const Z = reset()
+  await load('app-service/med_reminder.js')
+  const d = dose()
+  Z.service.onInit(JSON.stringify(d))
+  assert.equal(Z.notified.length, 1)
+  Z.storage.setItem('days', JSON.stringify({ '2026-10-24': { date: '2026-10-24', doses: [{ ...d, done: true }] } }))
+  Z.service.onInit(JSON.stringify(d))
+  assert.equal(Z.notified.length, 1)
+  assert.equal(Z.calls.at(-1)[0], 'exit')
+  Z.storage.setItem('days', JSON.stringify({ '2026-10-24': { date: '2026-10-24', doses: [{ ...d, done: false }] } }))
+  Z.service.onInit(JSON.stringify(d))
+  assert.equal(Z.notified.length, 2)
+})
+
 test('snoozeReminder cria alarme novo e o sync seguinte o cancela', async () => {
   const Z = reset()
   Z.storage.setItem('alarms', JSON.stringify([7]))
