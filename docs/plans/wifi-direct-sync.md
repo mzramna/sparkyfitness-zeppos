@@ -31,6 +31,7 @@ Branch: `fix/wifi-direct-sync` · Status: **implementado (pendente de validaçã
   - `3` "side service is not running".
   - `4` "request id=… timeout in …ms": o pedido já saiu e a resposta não chegou no prazo (`timeout`, hoje 60 s).
 - **Decisão**: não criamos timeout curto próprio. Os códigos 1/2/3 já detectam "celular indisponível" em ≤5 s, **antes** de enviar a fila, e acionam a reserva. O código 4 **não** aciona a reserva: o `app-side` pode estar no meio do envio e o relógio não sabe o que foi gravado. Assim o sync BLE lento e legítimo continua com os 60 s.
+- Reconfirmado no review em `node_modules/@zeppos/zml/dist/zml-app.js` (o bundle que `@zeppos/zml/base-app` usa; mesmas classes do arquivo acima): `request()` checa o Bluetooth (código 2), espera o handshake (código 1 ou 2) e checa de novo Bluetooth e porta do `app-side` (código 3) **antes** de enviar os dados. A queda do Bluetooth com o pedido já enviado só rejeita o handshake; o pedido em voo termina como código 4. Só essas quatro rejeições têm `code`.
 - A ordem exata handshake → envio foi lida no código minificado. NÃO VERIFICADO em hardware; confirmar no relógio.
 
 **(b) Erro do celular × erro do servidor.**

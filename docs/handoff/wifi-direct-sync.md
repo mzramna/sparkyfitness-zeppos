@@ -25,7 +25,7 @@ Este arquivo sai no último commit do PR.
 - **NÃO VERIFICADO**: não há confirmação de que `globalThis.fetch` exista no Device App. A docs.zepp.com só documenta `fetch` no Side Service.
   - Sem `fetch`, `wifi-first` age como `phone-first`.
   - Sem `fetch`, `wifi-only` mostra o erro "indisponível neste modelo".
-- A classificação dos erros da ZML (códigos 1/2/3 = celular indisponível, 4 = timeout) foi lida no código minificado da ZML 0.0.27. Falta confirmar no relógio.
+- A classificação dos erros da ZML (códigos 1/2/3 = celular indisponível, 4 = timeout) foi lida no código minificado da ZML 0.0.27 e reconfirmada no review em `dist/zml-app.js` (1/2/3 saem antes do envio). Falta confirmar no relógio.
 - Legacy (API 1.0) continua só com o celular. O seletor não entra em `legacy/setting`.
 
 ## Só no relógio (vai para o checklist do PR)
