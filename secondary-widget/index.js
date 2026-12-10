@@ -28,52 +28,77 @@ export function summarize(day) {
   }
 }
 
+const msg = (e) => String((e && e.message) || e).slice(0, 80)
+
+// Helpers de módulo (não métodos do SecondaryWidget): NÃO verificado se o runtime expõe métodos próprios em `this`.
+let widgets = []
+const add = (type, p) => { const w = hmUI.createWidget(type, p); widgets.push(w); return w }
+const text = (p) => add(hmUI.widget.TEXT, { color: theme.text, text_size: 22, align_h: hmUI.align.CENTER_H, ...p })
+const clear = () => { widgets.forEach((w) => hmUI.deleteWidget(w)); widgets = [] }
+
+// Parte fixa: desenhada antes de qualquer leitura de dados, para o widget nunca ficar todo preto.
+function frame() {
+  add(hmUI.widget.FILL_RECT, { x: 0, y: 0, w: W, h: H, color: theme.bg })
+  text({ x: 0, y: 26, w: W, h: 28, text: 'SparkyFitness', text_size: 20, color: theme.muted })
+  // O botão existe em todos os estados: é a saída para registrar/consultar no app.
+  add(hmUI.widget.BUTTON, { x: 130, y: 392, w: 220, h: 44, radius: 22, text: t('widget.open'),
+    text_size: 22, color: theme.text, normal_color: theme.brand, press_color: theme.over,
+    click_func: () => push({ url: 'page/index' }) })
+}
+
+// Erro na parte variável (ou no App): mantém a parte fixa e mostra o texto. Sem laço se o próprio fallback falhar.
+function fail(e, prefix = '') {
+  try {
+    clear()
+    frame()
+    text({ x: 70, y: 150, w: 340, h: 120, text: prefix + msg(e), color: theme.over, text_style: hmUI.text_style.WRAP })
+  } catch (_) { /* nada mais a fazer */ }
+}
+
+// Parte variável: depende do cache do dia.
+function body(s) {
+  if (!s) {
+    add(hmUI.widget.IMG, { x: 190, y: 160, src: 'logo.png' })
+    text({ x: 40, y: 260, w: 400, h: 96, text: t('dash.syncToDownload'), color: theme.muted, text_style: hmUI.text_style.WRAP })
+    return
+  }
+
+  // Anel de calorias, como no dashboard: gasto/consumo sobre a meta.
+  add(hmUI.widget.ARC, { x: 150, y: 80, w: 180, h: 180, start_angle: -90, end_angle: 270, line_width: 16, color: theme.track })
+  add(hmUI.widget.ARC_PROGRESS, { x: 150, y: 80, w: 180, h: 180, start_angle: -90, end_angle: 270, line_width: 16,
+    level: s.pct, color: s.over ? theme.over : theme.calories })
+  text({ x: 150, y: 134, w: 180, h: 56, text: String(s.remaining), text_size: 44, color: s.over ? theme.over : theme.text })
+  text({ x: 150, y: 190, w: 180, h: 26, text: t(s.over ? 'dash.over' : 'dash.remaining'), text_size: 20, color: theme.muted })
+  text({ x: 40, y: 268, w: 190, h: 28, text: `${t('dash.eaten')} ${s.eaten}` })
+  text({ x: 250, y: 268, w: 190, h: 28, text: `${t('dash.burned')} ${s.burned}` })
+
+  add(hmUI.widget.IMG, { x: 62, y: 306, src: 'icons/water.png' })
+  text({ x: 104, y: 308, w: 314, h: 28, text: `${s.water.ml}/${s.water.goal_ml} ml`, color: theme.water })
+  add(hmUI.widget.FILL_RECT, { x: 70, y: 340, w: 340, h: 8, radius: 4, color: theme.track })
+  add(hmUI.widget.FILL_RECT, { x: 70, y: 340, w: Math.round(340 * s.waterPct), h: 8, radius: 4, color: theme.water })
+
+  // Uma linha com reticências pela largura real (ELLIPSIS existe em @zos/ui): a corda do círculo é curta aqui.
+  text({ x: 70, y: 352, w: 340, h: 28, text: s.dose, text_style: hmUI.text_style.ELLIPSIS })
+}
+
 SecondaryWidget({
   state: {},
   build() {
-    this.widgets = []
-    const add = (type, p) => { const w = hmUI.createWidget(type, p); this.widgets.push(w); return w }
-    const text = (p) => add(hmUI.widget.TEXT, { color: theme.text, text_size: 22, align_h: hmUI.align.CENTER_H, ...p })
-    const day = loadDay(todayStr())
-    const s = summarize(day)
-
-    add(hmUI.widget.FILL_RECT, { x: 0, y: 0, w: W, h: H, color: theme.bg })
-    text({ x: 0, y: 26, w: W, h: 28, text: 'SparkyFitness', text_size: 20, color: theme.muted })
-    // O botão existe nos dois estados: é a saída para registrar/consultar no app.
-    add(hmUI.widget.BUTTON, { x: 130, y: 392, w: 220, h: 44, radius: 22, text: t('widget.open'),
-      text_size: 22, color: theme.text, normal_color: theme.brand, press_color: theme.over,
-      click_func: () => push({ url: 'page/index' }) })
-
-    if (!s) {
-      add(hmUI.widget.IMG, { x: 190, y: 160, src: 'logo.png' })
-      text({ x: 40, y: 260, w: 400, h: 96, text: t('dash.syncToDownload'), color: theme.muted, text_style: hmUI.text_style.WRAP })
-      return
-    }
-
-    // Anel de calorias, como no dashboard: gasto/consumo sobre a meta.
-    add(hmUI.widget.ARC, { x: 150, y: 80, w: 180, h: 180, start_angle: -90, end_angle: 270, line_width: 16, color: theme.track })
-    add(hmUI.widget.ARC_PROGRESS, { x: 150, y: 80, w: 180, h: 180, start_angle: -90, end_angle: 270, line_width: 16,
-      level: s.pct, color: s.over ? theme.over : theme.calories })
-    text({ x: 150, y: 134, w: 180, h: 56, text: String(s.remaining), text_size: 44, color: s.over ? theme.over : theme.text })
-    text({ x: 150, y: 190, w: 180, h: 26, text: t(s.over ? 'dash.over' : 'dash.remaining'), text_size: 20, color: theme.muted })
-    text({ x: 40, y: 268, w: 190, h: 28, text: `${t('dash.eaten')} ${s.eaten}` })
-    text({ x: 250, y: 268, w: 190, h: 28, text: `${t('dash.burned')} ${s.burned}` })
-
-    add(hmUI.widget.IMG, { x: 62, y: 306, src: 'icons/water.png' })
-    text({ x: 104, y: 308, w: 314, h: 28, text: `${s.water.ml}/${s.water.goal_ml} ml`, color: theme.water })
-    add(hmUI.widget.FILL_RECT, { x: 70, y: 340, w: 340, h: 8, radius: 4, color: theme.track })
-    add(hmUI.widget.FILL_RECT, { x: 70, y: 340, w: Math.round(340 * s.waterPct), h: 8, radius: 4, color: theme.water })
-
-    // Uma linha com reticências pela largura real (ELLIPSIS existe em @zos/ui): a corda do círculo é curta aqui.
-    text({ x: 70, y: 352, w: 340, h: 28, text: s.dose, text_style: hmUI.text_style.ELLIPSIS })
+    widgets = []
+    try {
+      frame()
+      const app = typeof getApp === 'function' ? getApp() : null
+      const boot = app && app._options && app._options.globalData && app._options.globalData.bootError
+      if (boot) return fail(boot, 'app: ')
+      body(summarize(loadDay(todayStr())))
+    } catch (e) { fail(e) }
   },
   // Sai do foco e volta: os números podem ter mudado no app enquanto isso.
   onResume() {
-    (this.widgets || []).forEach((w) => hmUI.deleteWidget(w))
+    clear()
     this.build()
   },
   onDestroy() {
-    (this.widgets || []).forEach((w) => hmUI.deleteWidget(w))
-    this.widgets = []
+    clear()
   }
 })
