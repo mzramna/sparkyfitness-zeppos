@@ -30,7 +30,7 @@ Evidência no código (`main` em 9dfccb3):
      `doses` de hoje+amanhã (`legacy/app-side/doses.js:39-43`).
    - `legacy/page/index.js:211-215`: `scheduleReminders(today.doses)` → com `[]` cancela tudo.
    - `legacy/page/list.js:16-30` (`markDone`): reagenda a partir de `T.doses` (hoje+amanhã).
-   - `legacy/utils/reminders.js`: cancela só os ids guardados (`hmFS.SysProGetChars('alarms')`).
+   - `legacy/utils/reminders.js`: cancela só os ids guardados (não há `getAllAlarms` no 1.0).
 5. **`app-service/med_reminder.js`**: ao disparar, notifica sem olhar se a dose já foi marcada
    (só o "Adiar" consulta `loadDay`). Com janela maior, uma dose tomada no celular depois do
    último sync continuaria tocando; o relógio só sabe o que está no cache do dia.
@@ -46,6 +46,17 @@ Evidência no código (`main` em 9dfccb3):
 | C5 | Fuso: `scheduled_for` calculado no fuso do celular (`app-side/doses.js`) e lido em UTC segundos | revisão: `new Date(y,m-1,d,hh,mm).toISOString()` → `getTime()/1000` é consistente se celular e relógio estão no mesmo fuso | considerado improvável; não muda neste plano |
 
 ## Decisões (com evidência)
+
+- **legacy: ids e janela em arquivo, não em SysPro.** A doc 1.0 de `hmFS.SysProSetChars`
+  (docs.zepp.com/docs/1.0/reference/device-app-api/hmFS/SysProSetChars/) diz "Store temporary string,
+  system reboot will clear" (confirmado) e não cita limite de tamanho (NÃO verificado). Por isso
+  `alarms.json` e `alarm_doses.json` vão para arquivo, que persiste; `alarm_doses` guarda só doses
+  agendáveis (não feitas e futuras), sem o teto de 30. Se `hmApp.alarmNew` persiste no reboot é
+  NÃO verificado (a doc 1.0 de alarmNew deu 404): ver "Só no relógio".
+- **Entrada sem `entry_date`** só conta como feita no 1º dia da janela (hoje); nos outros 6 dias
+  exige `entry_date` igual ao dia. Se o servidor omite o campo é NÃO verificado.
+- **legacy: sync busca `fetchToday` e `fetchAlarms` em paralelo** (`Promise.all`) para não somar
+  round-trip ao timeout de 60 s do BLE.
 
 - **API `@zos/alarm`** (typings `node_modules/@zeppos/device-types/dist/index.d.ts:6-251`,
   confirmado): `set(option)` devolve `0` em falha; `store: true` persiste após reboot e o id não
@@ -127,9 +138,13 @@ i18n: chave nova `dash.remindersStale` ("lembretes não atualizados" / "reminder
 - `med_reminder` não chama `notify` para dose `done` no cache do dia; continua notificando quando
   não há cache.
 - legacy: mesmo trio (null preserva, 7 dias, `markDone` não encolhe a janela).
-- Cobertura ≥90% linhas / ≥80% branches por arquivo (regra do repo).
+- Cobertura ≥90% linhas / ≥80% branches por arquivo nos diretórios medidos (`legacy/` não entra na
+  medição de `scripts/test.mjs`; é coberto por testes dirigidos em `test/legacy.test.mjs`).
 
 ## Só no relógio
+
+- legacy: após reiniciar o relógio, conferir que `hmApp.alarmNew` persiste (ou não) e que não ficam
+  alarmes fantasmas/duplicados (NÃO verificado).
 
 - Disparo real do alarme na hora da dose (inclusive dias 3–7 sem sync).
 - Notificação com Tomei / Pular / Adiar.
