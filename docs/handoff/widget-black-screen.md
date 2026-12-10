@@ -8,18 +8,19 @@ Plano: `docs/plans/widget-black-screen.md`. Só esta correção; sem botão de c
 `applyPending`. `legacy/` não se aplica (API 1.0 não tem widget).
 
 ## Causa
-**Não provada sem relógio.** Mais prováveis: H1 (`BaseApp.onCreate` abre BLE no contexto do
-widget e lança) e H2 (`loadDay`/`summarize` lançam antes do primeiro `createWidget`, ex.: dose
-sem `scheduled_for`). A correção cobre as duas e mostra o erro na tela.
+**Não provada sem relógio.** Mais provável: H1 (`BaseApp.onCreate` abre BLE no contexto do
+widget e lança). H2 (`loadDay`/`summarize` lançam) é teórica: o app nunca grava dose sem
+`scheduled_for` (`app-side/doses.js:56`, `CONTRACT.md:61`). A mudança **diagnostica** (erro na
+tela) e, com `bootError`, ainda mostra o resumo do cache; não corrige a causa.
 
 ## Passos
 - [x] Plano + linha em `docs/plans/README.md` + este handoff
-- [ ] 1. Teste que reproduz H2 (dose sem `scheduled_for`) — Haiku
-- [ ] 2. Widget: parte fixa antes da variável + `try/catch` com texto do erro — Sonnet
-- [ ] 3. Testes da camada de diagnóstico (erro forçado no fake de `@zos/ui`, `onResume`, `bootError`, círculo 480) — Haiku
-- [ ] 4. `app.js`: `onCreate` do `BaseApp` em `try/catch` → `globalData.bootError` + teste — Haiku
-- [ ] 5. `npm test` + `node scripts/build.js --api all --verify` (conferir widget no `.zab` 3.0/3.6/4.0) — Haiku
-- [ ] 6. Status no plano/README; checklist "Só no relógio" no PR — Haiku
+- [x] 1. Teste de injeção de falha (H2 teórica; dose sem `scheduled_for`) — Haiku
+- [x] 2. Widget: parte fixa antes da variável + `try/catch` com texto do erro — Sonnet
+- [x] 3. Testes da camada de diagnóstico (erro forçado no fake de `@zos/ui`, `onResume`, `bootError`, círculo 480) — Haiku
+- [x] 4. `app.js`: `onCreate` do `BaseApp` em `try/catch` → `globalData.bootError` + teste — Haiku
+- [x] 5. `npm test` + `node scripts/build.js --api all --verify` (conferir widget no `.zab` 3.0/3.6/4.0) — Haiku
+- [x] 6. Status no plano/README; checklist "Só no relógio" no PR — Haiku
 - [ ] Code review Opus; tratar achados; último commit apaga este handoff
 
 ## Pendências (só no relógio)

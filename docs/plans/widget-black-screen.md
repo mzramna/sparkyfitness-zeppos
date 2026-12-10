@@ -8,8 +8,9 @@ nada, só uma tela preta". O usuário esclareceu que "atalho" = o widget do most
 (layout/ELLIPSIS do widget) não resolveu.
 
 > **Limite deste plano:** sem relógio e sem emulador de widget, **não dá para provar a causa raiz
-> aqui**. O plano corrige as duas causas mais prováveis que o código mostra e põe uma camada de
-> diagnóstico que transforma a tela preta numa mensagem de erro legível. O que o usuário deve trazer
+> aqui**. O plano **diagnostica** (a tela preta vira mensagem de erro legível) e mitiga H1: se o
+> `onCreate` do App falhar, o widget ainda desenha o resumo do cache e mostra o erro numa linha.
+> **Não corrige a causa** de nenhuma hipótese (H2 é teórica, H1/H4 dependem do relógio). O que o usuário deve trazer
 > está em "O que trazer do relógio".
 
 ## Problema (evidência no código)
@@ -41,6 +42,13 @@ as MessageBuilder in the Page."
 
 ## Fatos confirmados (fonte)
 
+> NÃO verificado nesta revisão: que `getApp()._options.globalData` do widget seja o mesmo objeto
+> `this.globalData` do App no runtime real (inferido de `zml-page.js` e do modelo do zeus); o
+> `AppWidget` do modelo envolver o `onResume` em `try/catch` e `os2.0/app/calories` ler
+> `getApp()._options.globalData` no topo do módulo (o caminho do template do zeus-cli não está no
+> repo); o texto do guia está citado sem trecho exato. O teste de integração `app.js` -> widget
+> só prova a consistência dos dois lados no fake.
+
 | Fato | Fonte |
 |---|---|
 | Ciclo: `onCreate` do `app.js` → `onInit` → `build` do widget; `onResume`/`onPause` no foco; App fica em "Pause" até o widget ganhar foco | [guia Secondary Widget](https://docs.zepp.com/docs/guides/framework/device/secondary-widget/) |
@@ -62,8 +70,8 @@ as MessageBuilder in the Page."
 
 | # | Hipótese | Evidência | Como confirmar ou descartar |
 |---|---|---|---|
-| H1 (mais provável junto com H2) | **`app.js` lança no contexto do widget**: `BaseApp.onCreate` abre BLE (`createConnect`), o que a doc diz não ser suportado no widget; se lançar, o App não sobe e o widget nunca desenha | doc + código do zml | Depois da correção: se ainda houver tela **totalmente** preta (sem título nem botão), a falha está fora do `build()` do widget → H1 (ou carga do módulo do zml). Se aparecer o texto `app: <erro>` no widget, H1 confirmada. |
-| H2 | **Exceção no `build()` antes do primeiro desenho**: `loadDay`/`summarize`/`hhmm`/`getText` rodam antes do `FILL_RECT`. Ex.: dose sem `scheduled_for` (`CONTRACT.md` marca `scheduled_for?` como opcional na fila) → `undefined.localeCompare` → `TypeError` | ordem do código | Com a camada de diagnóstico o widget passa a mostrar fundo + título + botão + o texto do erro. Teste com dose sem `scheduled_for` reproduz aqui. |
+| H1 (mais provável) | **`app.js` lança no contexto do widget**: `BaseApp.onCreate` abre BLE (`createConnect`), o que a doc diz não ser suportado no widget; se lançar, o App não sobe e o widget nunca desenha | doc + código do zml | Depois da correção: se ainda houver tela **totalmente** preta (sem título nem botão), a falha está fora do `build()` do widget → H1 (ou carga do módulo do zml). Se aparecer o texto `app: <erro>` no widget, H1 confirmada. |
+| H2 (teórica) | **Qualquer exceção em `loadDay`/`summarize`** (ex.: cache corrompido ou antigo). Dose sem `scheduled_for` **não** é gerada pelo app: `dueDoses` (`app-side/doses.js:56`) sempre preenche, `direct-sync.js` usa a mesma função e `CONTRACT.md:61` lista `scheduled_for` como obrigatório em `Day.doses` (o `scheduled_for?` opcional é da entrada da fila de meds, `CONTRACT.md:28`). `page/index.js:108` tem o mesmo `localeCompare` sem guarda; se o `Day` pudesse ter dose sem hora o dashboard quebraria também, o que enfraquece H2 (o usuário só relata o widget). Fora do escopo; não mexer nesse código aqui | ordem do código | A camada de diagnóstico mostra o texto do erro. O teste com dose sem `scheduled_for` é **injeção de falha** (robustez), não reprodução do bug relatado. |
 | H3 | Exceção num `createWidget` (prop/constante inexistente no runtime do widget: `text_style`, `ARC_PROGRESS`, `IMG src`) | tipagem diz que existem; **NÃO verificado** no runtime do widget | A camada de diagnóstico mostra o erro; parte fixa é desenhada antes da variável, então título/botão aparecem. |
 | H4 | Módulo do zml falha **na carga** no widget (`let e=Buffer` e `require('@zos/ble')` no topo de `zml-app.js`) | código do zml; **NÃO verificado** se `Buffer`/`@zos/ble` existem no runtime do widget | Não dá para pegar com `try/catch` no `onCreate`. Se, depois da correção, a tela seguir **totalmente** preta, é H1-carga/H4 → próximo passo seria tirar o zml do caminho do widget (outro plano). |
 | H5 | Aparelho não suporta `SecondaryWidget` | doc | **Descartada em parte:** o usuário consegue adicionar e abrir o widget. |
@@ -82,8 +90,10 @@ as MessageBuilder in the Page."
   botão e um `TEXT` curto (`text_style.WRAP`, cor `theme.over`, dentro do círculo de 480) com
   `String(e && e.message || e).slice(0, 80)`. O `catch` também é protegido (se até o fallback
   falhar, não há mais o que fazer — sem laço).
-- Se `getApp()._options.globalData.bootError` existir (ver `app.js`), o widget mostra
-  `app: <erro>` no mesmo lugar (com `typeof getApp === 'function'` antes, pois o fake de teste não
+- Se `getApp()._options.globalData.bootError` existir (ver `app.js`), o widget **desenha o resumo
+  normalmente** (o cache do dia não depende do BLE) e acrescenta uma linha `app: <erro>`
+  (ELLIPSIS, y=58, dentro do círculo de 480) sem sobrepor o anel; `fail()` só é usado quando o
+  `body` lança (com `typeof getApp === 'function'` antes, pois o fake de teste não
   define `getApp`).
 - `onResume` continua apagando e chamando `build()`: herda a proteção.
 - **Não** adicionar botão de cuidado bucal; **não** usar `applyPending` (decisões do usuário e do
@@ -91,7 +101,9 @@ as MessageBuilder in the Page."
 
 ### `app.js`
 - Embrulhar o `onCreate` retornado por `BaseApp(...)` em `try/catch`; em erro, gravar
-  `this.globalData.bootError = String(e && e.message || e)` em vez de derrubar o App. Pages
+  `this.globalData.bootError = String(e && e.message || e)` em vez de derrubar o App. O zml roda
+  os `onCreate` dos mixins (BLE connect) **antes** do `onCreate` do usuário, então `setSel(null)`
+  fica no wrapper, fora desse `try` (num `try` próprio), para a seleção ser limpa mesmo se o connect lançar. Pages
   continuam iguais (o `BasePage` lê `globalData.messaging`, que o mixin grava **antes** do
   `connect()`).
 - Não remover o `BaseApp` (as páginas dependem de `globalData.messaging` para o sync por BLE).
@@ -113,7 +125,7 @@ as MessageBuilder in the Page."
    — **Sonnet**: funções pequenas `frame()` (fundo/título/botão) e `fail(e)`; parte variável
    depois do `frame()`.
 3. **Testes da camada de diagnóstico** (`test/widget.test.mjs`) — **Haiku**:
-   - dose sem `scheduled_for` → título, botão `widget.open` e um texto de erro na tela; toque
+   - exceção em `summarize` (dose sem `scheduled_for`, injeção de falha) → título, botão `widget.open` e um texto de erro na tela; toque
      no botão faz `push({ url: 'page/index' })`;
    - `createWidget` forçado a lançar para `ARC_PROGRESS` (stub no fake de `@zos/ui`) → mesma
      coisa, sem exceção para fora do `build()`;
@@ -127,8 +139,8 @@ as MessageBuilder in the Page."
    `test/app.test.mjs`): `localStorage.setItem` forçado a lançar → `onCreate` não lança e
    `globalData.bootError` fica preenchido; caso normal → `sel` limpo e sem `bootError`.
 5. **Verificação** — **Haiku**: `npm test` (cobertura por arquivo ≥90% linhas / ≥80% branches)
-   e `node scripts/build.js --api all --verify`; conferir no `.zab` de 3.0/3.6/4.0 que
-   `secondary-widget/index.bin` e o bloco `secondary-widget` continuam lá.
+   e `node scripts/build.js --api all --verify`; `--api all --verify` passou para 1.0/3.0/3.6/4.0
+   (resultado registrado: "verified" nas quatro); conteúdo do `.zab` conferido manualmente só para 3.6.
 6. **Docs** — **Haiku**: status deste plano e da linha em `docs/plans/README.md`; checklist
    "Só no relógio" no corpo do PR (abaixo).
 
