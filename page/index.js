@@ -184,9 +184,11 @@ Page(BasePage({
         // applyPending reaplica o que foi registrado durante os até 60 s de espera (a fila já sem os confirmados).
         if (day) {
           saveDay(applyPending(day))
-          try { scheduleReminders(alarms) } catch (e) {}
+          if (Array.isArray(alarms)) try { scheduleReminders(alarms) } catch (e) {}
         }
-        showToast({ content: error ? `${t('dash.error')}: ${error}` : `${synced.length} ${t('dash.sent')}` })
+        // alarms null = busca falhou: os alarmes existentes ficam e o usuário é avisado.
+        const stale = alarms === null ? ` (${t('dash.remindersStale')})` : ''
+        showToast({ content: error ? `${t('dash.error')}: ${error}` : `${synced.length} ${t('dash.sent')}${stale}` })
         replace({ url: 'page/index' })
       })
       .catch(() => showToast({ content: t('dash.disconnected') }))

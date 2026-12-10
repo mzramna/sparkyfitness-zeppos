@@ -52,6 +52,9 @@ msgstr "Restantes"
 msgid "dash.sent"
 msgstr "enviados"
 
+msgid "dash.remindersStale"
+msgstr "lembretes não atualizados"
+
 msgid "dash.symptom"
 msgstr "Sintomas"
 
