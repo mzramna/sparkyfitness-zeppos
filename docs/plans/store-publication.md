@@ -84,8 +84,8 @@ Riscos da troca (o guia explica ao usuário):
 - Procedimento recomendado ao usuário: **sincronizar** no app antigo, anotar servidor/API key,
   desinstalar o app 1099001, instalar o da loja, reconfigurar.
 - Nunca inventar o número: a troca só acontece quando o usuário colar o `appId` do console.
-- `version.code` continua 110 → a primeira versão com appId novo pode ficar em 110 ou subir
-  para 111; NÃO verificado se a loja exige >110. A versão atual é 112 / 1.1.2 (a 1.1.1 foi pulada).
+- `version.code` agora é 112 → a primeira versão com appId novo deve subir acima de 112;
+  NÃO verificado se a loja exige >110 (a 1.1.1 foi pulada).
 
 ### D4 — Capturas e ícone da loja em `docs/store/`
 ```
