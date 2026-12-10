@@ -16,11 +16,11 @@
 - [x] Plano e linha na tabela de `docs/plans/README.md` (status "plano").
 
 ## Pendente
-- [ ] Passos 1–2 (Sonnet): `page/oral-care.js` + testes.
-- [ ] Passo 3 (Haiku): i18n `oral.discardHint`, `oral.discardAsk`, `oral.discardYes`, `oral.discarded`.
-- [ ] Passo 4: `npm test` e `node scripts/build.js --api all --verify` verdes.
+- [x] Passos 1–2: `page/oral-care.js` + testes.
+- [x] Passo 3: i18n `oral.discardHint`, `oral.discardAsk`, `oral.discardYes`, `oral.discarded`.
+- [x] Passo 4: `npm test` e `node scripts/build.js --api all --verify` verdes.
 - [ ] Code review Opus; tratar todos os achados.
-- [ ] Atualizar status na tabela de `docs/plans/README.md`.
+- [x] Status 'implementado (validação no relógio pendente)' no plano e na tabela.
 - [ ] Último commit do PR apaga este handoff; checklist "Só no relógio" (do plano) no corpo do PR.
 
 ## Notas

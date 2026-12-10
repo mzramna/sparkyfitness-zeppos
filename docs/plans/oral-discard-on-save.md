@@ -1,6 +1,6 @@
 # Plano — Segurar Salvar 3 s descarta a escovação
 
-**Status: plano**
+**Status: implementado (validação no relógio pendente)**
 **Branch:** `feat/oral-discard-on-save` (a partir da `main`)
 **Origem:** pedido do usuário: "adicione uma funcionalidade que ao segurar por 3s o botão de salvar ele exclua o registro e não salve ele".
 
