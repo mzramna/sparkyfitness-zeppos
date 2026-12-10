@@ -1,6 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { load, reset } from './helpers.mjs'
+import { SYNC_ROUTE_DEFAULT, clampSyncRoute } from '../utils/sync-route.js'
+import { SNOOZE_DEFAULT, clampSnooze } from '../utils/snooze.js'
+import { ORAL_GOAL_DEFAULT, clampOralGoal } from '../utils/oral-goal.js'
 
 globalThis.Section = (props, children) => ({ type: 'Section', props, children })
 globalThis.Select = (props) => ({ type: 'Select', props })
@@ -19,6 +23,38 @@ function findDescendants(node, predicate) {
     }
   }
   return matches
+}
+
+// Monta a tela de configurações (setting/index.js) com o storage dado.
+async function screen(m) {
+  const Z = reset()
+  await load('setting/index.js')
+  const settingsStorage = { getItem: (k) => m.get(k), setItem: (k, v) => m.set(k, v) }
+  return Z.setting.build({ settingsStorage })
+}
+
+// Cada campo é um View com um Text (rótulo) e um controle (TextInput ou Select).
+const isControl = (n) => n.type === 'Select' || n.type === 'TextInput'
+const fieldGroups = (root) => findDescendants(root, (n) => n.type === 'View' && Array.isArray(n.children) && n.children.some(isControl))
+const findField = (root, name) => fieldGroups(root).find((g) => g.children[0]?.type === 'Text' && g.children[0].children === name)
+const selectOf = (root, name) => {
+  const g = findField(root, name)
+  assert.ok(g, `campo "${name}" sem rótulo acima do controle`)
+  return g.children.find((c) => c.type === 'Select').props
+}
+const cardOf = (root, name) => {
+  const card = findDescendants(root, (n) => n.type === 'View' && n.props.style?.backgroundColor === '#1e293b' && findField(n, name))[0]
+  assert.ok(card, `cartão do campo "${name}" não encontrado`)
+  return card
+}
+const texts = (root) => findDescendants(root, (n) => n.type === 'Text' && typeof n.children === 'string').map((n) => n.children)
+// Selects na ordem da página: sensor, sincronização, adiamento, meta de vibração.
+const selectNodes = (root) => findDescendants(root, (n) => n.type === 'Select')
+const [SENSOR, SYNC, SNOOZE, ORAL] = [0, 1, 2, 3]
+
+// Confere que nenhum filho da árvore é falsy (ex.: `cond && View(...)` com cond falso).
+const walk = (n) => {
+  if (Array.isArray(n.children)) for (const c of n.children) { assert.ok(c, 'filho falsy na árvore'); walk(c) }
 }
 
 test('campos mostram o valor salvo e onChange grava sem espaços', async () => {
@@ -48,47 +84,41 @@ test('campos mostram o valor salvo e onChange grava sem espaços', async () => {
 })
 
 test('seção de sensores: padrão Health Connect, escolha grava sensorMode e a ajuda muda', async () => {
-  const Z = reset()
   const m = new Map()
-  const settingsStorage = { getItem: (k) => m.get(k), setItem: (k, v) => m.set(k, v) }
-  await load('setting/index.js')
-  const getSection = () => findDescendants(Z.setting.build({ settingsStorage }), (n) => n.type === 'Section')[0]
-  let sec = getSection()
-  assert.equal(sec.props.title, 'Dados medidos pelo relógio (passos, calorias, distância, FC, SpO₂, estresse, sono)')
+  let card = cardOf(await screen(m), 'Modo de sincronização')
+  assert.equal(findDescendants(card, (n) => n.type === 'Text' && n.children === 'Dados do relógio').length, 1)
 
-  const select = findDescendants(sec, (n) => n.type === 'Select')[0].props
+  let select = selectOf(card, 'Modo de sincronização')
   assert.deepEqual(select.options, [
     { name: 'Via Health Connect', value: 'health-connect' },
     { name: 'Direto pela API', value: 'direct' }
   ])
   assert.equal(select.value, 'health-connect') // padrão sem valor salvo
-  assert.equal(select.style.borderRadius, '10px')
-  assert.equal(select.style.backgroundColor, '#0f172a')
 
-  const helpPara = findDescendants(sec, (n) => n.type === 'Text' && n.props?.paragraph)[0]
+  const helpPara = findDescendants(card, (n) => n.type === 'Text' && n.props?.paragraph)[0]
   assert.ok(helpPara)
-  assert.match(helpPara.children, /docs\/health-connect\.md/)
+  assert.match(helpPara.children, /App Zepp/)
 
   // Seleciona modo direct
   select.onChange('direct')
   assert.equal(m.get('sensorMode'), 'direct')
-  sec = getSection()
-  const directSelect = findDescendants(sec, (n) => n.type === 'Select')[0].props
-  assert.equal(directSelect.value, 'direct')
-  const directHelp = findDescendants(sec, (n) => n.type === 'Text' && n.props?.paragraph)[0]
+  card = cardOf(await screen(m), 'Modo de sincronização')
+  select = selectOf(card, 'Modo de sincronização')
+  assert.equal(select.value, 'direct')
+  const directHelp = findDescendants(card, (n) => n.type === 'Text' && n.props?.paragraph)[0]
   assert.ok(directHelp)
   assert.match(directHelp.children, /em dobro/)
-  const directTitle = findDescendants(sec, (n) => n.type === 'Text' && n.props?.bold)[0]
-  assert.match(directTitle.children, /Atenção/)
+  const directTitle = findDescendants(card, (n) => n.type === 'Text' && n.props?.bold && /Atenção/.test(n.children))[0]
+  assert.ok(directTitle)
 
   // Volta para Health Connect
-  directSelect.onChange('health-connect')
+  select.onChange('health-connect')
   assert.equal(m.get('sensorMode'), 'health-connect')
-  sec = getSection()
-  const revertedHelp = findDescendants(sec, (n) => n.type === 'Text' && n.props?.paragraph)[0]
-  assert.match(revertedHelp.children, /docs\/health-connect\.md/)
-  const hcTitle = findDescendants(sec, (n) => n.type === 'Text' && n.props?.bold)[0]
-  assert.match(hcTitle.children, /Recomendado/)
+  card = cardOf(await screen(m), 'Modo de sincronização')
+  const revertedHelp = findDescendants(card, (n) => n.type === 'Text' && n.props?.paragraph)[0]
+  assert.match(revertedHelp.children, /App Zepp/)
+  const hcTitle = findDescendants(card, (n) => n.type === 'Text' && n.props?.bold && /Recomendado/.test(n.children))[0]
+  assert.ok(hcTitle)
 })
 
 test('adiamento configurável no app do celular: 5/10/15/30, padrão 10 e grava snoozeMinutes', async () => {
@@ -96,8 +126,7 @@ test('adiamento configurável no app do celular: 5/10/15/30, padrão 10 e grava 
   const m = new Map([['server', 'https://a.b']])
   const settingsStorage = { getItem: (k) => m.get(k), setItem: (k, v) => m.set(k, v) }
   await load('setting/index.js')
-  const snoozeSelect = () => findDescendants(Z.setting.build({ settingsStorage }), (n) => n.type === 'Select')
-    .map((n) => n.props).find((p) => p.label === 'Adiar lembrete por')
+  const snoozeSelect = () => selectOf(Z.setting.build({ settingsStorage }), 'Adiar lembrete por')
 
   let select = snoozeSelect()
   assert.equal(select.value, '10') // padrão sem valor salvo (comportamento do PR #8)
@@ -106,6 +135,8 @@ test('adiamento configurável no app do celular: 5/10/15/30, padrão 10 e grava 
   assert.equal(m.get('snoozeMinutes'), '15')
   select = snoozeSelect()
   assert.equal(select.value, '15')
+  select.onChange(30) // grava sempre string, mesmo se o componente devolver número
+  assert.equal(m.get('snoozeMinutes'), '30')
   // Sem campo no relógio: a página é a mesma do app no celular e só grava a preferência.
   assert.equal(findDescendants(Z.setting.build({ settingsStorage }), (n) => n.type === 'TextInput').length, 2)
 })
@@ -115,8 +146,7 @@ test('meta de vibração da escovação: desligada/1/2/3, padrão 2, valida o va
   const m = new Map([['oralGoalMinutes', '99']])
   const settingsStorage = { getItem: (k) => m.get(k), setItem: (k, v) => m.set(k, v) }
   await load('setting/index.js')
-  const sel = () => findDescendants(Z.setting.build({ settingsStorage }), (n) => n.type === 'Select')
-    .map((n) => n.props).find((p) => p.label === 'Vibrar ao atingir')
+  const sel = () => selectOf(Z.setting.build({ settingsStorage }), 'Vibrar ao atingir')
   assert.equal(sel().value, '2') // valor salvo inválido → padrão
   assert.deepEqual(sel().options.map((o) => o.value), ['0', '1', '2', '3'])
   sel().onChange('0')
@@ -153,7 +183,7 @@ test('estética do tema escuro: cartões estilizados, cabeçalho e dicas', async
   assert.equal(headerCard.props.style.border, '1px solid #334155')
   const headerTexts = findDescendants(headerCard, (n) => n.type === 'Text')
   assert.ok(headerTexts.some((t) => typeof t.children === 'string' && t.children.includes('SparkyFitness')))
-  assert.ok(headerTexts.some((t) => typeof t.children === 'string' && t.children.includes('Zepp OS Companion')))
+  assert.ok(headerTexts.some((t) => typeof t.children === 'string' && t.children.includes('App do relógio')))
 
   // 2. Server Card
   const serverCard = root.children[1]
@@ -175,7 +205,7 @@ test('estética do tema escuro: cartões estilizados, cabeçalho e dicas', async
   const tipsCard = root.children[6]
   assert.equal(tipsCard.props.style.backgroundColor, '#1e293b')
   const tipsTexts = findDescendants(tipsCard, (n) => n.type === 'Text')
-  assert.ok(tipsTexts.some((t) => typeof t.children === 'string' && t.children.includes('Configurações Móveis')))
+  assert.ok(tipsTexts.some((t) => typeof t.children === 'string' && t.children.includes('Configurações')))
 })
 
 test('paridade: versão legada legacy/setting/index.js possui os mesmos campos e estilos', async () => {
@@ -228,7 +258,6 @@ for (const file of ['setting/index.js', 'legacy/setting/index.js']) {
     ;[, key] = findDescendants(Z.setting.build({ settingsStorage }), (n) => n.type === 'TextInput').map((n) => n.props)
     assert.equal(key.value, '')
     // nenhum filho falsy na árvore
-    const walk = (n) => { if (Array.isArray(n.children)) for (const c of n.children) { assert.ok(c); walk(c) } }
     walk(Z.setting.build({ settingsStorage }))
   })
 }
@@ -238,13 +267,106 @@ test('prioridade da sincronização: 4 modos, padrão celular primeiro e valida 
   const m = new Map([['syncRoute', 'lixo']])
   const settingsStorage = { getItem: (k) => m.get(k), setItem: (k, v) => m.set(k, v) }
   await load('setting/index.js')
-  const sel = () => findDescendants(Z.setting.build({ settingsStorage }), (n) => n.type === 'Select')
-    .map((n) => n.props).find((p) => p.label === 'Sincronizar')
+  const sel = () => selectOf(Z.setting.build({ settingsStorage }), 'Sincronizar')
   assert.equal(sel().value, 'phone-first')
   assert.deepEqual(sel().options.map((o) => o.value), ['phone-first', 'wifi-first', 'phone-only', 'wifi-only'])
+  assert.deepEqual(sel().options.map((o) => o.name), ['Celular, depois Wi-Fi (padrão)', 'Wi-Fi, depois celular', 'Só celular', 'Só Wi-Fi do relógio'])
   sel().onChange('wifi-only')
   assert.equal(m.get('syncRoute'), 'wifi-only')
   assert.equal(sel().value, 'wifi-only')
   sel().onChange('qualquer')
   assert.equal(m.get('syncRoute'), 'phone-first')
+})
+
+test('sobreposição: rótulo claro acima de cada campo, controle sem label e Select sem altura/padding fixos', async () => {
+  const names = ['URL do servidor', 'API key', 'Modo de sincronização', 'Sincronizar', 'Adiar lembrete por', 'Vibrar ao atingir']
+  for (const m of [new Map(), new Map([['sensorMode', 'direct']])]) {
+    const groups = fieldGroups(await screen(m))
+    assert.deepEqual(groups.map((g) => g.children[0].children), names)
+    for (const g of groups) {
+      const [label, control] = g.children
+      assert.equal(label.type, 'Text')
+      assert.equal(label.props.style.color, '#f8fafc')
+      assert.equal(control.props.label, undefined)
+      if (control.type === 'TextInput') assert.equal(control.props.subStyle, undefined)
+      if (control.type === 'Select') {
+        assert.equal(control.props.style?.height, undefined)
+        assert.equal(control.props.style?.padding, undefined)
+        // rodada B: só largura, para o Select ficar da mesma largura do TextInput
+        assert.deepEqual(control.props.style, { width: '100%' })
+        // sem título: ele repetia o rótulo em preto dentro da caixa; o espaço vira gap maior no grupo
+        assert.equal(control.props.title, undefined)
+        assert.equal(g.props.style.gap, '16px')
+      }
+    }
+  }
+})
+
+test('valor visível: linha "Atual: X" coerente com o value de cada Select', async () => {
+  const cases = [
+    [SENSOR, new Map()],
+    [SYNC, new Map()],
+    [SNOOZE, new Map()],
+    [ORAL, new Map()],
+    [SNOOZE, new Map([['snoozeMinutes', '7']]), 'Atual: 7 minutos'], // valor salvo válido fora das opções
+    [SNOOZE, new Map([['snoozeMinutes', '1']]), 'Atual: 1 minuto']
+  ]
+  for (const [i, m, literal] of cases) {
+    const before = new Map(m)
+    const root = await screen(m)
+    const select = selectNodes(root)[i]
+    const { value, options } = select.props
+    const group = fieldGroups(root).find((g) => g.children.includes(select))
+    const option = options.find((o) => o.value === value)
+    const hint = group.children.find((c) => c.type === 'Text' && typeof c.children === 'string' && c.children.startsWith('Atual: '))
+    assert.ok(hint, `Select ${i} sem linha "Atual"`)
+    assert.equal(hint.children, literal || `Atual: ${option.name}`)
+    assert.deepEqual(m, before) // mostrar não regrava o dado salvo
+  }
+})
+
+test('nomes das opções de todos os Selects cabem no popup (até 30 caracteres)', async () => {
+  const root = await screen(new Map())
+  const nomes = selectNodes(root).flatMap((n) => n.props.options.map((o) => o.name))
+  assert.equal(nomes.length, 14)
+  for (const n of nomes) assert.ok(n.length <= 30, `"${n}" tem ${n.length} caracteres`)
+})
+
+test('padrões: storage vazio e com lixo caem no padrão e o value pertence às opções', async () => {
+  for (const raw of [undefined, '', 'lixo', 'abc', '99']) {
+    const m = new Map()
+    if (raw !== undefined) for (const k of ['sensorMode', 'syncRoute', 'snoozeMinutes', 'oralGoalMinutes']) m.set(k, raw)
+    const root = await screen(m)
+    const [sensor, sync, snooze, oral] = selectNodes(root).map((n) => n.props)
+    assert.equal(sync.value, clampSyncRoute(raw))
+    assert.equal(snooze.value, String(clampSnooze(raw)))
+    assert.equal(oral.value, String(clampOralGoal(raw)))
+    assert.equal(sensor.value, 'health-connect')
+    for (const s of [sync, snooze, oral, sensor]) assert.ok(s.options.some((o) => o.value === s.value), `value ${s.value} fora das opções`)
+    // a opção "(padrão)" de cada Select é exatamente o valor padrão da regra
+    for (const [s, def] of [[sync, SYNC_ROUTE_DEFAULT], [snooze, String(SNOOZE_DEFAULT)], [oral, String(ORAL_GOAL_DEFAULT)]]) {
+      const padrao = s.options.filter((o) => o.name.includes('(padrão)'))
+      assert.equal(padrao.length, 1)
+      assert.equal(padrao[0].value, def)
+    }
+  }
+})
+
+test('sem "cond && X" em filhos: árvore sem filho falsy com sensorMode e storage variados, e fonte sem o padrão', async () => {
+  const cheio = new Map([['server', 'https://a.b'], ['apiKey', 'sk-abcdefghijklmnop1234'], ['syncRoute', 'wifi-only'], ['snoozeMinutes', '15'], ['oralGoalMinutes', '3']])
+  for (const base of [new Map(), cheio]) {
+    for (const mode of ['direct', 'health-connect']) {
+      walk(await screen(new Map([...base, ['sensorMode', mode]])))
+    }
+  }
+  const src = readFileSync(new URL('../setting/index.js', import.meta.url), 'utf8')
+  assert.doesNotMatch(src, /&&\s*(View|Text|Select|TextInput|Section)\(/)
+})
+
+test('sem caminho de repositório: nenhum texto mostrado ao usuário cita docs/ ou .md', async () => {
+  for (const mode of ['health-connect', 'direct']) {
+    for (const t of texts(await screen(new Map([['sensorMode', mode]])))) {
+      assert.doesNotMatch(t, /docs\/|\.md\b/, t)
+    }
+  }
 })
