@@ -182,7 +182,7 @@ async function fetchAlarms(call, now) {
       call('GET', MEDS_PATH),
       call('GET', `/api/v2/medications/entries?fromDate=${days[0]}&toDate=${days[ALARM_DAYS - 1]}`)
     ])
-    return days.flatMap((d) => dueDoses(meds, entries, d))
+    return days.flatMap((d, i) => dueDoses(meds, i ? (entries || []).filter((e) => e.entry_date) : entries, d))
   } catch (e) { return null }
 }
 

@@ -204,10 +204,24 @@ test('alarmes: 7 dias numa chamada só; o dia visto continua de um dia só', asy
 })
 
 test('alarmes: falha na busca de remédios ou de entradas devolve null (não apagar alarmes)', async () => {
-  const { api } = await setup({ routes: without(/medications/) })
+  const { api } = await setup({ routes: without(/medications\?activeOnly/) })
   assert.equal(await api.fetchAlarms(), null)
   const { api: semEntradas } = await setup({ routes: without(/medications\/entries/) })
   assert.equal(await semEntradas.fetchAlarms(), null)
+})
+
+test('alarmes: sem remédios devolve []', async () => {
+  const r = routes(); r['/api/v2/medications?activeOnly=true'] = []
+  const { api } = await setup({ routes: r })
+  assert.deepEqual(await api.fetchAlarms(), [])
+})
+
+test('alarmes: entrada sem entry_date vale só para hoje, não apaga os outros 6 dias', async () => {
+  const r = routes()
+  r[`/api/v2/medications/entries?fromDate=${DAY}&toDate=${addDays(DAY, 6)}`] = [{ id: 'e9', medication_id: 'm1', schedule_id: 's1', status: 'taken' }]
+  const { api } = await setup({ routes: r })
+  const s1 = (await api.fetchAlarms()).filter((a) => a.schedule_id === 's1')
+  assert.deepEqual(s1.map((a) => a.done), [true, false, false, false, false, false, false])
 })
 
 // ---- envio ----

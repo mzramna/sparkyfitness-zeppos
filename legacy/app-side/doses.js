@@ -42,6 +42,8 @@ export function dueDoses(medications, entries, now = new Date(), days = 2) {
   for (let i = 0; i < days; i++) {
     const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i)
     const day = dayStr(date)
+    // entrada sem entry_date só vale para hoje (senão apagaria o alarme dos outros dias)
+    const es = i ? (entries || []).filter((e) => e.entry_date) : entries
     const slots = []
     for (const med of medications || []) {
       if (med.is_active === false) continue
@@ -60,7 +62,7 @@ export function dueDoses(medications, entries, now = new Date(), days = 2) {
         scheduled_for: new Date(date.getFullYear(), date.getMonth(), date.getDate(), hh, mm).toISOString(),
         label: s.time_of_day ? `${med.name} ${s.time_of_day.slice(0, 5)}` : med.name,
         dose_amount: s.dose_amount ?? med.dose_amount ?? med.strength_value ?? null, dose_unit: med.dose_unit ?? med.strength_unit ?? null,
-        done: (entries || []).some((e) => isDone(e, med, s, day))
+        done: (es || []).some((e) => isDone(e, med, s, day))
       })
     }
   }

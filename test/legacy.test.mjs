@@ -190,6 +190,11 @@ test('legacy: fetchAlarms usa 7 dias e devolve null quando remédios ou entradas
   assert.equal(await fetchAlarms(now), null)
   globalThis.fetch = mk('activeOnly')
   assert.equal(await fetchAlarms(now), null)
+  globalThis.fetch = async ({ url }) => ({ status: 200, body: '[]' })
+  assert.deepEqual(await fetchAlarms(now), [])
+  // entrada sem entry_date vale só para hoje
+  globalThis.fetch = async ({ url }) => ({ status: 200, body: JSON.stringify(url.includes('/entries') ? [{ medication_id: 'm1', schedule_id: 's1', status: 'taken' }] : meds) })
+  assert.deepEqual((await fetchAlarms(now)).map((a) => a.done), [true, false, false, false, false, false, false])
 })
 
 test('legacy: sync agenda alarms (7 dias) e com alarms null preserva os alarmes e avisa', async () => {

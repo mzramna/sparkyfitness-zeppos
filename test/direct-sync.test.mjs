@@ -211,13 +211,23 @@ test('alarmes: janela de 7 dias e null quando remédios ou entradas falham', asy
   }
   globalThis.fetch = mk()
   const ok = await directSync([])
-  assert.equal(new Set(ok.alarms.map((a) => a.scheduled_for.slice(0, 10))).size >= 7, true)
-  const q = urls.filter((u) => u.includes('/medications/entries') && u.includes('toDate')).map((u) => u.match(/fromDate=([\d-]+)&toDate=([\d-]+)/))
-  assert.ok(q.some((m) => (new Date(m[2]) - new Date(m[1])) / 864e5 === 6))
+  const pad = (n) => String(n).padStart(2, '0')
+  const dayOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+  const n = new Date()
+  const hoje = dayOf(n), fim = dayOf(new Date(n.getFullYear(), n.getMonth(), n.getDate() + 6))
+  assert.equal(ok.alarms.length, 7)
+  assert.equal(new Set(ok.alarms.map((a) => dayOf(new Date(a.scheduled_for)))).size, 7)
+  assert.ok(urls.some((u) => u.endsWith(`/medications/entries?fromDate=${hoje}&toDate=${fim}`)))
   for (const falha of ['/api/v2/medications/entries', '/api/v2/medications?']) {
     globalThis.fetch = mk(falha)
     assert.equal((await directSync([])).alarms, null)
   }
+  globalThis.fetch = async ({ url }) => ({ status: 200, body: url.includes('/api/v2/medications') ? '[]' : url.includes('/api/daily-summary') ? '{}' : 'null' })
+  assert.deepEqual((await directSync([])).alarms, [])
+  // entrada sem entry_date vale só para hoje
+  globalThis.fetch = async ({ url }) => ({ status: 200, body: url.includes('/medications/entries') ? JSON.stringify([{ medication_id: 'm1', schedule_id: 's1', status: 'taken' }])
+    : url.includes('/api/v2/medications') ? JSON.stringify(meds) : url.includes('/api/daily-summary') ? '{}' : 'null' })
+  assert.deepEqual((await directSync([])).alarms.map((a) => a.done), [true, false, false, false, false, false, false])
 })
 
 test('directSync trata erros de HTTP e ausência de config', async () => {
