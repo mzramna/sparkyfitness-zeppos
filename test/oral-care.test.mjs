@@ -509,6 +509,7 @@ test('oral care: picker abre com min/s atuais e OK aplica min*60+s', async () =>
   assert.equal(p.props.data_config[1].data_array.length, 60)
   p.props.picker_cb(p, 2, 0, 7); p.props.picker_cb(p, 2, 1, 30)
   p.props.picker_cb(p, 0, 0, undefined); p.props.picker_cb(p, 1, 1, -1); p.props.picker_cb(p, 2, undefined, undefined) // foco/sem índice mantém
+  p.props.picker_cb(p, 1, 0, 3); p.props.picker_cb(p, 0, 1, 9) // evento que não é 2 (rolagem/foco) com índice válido não grava
   tap(Z, 'oral.ok')
   assert.equal(page.screen, 'adjust'); assert.equal(page.adj, 450)
   tap(Z, 'oral.pick'); p.props.picker_cb(p, 2, 0, 0); Z.widgets.find((w) => w.type === 'WIDGET_PICKER').props.picker_cb(null, 2, 1, 0)
