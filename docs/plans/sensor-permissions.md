@@ -14,9 +14,10 @@ Fora do escopo: `debug: false` do legacy e appId (usuário tratará depois).
    `try/catch` de `read()` e o dado some em silêncio (no modo `direct`).
 2. `data:os.device.info` está declarada mas nenhum arquivo do modern importa `@zos/device`
    (grep em `page/ utils/ app-service/ secondary-widget/ app.js`). Permissão sobrando também é
-   apontada pela revisão da loja. O ZML (`@zeppos/zml` 0.0.27, `zml-page.js` e `zml-app.js`,
-   que entram no bundle) referencia `require("@zos/device").getDeviceInfo`, mas só lê a
-   propriedade e descarta o valor (conferido: nunca é chamada), então a remoção deve ser segura;
+   apontada pela revisão da loja. O ZML (`@zeppos/zml` 0.0.27, `dist/base/base-page.js` e `dist/base/base-app.js`, via
+   `@zeppos/zml/base-page` e `@zeppos/zml/base-app`, que entram no bundle) executa
+   `require("@zos/device").getDeviceInfo` no carregamento do módulo, mas só lê a propriedade e
+   descarta o valor (conferido: a função nunca é chamada; o risco está no `require`), então a remoção deve ser segura;
    a conferência no relógio continua necessária.
 
 ## Decisões do usuário
@@ -80,8 +81,8 @@ const MODERN_PERMISSIONS = [
    - nenhuma permissão declarada sem import correspondente (pega o `data:os.device.info`).
    - Como ficou: a tabela do teste mapeia **nome importado → permissão** por módulo
      (`@zos/sensor`, `@zos/device`, `@zos/interaction`, `@zos/storage`, `@zos/alarm`,
-     `@zos/notification`, `@zos/app-service`); `@zos/display` não tem `@permissionCode` e fica
-     fora. `exit` de `@zos/app-service` tem `device:os.bg_service` nos typings (l.1011).
+     `@zos/notification`, `@zos/app-service`); `@zos/ui`, `@zos/router`, `@zos/display` e `@zos/i18n` não têm
+     `@permissionCode` (typings 3.0.1) e estão na tabela como módulos sem permissão. `exit` de `@zos/app-service` tem `device:os.bg_service` nos typings (l.1011).
 3. Rodar `npm test` e `node scripts/build.js --api all --verify`; conferir as permissões nos
    `build/api-*/app.json`.
 4. `docs/plans/README.md`: status → implementado.
@@ -89,7 +90,11 @@ const MODERN_PERMISSIONS = [
 ## Testes
 
 - `npm test` (cobertura ≥90% linhas / ≥80% branches por arquivo continua valendo).
-- `test/permissions.test.mjs` falha se alguém importar um sensor novo sem declarar a permissão.
+- `test/permissions.test.mjs` falha se: um módulo `@zos/*` importado não está na tabela; um nome
+  importado de módulo com permissão não está na tabela; há import `* as`/default de módulo com
+  permissão (exige import nomeado); falta ou sobra permissão nos perfis modern (derivados de
+  `build.config.js` por `tree: 'modern'`); `legacy/app.json` deixa de ter `permissions: []`.
+  `require()` dinâmico não é checado.
 
 ## Só valida no relógio / console da Zepp
 
@@ -100,6 +105,7 @@ const MODERN_PERMISSIONS = [
   ou sobrando.
 - Que remover `data:os.device.info` não quebra nada no aparelho (nenhum import direto, mas o ZML
   referencia `getDeviceInfo`; se o app não abrir sem a permissão, ela volta).
+- Lembrete do remédio (app-service) dispara e encerra normalmente.
 - Instalar em um modelo sem sensor de SpO₂ ou estresse com a permissão declarada: o app instala
   e os outros sensores continuam lendo.
 
@@ -124,6 +130,9 @@ const MODERN_PERMISSIONS = [
 - **API 1.0**: ausência de permissão para `hmSensor` deduzida da doc (nenhuma lista, exemplo
   `[]`); não testado no relógio. NÃO verificado em hardware.
 - Comportamento exato do firmware quando falta a permissão (exceção × valor 0). NÃO verificado.
+- `device:os.bg_service`: mantida porque os typings 3.0.1 marcam `exit` (`@zos/app-service`,
+  l.1011) com `@permissionCode`; a doc do App Service diz que execução única via alarme não
+  precisa dela. Que `exit()` exija a permissão em runtime NÃO está confirmado. NÃO verificado no relógio.
 
 ## `legacy/` (API 1.0)
 

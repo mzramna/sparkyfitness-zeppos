@@ -7,8 +7,9 @@ Plano: `docs/plans/sensor-permissions.md` (o PR #28 mesclou só o plano).
 - `build.config.js` (`MODERN_PERMISSIONS`) e `app.json` da raiz: + `data:user.hd.distance`,
   `data:user.hd.spo2`, `data:user.hd.stress`; − `data:os.device.info` (sem import de `@zos/device`).
 - `test/permissions.test.mjs`: perfis 3.0/3.6/4.0 iguais ao padrão e ao `app.json` da raiz;
-  todo import de `@zos/*` com permissão declarada; nenhuma permissão sobrando; nome importado
-  fora da tabela falha.
+  módulo `@zos/*` fora da tabela falha; import nomeado de módulo com permissão checado contra a
+  tabela (namespace/default falha); nenhuma permissão sobrando; perfis modern derivados do config;
+  `legacy/app.json` com `permissions: []`.
 - `legacy/` (API 1.0): sem mudança, `permissions: []` (controle de permissões só a partir do 2.0).
 - Fora: `debug: false` no legacy e `appId`.
 
@@ -27,6 +28,7 @@ Plano: `docs/plans/sensor-permissions.md` (o PR #28 mesclou só o plano).
 - `Distance/BloodOxygen/Stress` leem e o sync `direct` envia os valores.
 - App abre sem `data:os.device.info` (o ZML referencia `getDeviceInfo` sem chamar).
 - Modelo sem sensor de SpO₂/estresse instala e os outros sensores continuam lendo.
+- Lembrete do remédio (app-service) dispara e encerra normalmente (`bg_service`).
 - Console da Zepp/loja aceita o pacote sem apontar permissão faltando ou sobrando.
 
 ## Não verificado
