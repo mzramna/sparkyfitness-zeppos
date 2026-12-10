@@ -20,7 +20,8 @@ Plano completo: `docs/plans/med-reminder-alarms.md`.
 - [x] 6. legacy: app-side, page/index, page/list, utils/reminders, i18n (Sonnet)
 - [x] 7. `CONTRACT.md`, `HANDOFF.md`, status da tabela (Haiku)
 - [x] 8. `npm test` + `node scripts/build.js --api all --verify`
-- [ ] Code review Opus; tratar achados; commit final apagando este handoff
+- [x] Code review Opus; achados tratados (c705331 getAllAlarms só vivos, c7c5d17 adiado sobrevive ao sync, 55dcd38 legacy migra ids do SysPro)
+- [ ] Rebase em origin/main (conflito previsto em `docs/plans/README.md`, linhas vizinhas da tabela: manter as duas linhas); commit final apagando este handoff
 
 ## Pendências / riscos
 
