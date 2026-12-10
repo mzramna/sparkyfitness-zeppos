@@ -12,6 +12,12 @@ nada, só uma tela preta". O usuário esclareceu que "atalho" = o widget do most
 > `onCreate` do App falhar, o widget ainda desenha o resumo do cache e mostra o erro numa linha.
 > **Não corrige a causa** de nenhuma hipótese (H2 é teórica, H1/H4 dependem do relógio). O que o usuário deve trazer
 > está em "O que trazer do relógio".
+>
+> **Os `try/catch` NÃO pegam falha na carga de módulos** (H4): se o `import` do zml no `app.js`
+> (`let e=Buffer`, `require('@zos/ble')`, `@zos/device` no topo de `zml-app.js`) ou um `import` do
+> próprio widget lançar, nenhum código desta branch chega a rodar e a tela segue totalmente preta.
+> Próximo passo nesse caso: outro plano (`fix/`) para tirar o zml do caminho do widget (ver
+> "Decisão: o zml fica no `app.js` por ora").
 
 ## Problema (evidência no código)
 
@@ -107,6 +113,18 @@ as MessageBuilder in the Page."
   continuam iguais (o `BasePage` lê `globalData.messaging`, que o mixin grava **antes** do
   `connect()`).
 - Não remover o `BaseApp` (as páginas dependem de `globalData.messaging` para o sync por BLE).
+
+### Decisão: o zml fica no `app.js` por ora
+- **Fato:** o `app.js` continua carregando `zml-app.js` e rodando `messaging.connect()`
+  (`ble.createConnect`) também no contexto do widget; esta branch só impede que um erro **em
+  tempo de execução** desse `onCreate` derrube o App.
+- **Por que não tirar agora:** (1) não há evidência de que o connect lance no widget (a doc só diz
+  que BLE em tempo real "não é suportado" no widget); (2) o `BasePage` do zml lê
+  `getApp()._options.globalData.messaging` na **carga** de cada página (`zml-page.js`), então tirar
+  o `BaseApp` exige criar o messaging nas páginas (`page/index.js`, `page/list.js`,
+  `page/fasting.js`) e re-testar o sync BLE — mudança grande, sem validação possível aqui.
+- **Gatilho:** se o relógio mostrar `app: <erro>` vindo do BLE ou a tela seguir **totalmente**
+  preta, abrir outro plano para tirar o zml do caminho do widget.
 
 ### `legacy/`
 - **Não se aplica**: API 1.0 não tem `SecondaryWidget` (exige API ≥ 2.0); `legacy/app.json` não
