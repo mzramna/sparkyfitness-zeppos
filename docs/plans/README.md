@@ -41,13 +41,13 @@ a tabela abaixo cita o arquivo pelo nome, e plano de branch ainda não mergeada 
 | `card-icon-tap.md` | Toque no ícone/margem esquerda do cartão do dashboard abre o cartão | relato do usuário ("o atalho não funciona direito") | `fix/card-icon-tap` | implementado (pendente de validação no relógio) |
 | `store-publication.md` | Publicação na loja Zepp: guia de publicação, textos e ícone da loja (appId, capturas e release por tag ficam fora ou pendentes) | pedido do usuário (pós-v1.1.0) | `feat/store-publication` | implementado (capturas pendentes do usuário) |
 | `sensor-permissions.md` | Permissões de distância/SpO₂/estresse no `app.json` | review do PR #26 (loja) | `fix/sensor-permissions` | planejado |
-| `med-reminder-alarms.md` | Lembrete de remédio robusto: falha na busca preserva alarmes, janela de 7 dias, sem alarmes fantasmas, não notifica dose já feita | relato do usuário ("parou de alertar na hora certa") | `fix/med-reminder-alarms` | planejado |
+| `med-reminder-alarms.md` | Lembrete de remédio robusto: falha na busca preserva alarmes, janela de 7 dias, sem alarmes fantasmas, não notifica dose já feita | relato do usuário ("parou de alertar na hora certa") | `fix/med-reminder-alarms` | implementado (pendente de validação no relógio) |
 
 ## Análise: planejado × implementado × novidades do SparkyFitness
 
 ### O que já foi planejado para este app
 Vem de `HANDOFF.md`, `docs/architecture.md`, `README.md` e `CONTRACT.md`, e **está implementado**:
-água com recipientes, remédios (doses de hoje+amanhã, alarme com Tomado/Pular, PRN), ciclo,
+água com recipientes, remédios (lembretes de 7 dias, alarme com Tomado/Pular, PRN), ciclo,
 humor, sintomas, alimentação com tipos de refeição, jejum com protocolos, sync offline
 (BLE → `app-side` e Wi-Fi → `utils/direct-sync.js`), saúde (passos/calorias/distância/FC/FC de repouso/SpO2/estresse/sono),
 coroa digital, deslize entre abas, i18n PT-BR/EN-US e o app `legacy/` para API 1.0.

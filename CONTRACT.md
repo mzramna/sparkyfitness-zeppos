@@ -8,7 +8,7 @@ Datas são strings `YYYY-MM-DD` no fuso do celular. **Tudo que o relógio mostra
 Envia a fila e atualiza o catálogo e o dia `date` (o dia visível; hoje se nada foi selecionado).
 Resposta: `{ synced: string[], catalog?: Catalog, day?: Day, alarms?: Dose[], sensorMode, config: Config, error?: string }`
 - `synced`: ids confirmados pelo servidor + ids de `health` descartados fora do modo `direct` (o relógio os tira da fila).
-- `alarms`: doses de **hoje + amanhã** para os lembretes, independente de `date`. Só vem junto com `day`.
+- `alarms`: doses dos **próximos 7 dias** (hoje + 6) para os lembretes, independente de `date`. Só vem junto com `day`. **`null`** = a busca de remédios ou de entradas falhou: o relógio não mexe nos alarmes existentes e avisa no toast (`dash.remindersStale`); `[]` = não há doses (cancela). O relógio agenda no máximo 30 alarmes (`MAX_ALARMS`), os mais próximos. No `legacy/` a resposta do sync também traz `alarms` (mesmo formato); `today.doses` segue hoje+amanhã para a lista.
 - `sensorMode` e `config` vêm também na resposta de erro.
 
 ### `day` — `{ date: string }`

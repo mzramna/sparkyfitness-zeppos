@@ -1,6 +1,6 @@
 # Plano — lembrete de remédio robusto (`fix/med-reminder-alarms`)
 
-Status: planejado
+Status: implementado (pendente de validação no relógio)
 
 ## Problema
 

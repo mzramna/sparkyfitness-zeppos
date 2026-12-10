@@ -12,14 +12,14 @@ Plano completo: `docs/plans/med-reminder-alarms.md`.
 ## Passos
 
 - [x] Plano + linha na tabela de `docs/plans/README.md` + este handoff
-- [ ] 1. Testes que reproduzem C1 (falha → `[]`) e C3 (fantasmas); `getAllAlarms` no fake (Haiku)
-- [ ] 2. `fetchAlarms` 7 dias e `null` em falha — `app-side/api.js` + `utils/direct-sync.js` (Sonnet)
-- [ ] 3. `utils/reminders.js`: `getAllAlarms()` ∪ ids, `MAX_ALARMS = 30` (Haiku)
-- [ ] 4. `page/index.js`: agenda só array; toast `dash.remindersStale` (Haiku)
-- [ ] 5. `app-service/med_reminder.js`: não notifica dose `done` (Haiku)
-- [ ] 6. legacy: app-side, page/index, page/list, utils/reminders, i18n (Sonnet)
-- [ ] 7. `CONTRACT.md`, `HANDOFF.md`, status da tabela (Haiku)
-- [ ] 8. `npm test` + `node scripts/build.js --api all --verify`
+- [x] 1. Testes que reproduzem C1 (falha → `[]`) e C3 (fantasmas); `getAllAlarms` no fake (Haiku)
+- [x] 2. `fetchAlarms` 7 dias e `null` em falha — `app-side/api.js` + `utils/direct-sync.js` (Sonnet)
+- [x] 3. `utils/reminders.js`: `getAllAlarms()` ∪ ids, `MAX_ALARMS = 30` (Haiku)
+- [x] 4. `page/index.js`: agenda só array; toast `dash.remindersStale` (Haiku)
+- [x] 5. `app-service/med_reminder.js`: não notifica dose `done` (Haiku)
+- [x] 6. legacy: app-side, page/index, page/list, utils/reminders, i18n (Sonnet)
+- [x] 7. `CONTRACT.md`, `HANDOFF.md`, status da tabela (Haiku)
+- [x] 8. `npm test` + `node scripts/build.js --api all --verify`
 - [ ] Code review Opus; tratar achados; commit final apagando este handoff
 
 ## Pendências / riscos
