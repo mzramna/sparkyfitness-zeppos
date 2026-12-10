@@ -43,12 +43,13 @@ a tabela abaixo cita o arquivo pelo nome, e plano de branch ainda não mergeada 
 | `wifi-direct-sync.md` | Prioridade de sincronização configurável no app do celular (celular primeiro [padrão], Wi-Fi primeiro, só celular, só Wi-Fi) e fim do reenvio duplicado na troca de rota | pedido do usuário | `fix/wifi-direct-sync` | implementado (pendente de validação no relógio) |
 | `sensor-permissions.md` | Permissões de distância/SpO₂/estresse no `app.json` | review do PR #26 (loja) | `fix/sensor-permissions-impl` | implementado (pendente de validação no relógio) |
 | `widget-black-screen.md` | Widget do mostrador abre só tela preta: parte fixa antes da variável, `try/catch` com o erro na tela, `onCreate` do `app.js` protegido | relato do usuário ("atalho" = widget, só tela preta) | `fix/widget-black-screen` | implementado (pendente de validação no relógio) |
+| `med-reminder-alarms.md` | Lembrete de remédio robusto: falha na busca preserva alarmes, janela de 7 dias, sem alarmes fantasmas, não notifica dose já feita | relato do usuário ("parou de alertar na hora certa") | `fix/med-reminder-alarms` | implementado (pendente de validação no relógio) |
 
 ## Análise: planejado × implementado × novidades do SparkyFitness
 
 ### O que já foi planejado para este app
 Vem de `HANDOFF.md`, `docs/architecture.md`, `README.md` e `CONTRACT.md`, e **está implementado**:
-água com recipientes, remédios (doses de hoje+amanhã, alarme com Tomado/Pular, PRN), ciclo,
+água com recipientes, remédios (lembretes de 7 dias, alarme com Tomado/Pular, PRN), ciclo,
 humor, sintomas, alimentação com tipos de refeição, jejum com protocolos, sync offline
 (BLE → `app-side` e Wi-Fi → `utils/direct-sync.js`), saúde (passos/calorias/distância/FC/FC de repouso/SpO2/estresse/sono),
 coroa digital, deslize entre abas, i18n PT-BR/EN-US e o app `legacy/` para API 1.0.

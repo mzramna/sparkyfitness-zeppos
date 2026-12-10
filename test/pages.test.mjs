@@ -244,6 +244,27 @@ test('sync: envia a fila e a data, guarda catálogo e dia, reaplica o que foi re
   assert.equal(replaces(Z).at(-1).url, 'page/index')
 })
 
+test('sync com alarms null preserva os alarmes e avisa no toast', async () => {
+  const { Z } = await open('page/index.js', { days: [fixture()], request: async () => ({ synced: [], day: fixture(), alarms: null }) })
+  Z.alarm._map.set(900, {})
+  Z.storage.setItem('alarms', '[900]')
+  tap(Z, 'dash.sync (')
+  await tick(); await tick()
+  assert.ok(Z.alarm._map.has(900))
+  assert.equal(Z.storage.getItem('alarms'), '[900]')
+  assert.ok(toasts(Z).includes('0 dash.sent (dash.viaPhone) (dash.remindersStale)'))
+})
+
+test('sync com alarms [] cancela os alarmes existentes e não avisa', async () => {
+  const { Z } = await open('page/index.js', { days: [fixture()], request: async () => ({ synced: [], day: fixture(), alarms: [] }) })
+  Z.alarm._map.set(900, {})
+  Z.storage.setItem('alarms', '[900]')
+  tap(Z, 'dash.sync (')
+  await tick(); await tick()
+  assert.equal(Z.alarm._map.has(900), false)
+  assert.ok(toasts(Z).includes('0 dash.sent (dash.viaPhone)'))
+})
+
 test('sync de um dia passado manda essa data', async () => {
   const sent = []
   const { Z } = await open('page/index.js', { days: [dayOn(YESTERDAY)], sel: YESTERDAY, request: async (m) => { sent.push(m); return { synced: [] } } })

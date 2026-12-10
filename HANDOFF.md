@@ -18,6 +18,7 @@ Estado em 2026-10-27. Trabalho interrompido por limite de cota dos agentes.
 - **Commitado junto com este handoff**: `maskSecret()` em `setting/index.js` e `legacy/setting/index.js` (só últimos 4; chave curta totalmente mascarada), estilos de input com `overflow:hidden/nowrap/ellipsis`, testes em `test/setting.test.mjs`. 133/133 testes.
 
 ## Continuação (2026-12-02)
+- **Lembretes robustos** (`fix/med-reminder-alarms`): janela de 7 dias, `alarms: null` quando a busca falha (alarmes existentes ficam e o toast avisa), cancelamento por `getAllAlarms()` (ids guardados só como fallback; teto 30), `med_reminder` não notifica dose feita; legacy equivalente (`alarm_doses`). Pendente de validação no relógio.
 - **Corrigido**: o sync Wi-Fi direto (`utils/direct-sync.js`) gravava o cache do dia sem `doses`, `cycle`, `symptoms`, `foods` e `mealTypes`. Como `page/index.js` chama `scheduleReminders(today.doses)`, cada sync direto cancelava todos os alarmes de remédio e esvaziava as abas. Agora baixa os mesmos endpoints do `app-side` e monta o mesmo `Today` (doses via `dueDoses`). Teste de paridade em `test/direct-sync.test.mjs`.
 - **Cobertura**: 100% de linhas, branches e funções em todos os arquivos do app (147 testes).
 - **Build**: `node scripts/build.js --api all` gerou os 4 `.zab` (1.0, 3.0, 3.6 e 4.0); `--verify` passou nos quatro perfis. Neste ambiente o `zeus` global não instala (permissão), então rodei com `ZEUS_BIN`/`NODE_PATH` apontando para uma instalação em `/tmp`.

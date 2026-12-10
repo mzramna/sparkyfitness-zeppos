@@ -33,7 +33,7 @@ const TABLE = {
     onDigitalCrown: null, offDigitalCrown: null,
   },
   '@zos/storage': { localStorage: 'device:os.local_storage' },
-  '@zos/alarm': { set: 'device:os.alarm', cancel: 'device:os.alarm' },
+  '@zos/alarm': { set: 'device:os.alarm', cancel: 'device:os.alarm', getAllAlarms: 'device:os.alarm' },
   '@zos/notification': { notify: 'device:os.notification' },
   // bg_service: typings marcam `exit` com @permissionCode; a doc do App Service diz que execução única via alarme não precisa (NÃO verificado no relógio).
   '@zos/app-service': { exit: 'device:os.bg_service' },

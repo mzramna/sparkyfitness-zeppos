@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { reset, load } from './helpers.mjs'
-import { routes, sendRoutes, DAY, next } from './fixtures/full-routes.mjs'
+import { routes, sendRoutes, DAY, next, addDays } from './fixtures/full-routes.mjs'
 
 const S = { server: 'https://sf.test/', apiKey: 'K' }
 const PAST = '2026-10-20'
@@ -193,19 +193,35 @@ test('data inválida lança sem chamar a rede', async () => {
 
 // ---- alarmes ----
 
-test('alarmes: hoje e amanhã numa chamada só; o dia visto continua de um dia só', async () => {
+test('alarmes: 7 dias numa chamada só; o dia visto continua de um dia só', async () => {
   const { Z, api } = await setup({ routes: routes() })
   const alarms = await api.fetchAlarms()
   assert.deepEqual(paths(Z).filter((u) => u.includes('/medications/entries')),
-    [`/api/v2/medications/entries?fromDate=${DAY}&toDate=${next(DAY)}`])
-  assert.deepEqual([...new Set(alarms.map((a) => localDay(a.scheduled_for)))], [DAY, next(DAY)])
-  assert.equal(alarms.length, 4)
+    [`/api/v2/medications/entries?fromDate=${DAY}&toDate=${addDays(DAY, 6)}`])
+  assert.deepEqual([...new Set(alarms.map((a) => localDay(a.scheduled_for)))], [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(DAY, i)))
+  assert.equal(alarms.length, 14)
   assert.equal((await api.fetchDay(DAY)).doses.length, 2)
 })
 
-test('alarmes: falha na rede vira lista vazia', async () => {
-  const { api } = await setup({ routes: without(/medications/) })
+test('alarmes: falha na busca de remédios ou de entradas devolve null (não apagar alarmes)', async () => {
+  const { api } = await setup({ routes: without(/medications\?activeOnly/) })
+  assert.equal(await api.fetchAlarms(), null)
+  const { api: semEntradas } = await setup({ routes: without(/medications\/entries/) })
+  assert.equal(await semEntradas.fetchAlarms(), null)
+})
+
+test('alarmes: sem remédios devolve []', async () => {
+  const r = routes(); r['/api/v2/medications?activeOnly=true'] = []
+  const { api } = await setup({ routes: r })
   assert.deepEqual(await api.fetchAlarms(), [])
+})
+
+test('alarmes: entrada sem entry_date vale só para hoje, não apaga os outros 6 dias', async () => {
+  const r = routes()
+  r[`/api/v2/medications/entries?fromDate=${DAY}&toDate=${addDays(DAY, 6)}`] = [{ id: 'e9', medication_id: 'm1', schedule_id: 's1', status: 'taken' }]
+  const { api } = await setup({ routes: r })
+  const s1 = (await api.fetchAlarms()).filter((a) => a.schedule_id === 's1')
+  assert.deepEqual(s1.map((a) => a.done), [true, false, false, false, false, false, false])
 })
 
 // ---- envio ----

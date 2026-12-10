@@ -195,6 +195,41 @@ test('regressão: o today do sync Wi-Fi mantém os alarmes de remédio agendados
   assert.deepEqual([...Z.alarm._map.keys()], ids2)
 })
 
+test('alarmes: janela de 7 dias e null quando remédios ou entradas falham', async () => {
+  reset()
+  const { saveConfig, directSync } = await load('utils/direct-sync.js')
+  saveConfig({ server: 'https://sparky.test', apiKey: 'k' })
+  const urls = []
+  const meds = [{ id: 'm1', name: 'L', dose_amount: 5, dose_unit: 'mg', schedules: [{ id: 's1', schedule_type_id: 'daily', time_of_day: '23:59:00' }] }]
+  const mk = (falha) => async ({ url }) => {
+    urls.push(url)
+    if (falha && url.includes(falha)) return { status: 500, body: 'erro' }
+    if (url.includes('/api/daily-summary')) return { status: 200, body: '{}' }
+    if (url.includes('/api/v2/medications/entries')) return { status: 200, body: '[]' }
+    if (url.includes('/api/v2/medications')) return { status: 200, body: JSON.stringify(meds) }
+    return { status: 200, body: 'null' }
+  }
+  globalThis.fetch = mk()
+  const ok = await directSync([])
+  const pad = (n) => String(n).padStart(2, '0')
+  const dayOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+  const n = new Date()
+  const hoje = dayOf(n), fim = dayOf(new Date(n.getFullYear(), n.getMonth(), n.getDate() + 6))
+  assert.equal(ok.alarms.length, 7)
+  assert.equal(new Set(ok.alarms.map((a) => dayOf(new Date(a.scheduled_for)))).size, 7)
+  assert.ok(urls.some((u) => u.endsWith(`/medications/entries?fromDate=${hoje}&toDate=${fim}`)))
+  for (const falha of ['/api/v2/medications/entries', '/api/v2/medications?']) {
+    globalThis.fetch = mk(falha)
+    assert.equal((await directSync([])).alarms, null)
+  }
+  globalThis.fetch = async ({ url }) => ({ status: 200, body: url.includes('/api/v2/medications') ? '[]' : url.includes('/api/daily-summary') ? '{}' : 'null' })
+  assert.deepEqual((await directSync([])).alarms, [])
+  // entrada sem entry_date vale só para hoje
+  globalThis.fetch = async ({ url }) => ({ status: 200, body: url.includes('/medications/entries') ? JSON.stringify([{ medication_id: 'm1', schedule_id: 's1', status: 'taken' }])
+    : url.includes('/api/v2/medications') ? JSON.stringify(meds) : url.includes('/api/daily-summary') ? '{}' : 'null' })
+  assert.deepEqual((await directSync([])).alarms.map((a) => a.done), [true, false, false, false, false, false, false])
+})
+
 test('directSync trata erros de HTTP e ausência de config', async () => {
   reset()
   const { saveConfig, directSync } = await load('utils/direct-sync.js')

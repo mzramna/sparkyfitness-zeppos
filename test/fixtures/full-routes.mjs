@@ -2,14 +2,15 @@
 import { readFileSync } from 'node:fs'
 const j = (n) => JSON.parse(readFileSync(new URL(`./${n}.json`, import.meta.url)))
 export const DAY = '2026-10-24'
-export const next = (d) => new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8) + 1)).toISOString().slice(0, 10)
+export const addDays = (d, n) => new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8) + n)).toISOString().slice(0, 10)
+export const next = (d) => addDays(d, 1)
 
 export const routes = (d = DAY) => ({
   [`/api/daily-summary?date=${d}`]: j('summary'),
   '/api/water-containers': j('containers'),
   '/api/v2/medications?activeOnly=true': j('medications'),
   [`/api/v2/medications/entries?fromDate=${d}&toDate=${d}`]: [{ id: 'e1', medication_id: 'm1', schedule_id: 's1', status: 'taken', entry_date: d }],
-  [`/api/v2/medications/entries?fromDate=${d}&toDate=${next(d)}`]: [{ id: 'e1', medication_id: 'm1', schedule_id: 's1', status: 'taken', entry_date: d }],
+  [`/api/v2/medications/entries?fromDate=${d}&toDate=${addDays(d, 6)}`]: [{ id: 'e1', medication_id: 'm1', schedule_id: 's1', status: 'taken', entry_date: d }],
   [`/api/v2/cycle/overview?date=${d}`]: { settings: { id: 1 }, date: d, phase: 'luteal', cycleDay: 20, log: { flow_level: 'light' }, late: { isLate: false, daysLate: 0 } },
   // envelopado: o fake de fetch confunde `status` do corpo com o HTTP
   '/api/fasting/current': { status: 200, body: JSON.stringify({ id: 'f1', start_time: '2026-10-23T20:00:00Z', target_end_time: '2026-10-24T12:00:00Z', fasting_type: '16:8', status: 'ACTIVE' }) },

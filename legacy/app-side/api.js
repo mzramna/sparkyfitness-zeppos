@@ -51,6 +51,19 @@ const opt = (p, fallback) => p.catch(() => fallback)
 // Mesma conta do app: valor * quantidade / porção.
 const macro = (entries, k) => Math.round((entries || []).reduce((s, e) => s + (e[k] || 0) * e.quantity / (e.serving_size || 1), 0))
 
+// Lembretes: 7 dias. Devolve null quando a busca falha: o relógio não mexe nos alarmes existentes.
+const ALARM_DAYS = 7
+export async function fetchAlarms(now = new Date()) {
+  const to = dayStr(new Date(now.getFullYear(), now.getMonth(), now.getDate() + ALARM_DAYS - 1))
+  try {
+    const [meds, entries] = await Promise.all([
+      call('GET', '/api/v2/medications?activeOnly=true'),
+      call('GET', `/api/v2/medications/entries?fromDate=${dayStr(now)}&toDate=${to}`)
+    ])
+    return dueDoses(meds, entries, now, ALARM_DAYS)
+  } catch (e) { return null }
+}
+
 export async function fetchToday(now = new Date()) {
   const date = dayStr(now)
   const next = dayStr(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1))

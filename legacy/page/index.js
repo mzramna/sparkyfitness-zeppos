@@ -205,17 +205,21 @@ Page({
     messageBuilder
       .request({ method: 'sync', params: { entries: load() } }, { timeout: 60000 })
       .then((res = {}) => {
-        const { synced = [], today, error, config } = res
+        const { synced = [], today, alarms, error, config } = res
         if (config) saveConfig(config)
         remove(synced || [])
         if (today) {
           saveToday(today)
-          try {
-            scheduleReminders(today.doses)
-          } catch (e) {}
+          // alarms null = busca falhou: os alarmes existentes ficam
+          if (Array.isArray(alarms)) {
+            try {
+              scheduleReminders(alarms)
+            } catch (e) {}
+          }
         }
+        const stale = alarms === null ? ` (${t('dash.remindersStale')})` : ''
         hmUI.showToast({
-          text: error ? `${t('dash.error')}: ${error}` : `${(synced || []).length} ${t('dash.sent')}`
+          text: error ? `${t('dash.error')}: ${error}` : `${(synced || []).length} ${t('dash.sent')}${stale}`
         })
         if (today) {
           hmApp.reloadPage({ url: 'page/index' })

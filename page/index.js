@@ -220,9 +220,11 @@ Page(BasePage({
     // applyPending reaplica o que foi registrado durante os até 60 s de espera (a fila já sem os confirmados).
     if (day) {
       saveDay(applyPending(day))
-      try { scheduleReminders(alarms) } catch (e) {}
+      if (Array.isArray(alarms)) try { scheduleReminders(alarms) } catch (e) {}
     }
-    showToast({ content: error ? `${t('dash.error')}: ${error}` : `${before + synced.length} ${t('dash.sent')} (${route === 'phone' ? t('dash.viaPhone') : t('dash.viaWifi')})` })
+    // alarms null = busca de remédios falhou: os alarmes existentes ficam e o usuário é avisado.
+    const stale = alarms === null ? ` (${t('dash.remindersStale')})` : ''
+    showToast({ content: error ? `${t('dash.error')}: ${error}` : `${before + synced.length} ${t('dash.sent')} (${route === 'phone' ? t('dash.viaPhone') : t('dash.viaWifi')})${stale}` })
     replace({ url: 'page/index' })
   },
   onDestroy() {

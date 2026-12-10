@@ -13,7 +13,8 @@ AppService({
     try {
       const p = JSON.parse(param)
       // O dia é o da dose, não o selecionado no app: tocar em Tomei não pode cair em outro dia.
-      const date = p.dose && p.dose.scheduled_for ? localDate(new Date(p.dose.scheduled_for)) : localDate(new Date())
+      const base = p.dose || p
+      const date = base.scheduled_for ? localDate(new Date(base.scheduled_for)) : localDate(new Date())
       if (p.status === 'snooze') {
         // Só adia o que ainda não foi respondido: o alarme pode chegar depois de Tomei/Pular.
         const cur = loadDay(date)?.doses?.find((x) => x.medication_id === p.dose.medication_id &&
@@ -24,11 +25,16 @@ AppService({
         push('meds', { medication_id, schedule_id, scheduled_for, status: p.status, dose_amount, dose_unit }, date)
         markDone(p.dose, date)
       } else {
-        const doseText = [p.dose_amount, p.dose_unit].filter((x) => x != null).join(' ')
-        notify({ title: p.label || getText('dash.meds'), content: doseText || getText('list.dose'), vibrate: 1,
-          actions: [{ text: getText('taken'), file: FILE, param: JSON.stringify({ dose: p, status: 'taken' }) },
-            { text: getText('skip'), file: FILE, param: JSON.stringify({ dose: p, status: 'skipped' }) },
-            { text: getText('snooze'), file: FILE, param: JSON.stringify({ dose: p, status: 'snooze' }) }] })
+        // O alarme vale por até 7 dias sem sync: dose já marcada no relógio não notifica.
+        const cur = loadDay(date)?.doses?.find((x) => x.medication_id === p.medication_id &&
+          x.schedule_id === p.schedule_id && x.scheduled_for === p.scheduled_for)
+        if (!cur || !cur.done) {
+          const doseText = [p.dose_amount, p.dose_unit].filter((x) => x != null).join(' ')
+          notify({ title: p.label || getText('dash.meds'), content: doseText || getText('list.dose'), vibrate: 1,
+            actions: [{ text: getText('taken'), file: FILE, param: JSON.stringify({ dose: p, status: 'taken' }) },
+              { text: getText('skip'), file: FILE, param: JSON.stringify({ dose: p, status: 'skipped' }) },
+              { text: getText('snooze'), file: FILE, param: JSON.stringify({ dose: p, status: 'snooze' }) }] })
+        }
       }
     } catch (e) { /* param inválido: nada a fazer */ }
     exit()

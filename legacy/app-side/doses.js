@@ -36,11 +36,14 @@ const isDone = (e, med, sched, day) =>
   (e.status === 'taken' || e.status === 'skipped') && (!e.entry_date || e.entry_date.slice(0, 10) === day) &&
   (e.schedule_id === sched.id || (e.medication_id === med.id && !e.schedule_id))
 
-export function dueDoses(medications, entries, now = new Date()) {
-  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+// days: quantos dias a partir de hoje (2 = hoje e amanhã, usado na lista; 7 nos lembretes).
+export function dueDoses(medications, entries, now = new Date(), days = 2) {
   const out = []
-  for (const date of [now, tomorrow]) {
+  for (let i = 0; i < days; i++) {
+    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i)
     const day = dayStr(date)
+    // entrada sem entry_date só vale para hoje (senão apagaria o alarme dos outros dias)
+    const es = i ? (entries || []).filter((e) => e.entry_date) : entries
     const slots = []
     for (const med of medications || []) {
       if (med.is_active === false) continue
@@ -59,7 +62,7 @@ export function dueDoses(medications, entries, now = new Date()) {
         scheduled_for: new Date(date.getFullYear(), date.getMonth(), date.getDate(), hh, mm).toISOString(),
         label: s.time_of_day ? `${med.name} ${s.time_of_day.slice(0, 5)}` : med.name,
         dose_amount: s.dose_amount ?? med.dose_amount ?? med.strength_value ?? null, dose_unit: med.dose_unit ?? med.strength_unit ?? null,
-        done: (entries || []).some((e) => isDone(e, med, s, day))
+        done: (es || []).some((e) => isDone(e, med, s, day))
       })
     }
   }
