@@ -28,8 +28,8 @@ o picker): reconfirmar com o usuário antes do merge.
 - [x] 4. i18n PT-BR/EN-US (Haiku)
 - [x] 5. `CONTRACT.md` + status na tabela (Haiku)
 - [x] 6. `npm test` + `node scripts/build.js --api all --verify`
-- [ ] 7. Captura no relógio (orquestrador, bridge) do picker, da coroa e do histórico agrupado
-- [ ] 8. Code review Opus; tratar todos os achados; commit final apagando este handoff
+- [ ] 7. (vai para o checklist "Só no relógio" do PR) Captura no relógio (orquestrador, bridge) do picker, da coroa e do histórico agrupado
+- [x] 8. Code review Opus; tratar todos os achados; commit final apagando este handoff
 
 ## Pendências / riscos
 

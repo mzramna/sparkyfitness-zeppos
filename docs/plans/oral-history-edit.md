@@ -1,7 +1,7 @@
 # Plano — Cuidado bucal: abrir, excluir e ajustar um registro do histórico
 
 - **Branch**: `feat/oral-history-edit` (base: `main` @ `ad7c583`)
-- **Status**: em implementação
+- **Status**: implementado (validação no relógio pendente)
 - **Origem**: pedido do usuário — "quando abrir o histórico de escovação, deve poder clicar no
   registro e abrir as informações do registro, deve ter a opção de excluir o registro diretamente
   pelo relógio e ajustar o tempo gasto, podendo usar a coroa para aumentar o tempo gasto, deve usar
