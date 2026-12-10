@@ -138,3 +138,28 @@ test('erro na sincronização também devolve sensorMode', async () => {
   assert.match(r.error, /HTTP 500/)
   assert.equal(r.sensorMode, 'direct')
 })
+
+test('config: syncRoute validado no celular (padrão phone-first)', async () => {
+  for (const [saved, want] of [[undefined, 'phone-first'], ['wifi-first', 'wifi-first'], ['wifi-only', 'wifi-only'], ['x', 'phone-first']]) {
+    const Z = base({}, { ...S, syncRoute: saved })
+    assert.equal((await run(Z, 'config')).config.syncRoute, want, String(saved))
+  }
+})
+
+test('celular sem internet (fetch rejeita) marca offline; erro HTTP não marca', async () => {
+  let Z = base()
+  globalThis.fetch = async () => { throw new Error('Failed to fetch') }
+  let r = await run(Z, 'sync', { entries: [item('1', 'mood', { mood_value: 3 })] })
+  assert.deepEqual(r.synced, [])
+  assert.equal(r.offline, true)
+  assert.match(r.error, /Failed to fetch/)
+  globalThis.fetch = async () => { throw undefined }
+  r = await run(Z, 'sync', { entries: [item('1', 'mood', { mood_value: 3 })] })
+  assert.equal(r.error, 'sem rede')
+  Z = base({ '/api/mood': { status: 500, body: '' } })
+  r = await run(Z, 'sync', { entries: [item('1', 'mood', { mood_value: 3 })] })
+  assert.match(r.error, /HTTP 500/)
+  assert.equal(r.offline, undefined)
+  Z = reset({ settings: {} }) // sem credenciais: erro de configuração, não de rede
+  assert.equal((await run(Z, 'sync', { entries: [item('1', 'mood', { mood_value: 3 })] })).offline, undefined)
+})
