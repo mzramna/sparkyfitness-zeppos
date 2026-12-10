@@ -1,6 +1,6 @@
 # Plano — Widget do mostrador e Cuidado bucal pretos no relógio
 
-**Status: implementado (pendente de validação no relógio)**
+**Status: implementado (validação das interações no relógio pendente)**
 **Branch:** `fix/widget-black-screen-2` (base: `origin/main`, com o PR #31)
 **Antecessor:** `docs/plans/widget-black-screen.md` (hipóteses H1–H9, camada de diagnóstico).
 
@@ -192,9 +192,15 @@ Só a hipótese confirmada entra no diff. Contrato de dados: **sem mudança** em
 
 ## Passos
 
-**Feito (sem aparelho):** harness `test/device-runtime.mjs` vermelho no código antigo (5878a66), correção H13
-(18ef980), `npm test` e `--verify` verdes. Falta: instalar a correção e capturar as duas telas (passo 7) e o review.
-Os passos 1–5 abaixo (escada) só voltam se a captura ainda vier preta.
+**Feito:** harness `test/device-runtime.mjs` vermelho no código antigo (5878a66), correção H13 (18ef980),
+`npm test` e `--verify` verdes. **No relógio (Amazfit Balance, capturas pela bridge):** Cuidado bucal desenha
+(ícone, "Escovação", "Hoje: 0", Histórico, Registrar) e o widget desenha (título, anel, Consumidas/Queimadas,
+barra de água, "Abrir app"). Os passos 1–5 abaixo (escada) não foram necessários. Falta validar as interações
+(ver "Só no relógio").
+
+**Achado da validação, corrigido aqui:** a linha da dose mostrava "Remédios: 09:00 consiv 09:00" porque o
+app-side já grava a hora no rótulo (`app-side/doses.js`). `doseText()` em `utils/time.js` (e no `legacy/`) só
+prefixa a hora quando o rótulo não a contém; usado no widget, no painel e na lista (moderno e `legacy/`).
 
 | # | Passo | Modelo | Critério de sucesso verificável |
 |---|---|---|---|
@@ -211,8 +217,9 @@ Os passos 1–5 abaixo (escada) só voltam se a captura ainda vier preta.
 ## Testes
 
 `node --test` com o fake de `@zos/*` (`test/helpers.mjs`). Critério: nenhum caminho do
-`build()`/`onResume()` (inclusive chamado sem `this`) termina sem fundo + título + botão; o
-import que causou a falha não pode voltar (teste estático no código-fonte).
+`build()`/`onResume()` termina sem fundo + título + botão; o `export` que causou a falha não pode voltar
+(guarda estática no código-fonte). Os testes de H10 (`onResume` sem `this`) não foram escritos: H10 não se
+confirmou.
 
 **Limite:** o fake não carrega o zml real nem o runtime do widget; falha de carga de módulo
 (H4/H11) e o `this` real (H10) só se provam no aparelho.
@@ -223,15 +230,13 @@ relógio exporta nada". Detalhes na seção "Harness do runtime".
 
 ## Só no relógio
 
-- [ ] **Cuidado bucal** abre com o menu (ícone, título, contagem, Histórico, Registrar); timer, pausar/segurar e
-      complementos funcionam.
-- [ ] Captura de cada degrau usado, com o resultado na tabela do handoff.
-- [ ] Widget com conteúdo (fundo, título, anel ou convite, botão vermelho), **não** preto, no
-      Amazfit Balance; captura pela bridge.
-- [ ] Sair e voltar ao widget (onResume) mantém o conteúdo.
+- [x] **Cuidado bucal** abre com o menu (ícone, título, contagem, Histórico, Registrar), não preto (captura).
+- [x] Widget com conteúdo (fundo, título, anel, botão "Abrir app"), **não** preto, no Amazfit Balance (captura).
+- [ ] Cuidado bucal: tocar Registrar inicia o timer; toque curto pausa; segurar 3 s para; vibração na meta
+      (2 min padrão); "Desligada" não vibra.
+- [ ] Sair e voltar ao widget (onResume) mantém o conteúdo; abrir o widget com e sem dia em cache.
 - [ ] Toque em **Abrir app** abre o dashboard.
-- [ ] Se a correção mexer no `app.js` (H4): sincronizar pelo dashboard por BLE continua
-      funcionando.
+- [ ] Linha da dose sem hora repetida no widget, no painel e na lista (moderno e `legacy/`).
 - [ ] Quadrado 390: **NÃO verificado** (sem aparelho).
 
 ## Fora de escopo
