@@ -389,3 +389,182 @@ test('oral care: deslizar nos complementos salva os marcados uma única vez', as
   const kinds = JSON.parse(Z.storage.getItem('queue')).filter((x) => x.type === 'oral').map((x) => x.data.kind)
   assert.deepEqual(kinds, ['brushing', 'flossing', 'tongue_cleaning'])
 })
+
+// --- Histórico: detalhes, excluir, ajustar, complementos ---
+const TS = '2026-10-24T08:00:00.000Z'
+const hist = async (sessions, extra = {}) => {
+  timers.clear(); timeouts.clear()
+  const Z = reset()
+  const Q = await import('../utils/queue.js')
+  Q.saveDay({ ...fixture(), date: Q.todayStr(), oral: { count: 1, last_at: '08:00', sessions } })
+  await load('page/oral-care.js')
+  Z.page.onInit(); Z.page.build()
+  tap(Z, 'oral.history')
+  return { Z, Q, page: Z.page }
+}
+const brush = (o = {}) => ({ type: 'brushing', at: '08:00', duration: 120, ts: TS, id: 'b1', ...o })
+const tapAt = (Z, text, i = 0) => { const w = Z.widgets.filter((x) => x.props.text === text)[i]; (w.props.click_func || w.props.on_CLICK_UP)(w) }
+const queueOf = (Z) => JSON.parse(Z.storage.getItem('queue', '[]'))
+
+test('oral care: complementos da gravação usam o mesmo completed_at da escovação', async () => {
+  timers.clear(); timeouts.clear()
+  const Z = reset()
+  const Q = await import('../utils/queue.js')
+  Q.saveDay({ ...fixture(), date: Q.todayStr(), oral: { count: 0, last_at: null, sessions: [] } })
+  await load('page/oral-care.js')
+  Z.page.onInit(); Z.page.build()
+  tap(Z, 'oral.record'); tap(Z, 'oral.pause'); tap(Z, 'oral.stop')
+  Z.clock.advance(5000)
+  tap(Z, 'oral.floss'); tap(Z, 'oral.save')
+  const [b, f] = queueOf(Z).filter((x) => x.type === 'oral')
+  assert.equal(f.data.completed_at, b.data.completed_at)
+})
+
+test('oral care: histórico mostra uma linha por escovação com +N complementos', async () => {
+  const { Z } = await hist([brush(), { type: 'flossing', at: '08:00', duration: null, ts: TS, id: 'f1' }, { type: 'mouthwash', at: '08:00', duration: null, ts: TS, id: 'm1' }])
+  assert.deepEqual(texts(Z).filter((s) => /· 2:00/.test(s)), ['08:00 · 2:00 +2'])
+  assert.equal(texts(Z).filter((s) => s === 'oral.brushing').length, 1)
+})
+
+test('oral care: tocar no registro do histórico abre os detalhes da sessão certa', async () => {
+  const { Z, page } = await hist([brush({ id: 'a', ts: '2026-10-24T07:00:00.000Z', at: '07:00', duration: 60 }), brush()])
+  tapAt(Z, '08:00 · 2:00')
+  assert.equal(page.screen, 'detail')
+  assert.equal(page.target.id, 'b1')
+  assert.ok(texts(Z).includes('08:00 · 2:00') && texts(Z).includes('oral.adjust') && texts(Z).includes('oral.delete'))
+})
+
+test('oral care: ligar complemento no registro grava direto com o horário da escovação', async () => {
+  const { Z, Q } = await hist([brush()])
+  tapAt(Z, '08:00 · 2:00'); tap(Z, 'oral.floss')
+  const [it] = queueOf(Z).filter((x) => x.type === 'oral')
+  assert.equal(it.data.kind, 'flossing')
+  assert.equal(it.data.completed_at, TS)
+  assert.ok(texts(Z).includes('✓ oral.floss'))
+  assert.equal(Q.loadDay(Q.todayStr()).oral.sessions.length, 2)
+})
+
+test('oral care: desligar complemento pede confirmação; Não mantém, Sim exclui e volta aos detalhes', async () => {
+  const { Z, page } = await hist([brush(), { type: 'flossing', at: '08:00', duration: null, ts: TS, id: 'f1' }])
+  tapAt(Z, '08:00 · 2:00 +1'); tap(Z, '✓ oral.floss')
+  assert.equal(page.screen, 'confirm')
+  assert.ok(texts(Z).includes('oral.confirmExtra'))
+  tap(Z, 'oral.no')
+  assert.equal(page.screen, 'detail'); assert.equal(queueOf(Z).length, 0)
+  tap(Z, '✓ oral.floss'); tap(Z, 'oral.yes')
+  assert.equal(page.screen, 'detail')
+  assert.deepEqual(queueOf(Z).map((x) => [x.type, x.data.id]), [['oral_delete', 'f1']])
+  assert.ok(Z.calls.some((c) => c[0] === 'toast' && c[1] === 'oral.deleted'))
+  assert.ok(texts(Z).includes('oral.floss'))
+})
+
+test('oral care: complemento solto abre detalhes só com Excluir', async () => {
+  const { Z, page } = await hist([{ type: 'mouthwash', at: '09:00', duration: null, ts: '2026-10-24T09:00:00.000Z', id: 'm1' }])
+  tapAt(Z, '09:00')
+  assert.equal(page.screen, 'detail')
+  assert.ok(texts(Z).includes('oral.delete') && !texts(Z).includes('oral.adjust') && !texts(Z).includes('oral.floss'))
+  tap(Z, 'oral.delete'); tap(Z, 'oral.yes')
+  assert.equal(page.screen, 'history')
+  assert.equal(queueOf(Z)[0].type, 'oral_delete')
+})
+
+test('oral care: sessão de outra fonte não mostra Ajustar tempo', async () => {
+  const { Z } = await hist([brush({ ext: true })])
+  tapAt(Z, '08:00 · 2:00')
+  assert.ok(!texts(Z).includes('oral.adjust') && texts(Z).includes('oral.delete'))
+})
+
+test('oral care: excluir escovação pede "Excluir escovação?"; Não volta, Sim apaga só a escovação e o complemento aparece solto no histórico', async () => {
+  const { Z, page } = await hist([brush(), { type: 'flossing', at: '08:00', duration: null, ts: TS, id: 'f1' }])
+  tapAt(Z, '08:00 · 2:00 +1'); tap(Z, 'oral.delete')
+  assert.ok(texts(Z).includes('oral.confirmBrushing'))
+  tap(Z, 'oral.no')
+  assert.equal(page.screen, 'detail')
+  tap(Z, 'oral.delete'); tap(Z, 'oral.yes')
+  assert.equal(page.screen, 'history')
+  assert.deepEqual(queueOf(Z).map((x) => [x.type, x.data.id]), [['oral_delete', 'b1']])
+  assert.ok(texts(Z).includes('oral.floss') && !texts(Z).includes('oral.brushing'))
+})
+
+test('oral care: coroa soma e subtrai 1 s, uma vez por evento, presa em 1..3600', async () => {
+  const { Z, page } = await hist([brush({ duration: 2 })])
+  tapAt(Z, '08:00 · 0:02'); tap(Z, 'oral.adjust')
+  const crown = (d) => Z.crown.callback(0, d)
+  crown(1); crown(1); assert.equal(page.adj, 3)
+  runTimeouts(); crown(-1); runTimeouts(); crown(-1); runTimeouts(); crown(-1); runTimeouts(); crown(-1)
+  assert.equal(page.adj, 1)
+  assert.ok(texts(Z).includes('0:01'))
+  page.adj = 3600; runTimeouts(); crown(1); assert.equal(page.adj, 3600)
+  runTimeouts(); page.screen = 'detail'; crown(1); assert.equal(page.adj, 3600) // fora do ajuste não age
+})
+
+test('oral care: picker abre com min/s atuais e OK aplica min*60+s', async () => {
+  const { Z, page } = await hist([brush({ duration: 125 })])
+  tapAt(Z, '08:00 · 2:05'); tap(Z, 'oral.adjust'); tap(Z, 'oral.pick')
+  const p = Z.widgets.find((w) => w.type === 'WIDGET_PICKER')
+  assert.equal(p.props.data_config[0].init_val_index, 2)
+  assert.equal(p.props.data_config[1].init_val_index, 5)
+  assert.equal(p.props.data_config[0].data_array.length, 61)
+  assert.equal(p.props.data_config[1].data_array.length, 60)
+  p.props.picker_cb(p, 0, 0, 7); p.props.picker_cb(p, 0, 1, 30)
+  tap(Z, 'oral.ok')
+  assert.equal(page.screen, 'adjust'); assert.equal(page.adj, 450)
+  tap(Z, 'oral.pick'); p.props.picker_cb(p, 0, 0, 0); Z.widgets.find((w) => w.type === 'WIDGET_PICKER').props.picker_cb(null, 0, 1, 0)
+  page.pick = [0, 0]; tap(Z, 'oral.ok')
+  assert.equal(page.adj, 1) // preso em 1
+})
+
+test('oral care: salvar ajuste grava a duração e volta aos detalhes', async () => {
+  const { Z, page, Q } = await hist([brush()])
+  tapAt(Z, '08:00 · 2:00'); tap(Z, 'oral.adjust')
+  page.adj = 200; page.render()
+  tap(Z, 'oral.save')
+  assert.equal(page.screen, 'detail')
+  assert.deepEqual(queueOf(Z).map((x) => [x.type, x.data.id, x.data.duration_seconds]), [['oral_edit', 'b1', 200]])
+  assert.equal(Q.loadDay(Q.todayStr()).oral.sessions[0].duration, 200)
+})
+
+test('oral care: deslize à direita volta uma tela em detalhes, confirmação, ajuste e picker sem salvar', async () => {
+  const { Z, page } = await hist([brush()])
+  const swipe = () => Z.gesture.callback(4)
+  tapAt(Z, '08:00 · 2:00'); tap(Z, 'oral.adjust'); tap(Z, 'oral.pick')
+  assert.equal(swipe(), true); assert.equal(page.screen, 'adjust')
+  assert.equal(swipe(), true); assert.equal(page.screen, 'detail')
+  tap(Z, 'oral.delete'); assert.equal(page.screen, 'confirm')
+  assert.equal(swipe(), true); assert.equal(page.screen, 'detail')
+  assert.equal(swipe(), true); assert.equal(page.screen, 'history')
+  assert.equal(queueOf(Z).length, 0)
+})
+
+test('oral care: registro sem id nem fila mostra só informações', async () => {
+  const { Z, page } = await hist([{ type: 'brushing', at: '08:00', duration: 120 }])
+  tapAt(Z, '08:00 · 2:00')
+  assert.ok(texts(Z).includes('oral.syncToEdit') && !texts(Z).includes('oral.delete'))
+  // com ts mas já sincronizado e sem id: a ação falha com aviso
+  page.target = { type: 'brushing', ts: TS, at: '08:00' }
+  page.confirm = { session: { type: 'brushing', ts: 'x', at: '08:00' }, back: 'history' }
+  page.doDelete()
+  assert.ok(Z.calls.some((c) => c[0] === 'toast' && c[1] === 'oral.syncToEdit'))
+  page.adj = 5; page.saveAdjust(); page.toggleSaved({ ts: TS }, 'flossing')
+  assert.equal(Z.calls.filter((c) => c[0] === 'toast' && c[1] === 'oral.syncToEdit').length, 2)
+})
+
+test('oral care: telas novas dentro do círculo 480', async () => {
+  const { Z, page } = await hist([brush(), { type: 'flossing', at: '08:00', duration: null, ts: TS, id: 'f1' }])
+  tapAt(Z, '08:00 · 2:00 +1'); assertRound(Z, 'detail')
+  tap(Z, 'oral.delete'); assertRound(Z, 'confirm'); tap(Z, 'oral.no')
+  tap(Z, 'oral.adjust'); assertRound(Z, 'adjust')
+  tap(Z, 'oral.pick'); assertRound(Z, 'picker')
+  page.screen = 'detail'; page.target = { type: 'brushing', ts: 'nada', at: '99' }; page.render() // sessão sumiu
+  assert.equal(page.screen, 'history')
+})
+
+test('oral care: onDestroy chama offDigitalCrown', async () => {
+  const { Z, page } = await hist([brush()])
+  assert.ok(Z.calls.some((c) => c[0] === 'onDigitalCrown'))
+  tapAt(Z, '08:00 · 2:00'); tap(Z, 'oral.adjust'); Z.crown.callback(0, 1)
+  assert.equal(timeouts.size, 1)
+  page.onDestroy()
+  assert.ok(Z.calls.some((c) => c[0] === 'offDigitalCrown'))
+  assert.equal(timeouts.size, 0)
+})
