@@ -1,15 +1,24 @@
-# Plano — Widget do mostrador continua preto depois do PR #31
+# Plano — Widget do mostrador e Cuidado bucal pretos no relógio
 
-**Status: planejado**
+**Status: implementado (pendente de validação no relógio)**
 **Branch:** `fix/widget-black-screen-2` (base: `origin/main`, com o PR #31)
 **Antecessor:** `docs/plans/widget-black-screen.md` (hipóteses H1–H9, camada de diagnóstico).
 
-> **Causa raiz NÃO provada.** Este plano começa por uma **bisseção no aparelho real** (builds de
-> diagnóstico instalados pela bridge e capturados com `screenshot`). A correção só é escrita
-> depois que um degrau da escada apontar a causa. As correções da seção "Correção por hipótese"
-> são desenhos condicionais, não decisões.
+> **Causa encontrada por teste, sem instalar nada:** `page/oral-care.js` e `secondary-widget/index.js` eram
+> as únicas entradas do relógio com `export`. O zeus empacota cada entrada em CommonJS (rollup `format: "cjs"`)
+> e a 1ª linha do bundle passa a ser `Object.defineProperty(exports, Symbol.toStringTag, ...)`. O relógio não tem
+> `exports` (não está entre os globais documentados; o zpm só reescreve `require`), a entrada lança **antes** de
+> `Page()`/`SecondaryWidget()` e o wrapper do zeus só faz `console.log` do erro: tela preta, sem erro de runtime
+> nos logs da bridge. Ver "Harness do runtime" e "Causa (H13)". A escada D0–D8 fica como reserva, só se a
+> correção não resolver no aparelho.
 
 ## Problema
+
+**Atualização (build 1.1.1 = `main` 04d4980):** o usuário confirmou que **duas** telas ficam pretas: o widget e
+a tela de **Cuidado bucal** (`page/oral-care.js`). Painel, lista e jejum abrem com conteúdo. Os 276 testes da
+época passavam: o fake de `@zos/*` importa o ESM direto no Node (onde `export` é válido) e não empacota nada.
+
+Relato original (widget):
 
 Amazfit Balance (redondo, 480×480), build da `main` com o PR #31 instalada pela bridge às 12:29.
 Captura pela bridge às 12:32:50, com o usuário na tela do widget do SparkyFitness: imagem
@@ -67,7 +76,37 @@ normal do widget (sem BLE).
 | Tamanho/forma exigidos do `icon` do widget | — | **NÃO verificado** |
 | `localStorage` do widget é o mesmo das páginas | — | **NÃO verificado** no aparelho (o plano anterior cita o guia como meio de dados persistentes) |
 
-## Escada de diagnóstico no aparelho (bisseção)
+## Harness do runtime (`test/device-runtime.mjs`, roda no `npm test`)
+
+| Item | Como | Fonte / status |
+|---|---|---|
+| Empacotamento | esbuild (já em `node_modules`), `format: cjs`, `@zos/*` externos, `require(` → `__$$RQR$$__(`, sem `__toESM` (o rollup do zeus também não copia o módulo) | zeus-cli 1.10.3 / zpm: rollup `format:"cjs"`, `interop:"compat"`, externos `@zos/*`, `require` reescrito; conferido lendo o `628.node.js` do zpm e gerando o bundle real com o rollup do zeus-cli (sem rodar o zeus) |
+| Globais | `App`, `Page`, `SecondaryWidget`, `getApp`, `getCurrentPage`, `console`, `Buffer`, `set/clearTimeout`, `set/clearInterval` | referência "Frame Interface" (`docs.zepp.com/.../newAPI/global/*`): confirmado. `exports`, `module`, `require`, `process`, `window`, `document` ausentes |
+| Internos do zml | `__$$R$$__`, `__$$app$$__.__globals__.__scopedGlobals__`, `__$$module$$__`; `getApp()._options.globalData` com `messaging`/`fileTransferLib` falsos | **NÃO verificado** (deduzido do `zml-page.js` e do wrapper do zeus; o `app.js` não roda no harness) |
+| `@zos/*` estritos | nomes de `@zeppos/device-types` (`declare module`; `@zos/ui` = `IHmUI` + funções + enums `widget`/`prop`/`event`/`align`/`text_style`); nome inexistente **lança**. `createWidget` valida tipo, cores inteiras e x/y/w/h numéricos; `deleteWidget` só aceita widget vivo; `push`/`replace` só URL do `app.json` | tipagens oficiais; regras de argumento são do harness |
+| Erro na carga | igual ao wrapper `ie()` do zpm: `try { ... } catch (e) { console.log('Page Error', e) }` | zpm |
+| Ciclo | `onInit` → `build` → `onResume` → `onPause` → `onResume`, com `this` = objeto declarado; cenário alternativo `this` separado só para as páginas BasePage | `this` real: **NÃO verificado**; a amostra oficial `calories/secondary-widget` usa `this.state` e `this.getData()` no `onResume`, então o provável é o objeto declarado |
+| Tela preta | depois do `onInit`, cada passo precisa de ≥1 widget visível (IMG, ARC_PROGRESS, TEXT com texto e cor ≠ 0, BUTTON com cor, FILL_RECT com cor ≠ 0); widget: fundo 480×480 + título + botão `widget.open`, um fundo só após os `onResume` | — |
+| Guarda estática | nenhuma entrada do relógio (app.js, páginas, widget, app-service, `legacy/` app.js e páginas) tem `export` | — |
+
+**Não cobre:** QuickJS real e bytecode (`.bin`), desenho em pixels, memória, assets, o `app.js`/BLE real, o `this`
+real do runtime, aparelho quadrado. O emulador `zeppos-mcp-emulator` (ZeppPlayer) não serve de segundo nível
+aqui: não tem `SecondaryWidget` e chama o ciclo com o objeto declarado (mesmo buraco do fake antigo).
+
+Saída vermelha no código antigo (commit 5878a66): painel, lista e jejum ✔; Cuidado bucal e widget ✖ com
+`ReferenceError: module is not defined` na linha `module.exports = __toCommonJS(...)` (no bundle do zeus o mesmo
+erro aparece como `exports is not defined`), "nunca registrou"; guarda estática ✖ com as duas entradas.
+
+## Causa (H13) — confirmada pelo harness
+
+| # | Hipótese | Resultado |
+|---|---|---|
+| H13 | `export` numa entrada do relógio: o bundle CommonJS acessa `exports` antes de registrar a tela | **Confirmada**: separa exatamente as 2 telas pretas das 3 que abrem; correção = tirar os `export` (ninguém importava `summarize`, `clock`, `HOLD_MS`, `configuredOralGoalSeconds`) |
+| H10 | `onResume` com `this` sem `build` | Não é a causa provada; com `this` = objeto declarado o widget redesenha. Sem mudança no código |
+| H4/H1-carga, H11, H12, permissões | — | Descartadas pela evidência do usuário (as páginas BasePage abrem) e pelo harness (todos os nomes importados existem nas tipagens) |
+| `deleteWidget`, `align.CENTER_V/RIGHT`, `event.CLICK_DOWN`, `text_style.ELLIPSIS` | — | Existem nas tipagens (autoteste do harness); não são a causa |
+
+## Escada de diagnóstico no aparelho (reserva; só se H13 não resolver no relógio)
 
 ### Regras comuns
 
@@ -153,6 +192,10 @@ Só a hipótese confirmada entra no diff. Contrato de dados: **sem mudança** em
 
 ## Passos
 
+**Feito (sem aparelho):** harness `test/device-runtime.mjs` vermelho no código antigo (5878a66), correção H13
+(18ef980), `npm test` e `--verify` verdes. Falta: instalar a correção e capturar as duas telas (passo 7) e o review.
+Os passos 1–5 abaixo (escada) só voltam se a captura ainda vier preta.
+
 | # | Passo | Modelo | Critério de sucesso verificável |
 |---|---|---|---|
 | 1 | Pedir ao usuário para sincronizar a fila antes de começar | — (orquestrador) | Usuário confirma; dashboard sem pendentes |
@@ -174,8 +217,14 @@ import que causou a falha não pode voltar (teste estático no código-fonte).
 **Limite:** o fake não carrega o zml real nem o runtime do widget; falha de carga de módulo
 (H4/H11) e o `this` real (H10) só se provam no aparelho.
 
+**Novo:** `test/device-runtime.test.mjs` (14 testes) roda as 5 telas empacotadas no runtime estrito, com e sem o
+dia em cache, mais o autoteste dos stubs, o cenário de `this` separado e a guarda estática "nenhuma entrada do
+relógio exporta nada". Detalhes na seção "Harness do runtime".
+
 ## Só no relógio
 
+- [ ] **Cuidado bucal** abre com o menu (ícone, título, contagem, Histórico, Registrar); timer, pausar/segurar e
+      complementos funcionam.
 - [ ] Captura de cada degrau usado, com o resultado na tabela do handoff.
 - [ ] Widget com conteúdo (fundo, título, anel ou convite, botão vermelho), **não** preto, no
       Amazfit Balance; captura pela bridge.
@@ -193,4 +242,6 @@ layout 390/466, qualquer outra feature. Ideia nova vira outro plano.
 ## `legacy/` (API 1.0)
 
 **Não se aplica:** `SecondaryWidget` exige API_LEVEL ≥ 2.0 (referência SecondaryWidget) e
-`legacy/app.json` não declara widget.
+`legacy/app.json` não declara widget; `legacy/` também não tem Cuidado bucal. A guarda estática cobre
+`legacy/app.js` e as páginas de `legacy/` (nenhuma exporta nada). O harness de execução não roda o `legacy/`
+(API 1.0 usa `hmUI` global e outro empacotamento).
