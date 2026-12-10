@@ -81,14 +81,21 @@ function body(s) {
   text({ x: 70, y: 352, w: 340, h: 28, text: s.dose, text_style: hmUI.text_style.ELLIPSIS })
 }
 
+// Erro de boot gravado pelo app.js. Se o próprio getApp() lançar (App não subiu), isso vira a linha `app:` e o resumo segue.
+function bootError() {
+  try {
+    const app = typeof getApp === 'function' ? getApp() : null
+    return app && app._options && app._options.globalData && app._options.globalData.bootError
+  } catch (e) { return e }
+}
+
 SecondaryWidget({
   state: {},
   build() {
     widgets = []
     try {
       frame()
-      const app = typeof getApp === 'function' ? getApp() : null
-      const boot = app && app._options && app._options.globalData && app._options.globalData.bootError
+      const boot = bootError()
       body(summarize(loadDay(todayStr())))
       // O cache do dia não depende do BLE: os dados aparecem mesmo com o App em erro; o erro vai numa linha discreta no topo.
       if (boot) text({ x: 110, y: 58, w: 260, h: 24, text: 'app: ' + msg(boot), text_size: 18, color: theme.over, text_style: hmUI.text_style.ELLIPSIS })

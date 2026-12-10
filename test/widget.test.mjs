@@ -209,6 +209,15 @@ test('globalData.bootError do app aparece como "app: ..." no widget', async () =
   } finally { delete globalThis.getApp }
 })
 
+test('getApp() lançando vira linha "app: ..." e o resumo continua', async () => {
+  globalThis.getApp = () => { throw new Error('sem app') }
+  try {
+    const { Z } = await open(fixture())
+    assert.ok(texts(Z).includes('app: sem app'), texts(Z).join(' | '))
+    assert.ok(texts(Z).includes('800'), 'resumo continua na tela')
+  } finally { delete globalThis.getApp }
+})
+
 test('se até o fallback falhar, o build não lança', async () => {
   const { Z, w } = await open()
   let n = 0
