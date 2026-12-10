@@ -178,7 +178,7 @@ AppSettingsPage({
       ])
     }
 
-    // Rótulo próprio + Select só com largura + linha "Atual" com o valor salvo; sem `title` (repetia o rótulo dentro da caixa), o espaço vira `gap`.
+    // Rótulo próprio + Select só com largura (`style` não está na doc do Select: NÃO verificado, aprovado só por captura) + linha "Atual" com o valor salvo; sem `title` (repetia o rótulo dentro da caixa), o espaço vira `gap`.
     const select = (name, value, options, onChange) => {
       const opt = options.find((o) => o.value === value)
       return View({ style: { ...styles.fieldGroup, gap: '16px' } }, [
@@ -192,7 +192,7 @@ AppSettingsPage({
     const mode = s.getItem('sensorMode') === 'direct' ? 'direct' : 'health-connect'
     const isDirect = mode === 'direct'
     const help = isDirect
-      ? 'Envia a cada Sincronizar: passos, calorias ativas, distância, FC e FC de repouso. Não ative também essas métricas no Health Connect do app SparkyFitness, ou os dados aparecem em dobro.'
+      ? 'Envia a cada Sincronizar: passos, calorias ativas, distância e FC de repouso. Não ative também essas métricas no Health Connect do app SparkyFitness, ou os dados aparecem em dobro.'
       : '1) App Zepp: permitir passos, FC, sono e calorias no Health Connect. 2) Health Connect: pôr o Zepp à frente nas prioridades. 3) SparkyFitness Android: ativar essas métricas em Sync.'
 
     return View({ style: styles.page }, [
@@ -216,7 +216,7 @@ AppSettingsPage({
       // 3. Sensor Sync Card
       View({ style: styles.card }, [
         Text({ style: styles.cardTitle, bold: true }, 'Dados do relógio'),
-        Text({ style: styles.cardSubtitle }, 'Passos, calorias, distância, FC e sono.'),
+        Text({ style: styles.cardSubtitle }, 'Passos, calorias, distância e FC (sono só via Health Connect).'),
         select('Modo de sincronização', mode, [
           { name: 'Via Health Connect', value: 'health-connect' },
           { name: 'Direto pela API', value: 'direct' },
