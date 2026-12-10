@@ -301,9 +301,10 @@ test('valor visível: linha "Atual: X" coerente com o value de cada Select', asy
     [SYNC, new Map()],
     [SNOOZE, new Map()],
     [ORAL, new Map()],
-    [SNOOZE, new Map([['snoozeMinutes', '7']])] // valor salvo válido fora das opções
+    [SNOOZE, new Map([['snoozeMinutes', '7']]), 'Atual: 7 minutos'], // valor salvo válido fora das opções
+    [SNOOZE, new Map([['snoozeMinutes', '1']]), 'Atual: 1 minuto']
   ]
-  for (const [i, m] of cases) {
+  for (const [i, m, literal] of cases) {
     const before = new Map(m)
     const root = await screen(m)
     const select = selectNodes(root)[i]
@@ -312,7 +313,7 @@ test('valor visível: linha "Atual: X" coerente com o value de cada Select', asy
     const option = options.find((o) => o.value === value)
     const hint = group.children.find((c) => c.type === 'Text' && typeof c.children === 'string' && c.children.startsWith('Atual: '))
     assert.ok(hint, `Select ${i} sem linha "Atual"`)
-    assert.equal(hint.children, `Atual: ${option ? option.name : `${value} minutos`}`)
+    assert.equal(hint.children, literal || `Atual: ${option.name}`)
     assert.deepEqual(m, before) // mostrar não regrava o dado salvo
   }
 })
