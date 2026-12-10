@@ -1,25 +1,26 @@
 # Planos — uma feature por branch
 
-Cada trabalho novo deste repositório segue a regra: **um plano, uma feature, uma branch**.
-Nenhuma branch acumula duas features, e a próxima só começa quando a anterior está fechada
-(CI verde e merge feito). O plano é escrito antes do código e mora na própria branch, em
-`docs/plans/<slug>.md`, com o mesmo `<slug>` da branch `feat/<slug>`.
+Cada feature nova (`feat/`) deste repositório segue a regra: **um plano, uma feature, uma branch**.
+Nenhuma branch acumula duas features. Branches diferentes podem andar em paralelo, cada uma
+no seu git worktree e isoladas até o merge (ver "Fluxo de trabalho" no `CLAUDE.md`); cada uma
+só fecha com CI verde e merge feito. O plano é escrito antes do código e mora na própria branch, em
+`docs/plans/<slug>.md`, com o mesmo `<slug>` da branch `feat/<slug>`. Branches `fix/` e `docs/` não têm plano: o handoff em `docs/handoff/<slug>.md` basta (planos de `fix/` anteriores a esta regra continuam valendo nas suas branches).
 
 ## Como funciona
 
 1. Escolha **um** item da tabela de lacunas abaixo (ou abra um item novo).
-2. Crie a branch `feat/<slug>` a partir da base indicada no plano e escreva
+2. Crie a branch `feat/<slug>` num worktree próprio, a partir de `origin/main`, e escreva
    `docs/plans/<slug>.md` com: problema, contrato de dados, passos, testes e o que só pode
    ser validado no relógio.
 3. Implemente **somente** aquela feature. Se aparecer outra ideia no caminho, ela vira um
    plano novo em outra branch — não entra nesta.
 4. Rode `npm test` e `node scripts/build.js --api all --verify`, abra o PR e espere o CI.
-5. Só então comece o próximo plano.
+5. A branch fecha com CI verde e merge; outro plano pode correr em paralelo noutro worktree.
 
 Um plano pode ser **cancelado**: marque `Status: cancelado` e o motivo, sem implementar.
 
-Cada plano existe apenas na branch da sua feature (`docs/plans/<slug>.md`), por isso a
-tabela abaixo cita o arquivo pelo nome — os planos ainda não abertos não existem na `main`.
+Cada plano (`docs/plans/<slug>.md`) nasce na branch do seu trabalho e só chega à `main` no merge;
+a tabela abaixo cita o arquivo pelo nome, e plano de branch ainda não mergeada não existe na `main`.
 
 ## Estado
 
