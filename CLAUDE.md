@@ -39,7 +39,7 @@ Em `feat/`:
   ```
 
 ### Um workflow por branch (isolamento)
-- Cada branch/worktree tem o **seu próprio workflow** (plano, só em `feat/` → implementação → testes → code review), com subagentes que trabalham só dentro daquele worktree.
+- Cada branch/worktree tem o **seu próprio workflow** (plano (só em `feat/`) → implementação → testes → code review), com subagentes que trabalham só dentro daquele worktree.
 - O trabalho de uma branch **não influencia outra** até o merge: nada de editar, usar como base, copiar arquivos ou depender de código de outro worktree. Se uma feature precisa de outra, espere o merge dela na `main` e faça rebase sobre `origin/main`.
 - Cada worktree tem o seu `node_modules` (`npm ci`), `build/` e `dist/`; não compartilhe esses diretórios entre worktrees.
 - Workflows de branches diferentes podem rodar em paralelo, mas só se encontram na `main`, via PR.
