@@ -413,11 +413,30 @@ test('oral care: parar não grava; Salvar grava a escovação com o horário do 
   assert.equal(queue().length, 0)
   assert.equal(Q.loadDay(Q.todayStr()).oral.count, 0)
   const at = page.pending.at
+  Z.clock.advance(60_000)
   tapSave(Z)
   assert.equal(queue().length, 1)
   assert.equal(queue()[0].data.kind, 'brushing')
   assert.equal(queue()[0].data.completed_at, at)
   assert.equal(Q.loadDay(Q.todayStr()).oral.count, 1)
+})
+
+test('oral care: parada antes da meia-noite e salva depois grava no dia do stop', async () => {
+  timeouts.clear()
+  const Z = reset()
+  Z.clock.set('2026-03-10T23:59:30')
+  const Q = await import('../utils/queue.js')
+  const day = Q.todayStr()
+  Q.saveDay({ ...fixture(), date: day, oral: { count: 0, last_at: null, sessions: [] } })
+  await load('page/oral-care.js')
+  Z.page.onInit(); Z.page.build()
+  tap(Z, 'oral.record'); tap(Z, 'oral.pause'); tap(Z, 'oral.stop'); tap(Z, 'oral.floss')
+  Z.clock.advance(120_000)
+  assert.notEqual(Q.todayStr(), day)
+  tapSave(Z)
+  const items = JSON.parse(Z.storage.getItem('queue', '[]')).filter((x) => x.type === 'oral')
+  assert.deepEqual(items.map((x) => x.date), [day, day])
+  assert.equal(Q.loadDay(day).oral.count, 1)
 })
 
 test('oral care: segurar Salvar 3 s pede confirmação e Descartar não grava nada', async () => {
@@ -499,7 +518,9 @@ test('oral care: deslizar nos complementos sem marcar salva a escovação', asyn
 })
 
 test('oral care: onDestroy grava uma vez', async () => {
-  const { queue, page } = await stopped({ floss: true })
+  const { queue, page, saveBtn } = await stopped({ floss: true })
+  saveBtn().props.on_CLICK_DOWN()
+  assert.equal(timeouts.size, 1)
   page.onDestroy()
   assert.deepEqual(queue().map((x) => x.data.kind), ['brushing', 'flossing'])
   assert.equal(timeouts.size, 0)
@@ -515,15 +536,27 @@ test('oral care: onDestroy na confirmação grava', async () => {
 })
 
 test('oral care: salvar ou descartar uma única vez', async () => {
+  const count = (Z, f) => Z.calls.filter(f).length
+  const isReplace = (c) => c[0] === 'replace'
+  const isDiscard = (c) => c[0] === 'toast' && c[1] === 'oral.discarded'
   const a = await stopped()
   a.page.save()
-  a.page.save(); a.page.discard(); a.page.onDestroy()
+  const vibes = a.Z.vibrations.length
+  a.page.save(); a.page.discard(); a.page.askDiscard(); a.page.onDestroy()
   assert.equal(a.queue().length, 1)
+  assert.equal(count(a.Z, isReplace), 1)
+  assert.equal(count(a.Z, isDiscard), 0)
+  assert.equal(a.Z.vibrations.length, vibes)
+  assert.equal(a.page.screen, 'done')
   const b = await stopped()
   b.hold()
   b.page.discard()
+  const vibesB = b.Z.vibrations.length
   b.page.save(); b.page.discard(); b.page.onDestroy()
   assert.equal(b.queue().length, 0)
+  assert.equal(count(b.Z, isReplace), 1)
+  assert.equal(count(b.Z, isDiscard), 1)
+  assert.equal(b.Z.vibrations.length, vibesB)
 })
 
 test('oral care: confirmação e dica dentro do círculo', async () => {
