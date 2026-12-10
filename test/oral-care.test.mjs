@@ -523,7 +523,7 @@ test('oral care: deslizar com o dedo no Salvar cancela a confirmação', async (
   assert.equal(Z.gesture.callback(4), true)
   runTimeouts()
   assert.equal(queue().length, 1)
-  assert.notEqual(page.screen, 'confirm')
+  assert.equal(page.screen, 'done')
 })
 
 test('oral care: deslizar nos complementos sem marcar salva a escovação', async () => {
