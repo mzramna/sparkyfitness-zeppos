@@ -2,6 +2,7 @@
 // Datas são 'YYYY-MM-DD' locais: comparar como string dá a ordem certa.
 import { localStorage } from '@zos/storage'
 import { hhmm } from './time'
+import { clampOralSeconds } from './oral-goal'
 
 const MAX_DAYS = 15
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k, '')) ?? d } catch (e) { return d } }
@@ -153,7 +154,7 @@ export function setOralDuration(date, session, seconds) {
   const q = load()
   const item = oralItem(q, date, 'brushing', session.ts)
   if (!item && session.id == null) return false
-  const value = Math.min(3600, Math.max(1, Math.round(Number(seconds) || 0)))
+  const value = clampOralSeconds(seconds)
   writeOral(date, (oral) => { const x = oral.sessions?.find((o) => (session.id != null ? o.id === session.id : o.type === 'brushing' && sameTs(o.ts, session.ts))); if (x) x.duration = value })
   if (item && session.id == null) { item.data.duration_seconds = value; write('queue', q); return true }
   // Com id, o servidor já tem a sessão: a conferência pularia o POST do item, então a mudança vai no PUT.

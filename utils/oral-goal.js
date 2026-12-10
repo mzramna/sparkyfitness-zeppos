@@ -9,3 +9,6 @@ export const clampOralGoal = (v) => {
   const n = v == null || String(v).trim() === '' ? NaN : Math.round(Number(v))
   return n >= ORAL_GOAL_MIN && n <= ORAL_GOAL_MAX ? n : ORAL_GOAL_DEFAULT
 }
+
+// Duração da sessão de cuidado bucal em segundos: inteiro em 1..3600 (NaN/vazio → 1). Regra única; app-side (celular) e relógio importam daqui (puro, sem @zos/*).
+export const clampOralSeconds = (s) => Math.min(3600, Math.max(1, Math.round(Number(s) || 0)))

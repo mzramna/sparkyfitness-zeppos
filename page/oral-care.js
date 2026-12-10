@@ -7,7 +7,7 @@ import { replace } from '@zos/router'
 import { getText as t } from '@zos/i18n'
 import { loadDay, addOral, addOralExtra, selectedDate, dayRelation, oralGroups, deleteOralSession, setOralDuration, setOralExtra } from '../utils/queue'
 import { localStorage } from '@zos/storage'
-import { ORAL_GOAL_DEFAULT, clampOralGoal } from '../utils/oral-goal'
+import { ORAL_GOAL_DEFAULT, clampOralGoal, clampOralSeconds } from '../utils/oral-goal'
 import { theme } from '../utils/theme'
 import { showToast, onGesture, offGesture, onDigitalCrown, offDigitalCrown, GESTURE_RIGHT } from '@zos/interaction'
 import { setPageBrightTime, pauseDropWristScreenOff, resetPageBrightTime, resetDropWristScreenOff } from '@zos/display'
@@ -15,7 +15,6 @@ import { Vibrator, VIBRATOR_SCENE_SHORT_MIDDLE, VIBRATOR_SCENE_DURATION_LONG } f
 
 const HOLD_MS = 3000
 const CROWN_LOCK_MS = 150 // coroa dispara vários eventos por giro: um passo por trava (calibrar no relógio)
-const clamp = (s) => Math.min(3600, Math.max(1, Math.round(Number(s) || 0)))
 // Mesma sessão da lista: por id, senão por tipo+instante, senão (cache antigo, sem ts) por tipo+hora.
 const same = (a, b) => !!a && !!b && a.type === b.type && (a.id != null && b.id != null ? a.id === b.id : a.ts && b.ts ? Date.parse(a.ts) === Date.parse(b.ts) : a.at === b.at)
 
@@ -95,7 +94,7 @@ Page({
   onCrown(degree) {
     if (this.screen !== 'adjust' || this.crownLock || !degree) return
     this.crownLock = setTimeout(() => { this.crownLock = null }, CROWN_LOCK_MS)
-    this.adj = clamp(this.adj + (degree > 0 ? 1 : -1))
+    this.adj = clampOralSeconds(this.adj + (degree > 0 ? 1 : -1))
     if (this.adjTxt) this.adjTxt.setProperty(hmUI.prop.TEXT, clock(this.adj))
   },
   clear() {
@@ -224,7 +223,7 @@ Page({
     this.holdCancel()
     this.stopTimer()
     releaseScreen()
-    const secs = Math.min(3600, Math.max(1, Math.round(this.seconds())))
+    const secs = clampOralSeconds(this.seconds())
     const at = new Date().toISOString()
     this.running = false
     this.startedAt = null
@@ -342,7 +341,7 @@ Page({
         this.btn(110 + i * 58, `${have ? '✓ ' : ''}${t(TYPES[x.kind] || 'oral.brushing')}`, have ? theme.success : theme.card,
           () => (have ? this.askDelete(have, 'detail') : this.toggleSaved(s, x.kind)), { x: 70, w: 340, h: 50 })
       })
-      if (!s.ext) this.btn(284, t('oral.adjust'), theme.card, () => { this.adj = clamp(s.duration); this.open('adjust') }, { h: 46 })
+      if (!s.ext) this.btn(284, t('oral.adjust'), theme.card, () => { this.adj = clampOralSeconds(s.duration); this.open('adjust') }, { h: 46 })
       y = s.ext ? 284 : 336
     }
     this.btn(y, t('oral.delete'), theme.danger, () => this.askDelete(s, 'history'), { h: 46 })
@@ -385,7 +384,7 @@ Page({
         { data_array: nums(60), init_val_index: this.pick[1], unit: t('oral.sec'), support_loop: true }
       ],
       picker_cb: (picker, event, col, idx) => { if (event === 2 && Number.isInteger(idx) && idx >= 0) this.pick[col] = idx } })
-    this.btn(350, t('oral.ok'), theme.brand, () => { this.adj = clamp(this.pick[0] * 60 + this.pick[1]); this.open('adjust') }, { x: 140, w: 200, h: 56 })
+    this.btn(350, t('oral.ok'), theme.brand, () => { this.adj = clampOralSeconds(this.pick[0] * 60 + this.pick[1]); this.open('adjust') }, { x: 140, w: 200, h: 56 })
   },
   onDestroy() {
     if (this.crownLock) clearTimeout(this.crownLock)

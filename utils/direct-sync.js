@@ -5,6 +5,7 @@ import { localStorage } from '@zos/storage'
 import { dueDoses } from '../app-side/doses'
 import { todayStr } from './queue'
 import { alreadyOnServer } from './oral-dedupe'
+import { clampOralSeconds } from './oral-goal'
 
 const SOURCE = 'zepp'
 const FLOW_LEVELS = ['none', 'spotting', 'light', 'medium', 'heavy']
@@ -273,7 +274,7 @@ export async function directSync(entries = [], date = todayStr()) {
           await call('POST', '/api/v2/oral-care/entries', {
             entry_date: e.date,
             care_type: kind,
-            ...(kind === 'brushing' ? { duration_seconds: Math.min(3600, Math.max(1, Math.round(Number(e.data.duration_seconds) || 0))) } : {}),
+            ...(kind === 'brushing' ? { duration_seconds: clampOralSeconds(e.data.duration_seconds) } : {}),
             end_time: e.data.completed_at || null
           })
         }
@@ -281,7 +282,7 @@ export async function directSync(entries = [], date = todayStr()) {
         // 404 = o registro já não existe: conta como enviado (senão o item travaria a fila).
         const url = `/api/v2/oral-care/entries/${encodeURIComponent(e.data.id)}`
         await (e.type === 'oral_edit'
-          ? call('PUT', url, { duration_seconds: Math.min(3600, Math.max(1, Math.round(Number(e.data.duration_seconds) || 0))) })
+          ? call('PUT', url, { duration_seconds: clampOralSeconds(e.data.duration_seconds) })
           : call('DELETE', url)).catch((err) => { if (err.status !== 404) throw err })
       } else if (e.type === 'symptom') {
         await call('POST', '/api/v2/symptoms/entries', {
