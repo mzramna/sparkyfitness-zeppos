@@ -477,9 +477,10 @@ const writes = (calls) => calls.filter((c) => c.method !== 'GET' || c.url.includ
 test('oral: day-summary repassa id, ts e ext de cada sessão', async () => {
   const { directSync } = await oralSetup((req) => req.url.includes('oral-care/day-summary') && { status: 200, body: JSON.stringify({ settings: { id: 1 }, brushing_count: 1,
     sessions: [{ id: 's1', care_type: 'brushing', end_time: `${ORAL_DAY}T07:30:00Z`, provider: 'timer' },
-      { id: 's2', care_type: 'flossing', start_time: `${ORAL_DAY}T08:00:00Z`, provider: 'apple_health' }] }) })
+      { id: 's2', care_type: 'flossing', start_time: `${ORAL_DAY}T08:00:00Z`, provider: 'apple_health' },
+      { id: 's3', care_type: 'brushing', end_time: `${ORAL_DAY}T09:00:00Z`, provider: 'timer' }] }) })
   const { day } = await directSync([], ORAL_DAY)
-  assert.deepEqual(day.oral.sessions.map(({ id, ts, ext }) => [id, ts, ext]), [['s1', `${ORAL_DAY}T07:30:00Z`, undefined], ['s2', `${ORAL_DAY}T08:00:00Z`, true]])
+  assert.deepEqual(day.oral.sessions.map(({ id, ts, ext }) => [id, ts, ext]), [['s1', `${ORAL_DAY}T07:30:00Z`, undefined], ['s2', `${ORAL_DAY}T08:00:00Z`, true], ['s3', `${ORAL_DAY}T09:00:00Z`, undefined]])
 })
 
 test('oral_edit/oral_delete: PUT e DELETE em /api/v2/oral-care/entries/:id com o mesmo corpo no BLE e no Wi-Fi', async () => {
@@ -517,9 +518,9 @@ test('oral: um GET de day-summary por data por sync, mesmo com vários itens ora
   const { directSync, calls } = await oralSetup()
   await directSync([oralEntry({ kind: 'brushing', duration_seconds: 120, completed_at: '2026-10-25T07:32:00.000Z' }, 'a'),
     oralEntry({ kind: 'flossing', completed_at: '2026-10-25T07:32:00.000Z' }, 'b')], ORAL_DAY)
-  // o GET do fetchDay (fim do sync) é outro; antes dos POSTs só há um
-  const firstPost = calls.findIndex((c) => c.method === 'POST')
-  assert.equal(calls.slice(0, firstPost).filter((c) => c.url.includes('oral-care/day-summary')).length, 1)
+  // o GET do fetchDay (fim do sync) é outro; até o último POST só há um
+  const lastPost = calls.map((c) => c.method).lastIndexOf('POST')
+  assert.equal(calls.slice(0, lastPost).filter((c) => c.url.includes('oral-care/day-summary')).length, 1)
   assert.equal(calls.filter((c) => c.method === 'POST').length, 2)
 })
 

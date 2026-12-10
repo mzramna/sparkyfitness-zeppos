@@ -361,13 +361,14 @@ test('oral: day-summary repassa id, ts e ext de cada sessão', async () => {
   const r = routes()
   r[SUMMARY] = { settings: { id: 1 }, brushing_count: 2, sessions: [
     { id: 's1', care_type: 'brushing', end_time: `${DAY}T07:30:00Z`, duration_seconds: 120, provider: 'manual' },
-    { id: 's2', care_type: 'flossing', start_time: `${DAY}T08:00:00Z`, provider: 'apple_health' }] }
+    { id: 's2', care_type: 'flossing', start_time: `${DAY}T08:00:00Z`, provider: 'apple_health' },
+    { id: 's3', care_type: 'brushing', end_time: `${DAY}T09:00:00Z`, provider: 'timer' }] }
   const { api } = await setup({ routes: r })
   const { sessions } = (await api.fetchDay(DAY)).oral
-  assert.deepEqual(sessions.map(({ id, ts, ext }) => [id, ts, ext]), [['s1', `${DAY}T07:30:00Z`, undefined], ['s2', `${DAY}T08:00:00Z`, true]])
+  assert.deepEqual(sessions.map(({ id, ts, ext }) => [id, ts, ext]), [['s1', `${DAY}T07:30:00Z`, undefined], ['s2', `${DAY}T08:00:00Z`, true], ['s3', `${DAY}T09:00:00Z`, undefined]])
 })
 
-test('oral_edit/oral_delete: PUT e DELETE em /api/v2/oral-care/entries/:id (corpo preso em 1..3600)', async () => {
+test('oral_edit/oral_delete: PUT e DELETE em /api/v2/oral-care/entries/:id com o mesmo corpo no BLE e no Wi-Fi', async () => {
   const run = (type, data) => send(item(type, data), { '/api/v2/oral-care/entries/o1': {} })
   assert.deepEqual(await run('oral_edit', { id: 'o1', duration_seconds: 90 }), [['PUT', '/api/v2/oral-care/entries/o1', { duration_seconds: 90 }]])
   assert.deepEqual((await run('oral_edit', { id: 'o1', duration_seconds: 9999 }))[0][2], { duration_seconds: 3600 })
