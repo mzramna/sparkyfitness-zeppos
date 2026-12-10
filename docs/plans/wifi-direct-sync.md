@@ -1,6 +1,6 @@
 # Plano — prioridade de sincronização (celular × Wi-Fi do relógio)
 
-Branch: `fix/wifi-direct-sync` · Status: **planejado**
+Branch: `fix/wifi-direct-sync` · Status: **implementado (pendente de validação no relógio)**
 
 ## Pedido (textos do usuário)
 1. "o app no relógio sempre dá preferência para se conectar ao aparelho celular, porém caso não esteja conseguindo se comunicar através do celular tente se comunicar pelo wifi do próprio relógio caso ele tenha wifi" → **padrão = celular primeiro, Wi-Fi do relógio como reserva**.
@@ -58,7 +58,7 @@ Branch: `fix/wifi-direct-sync` · Status: **planejado**
 **(e) Estado do Wi-Fi no relógio.**
 - Nenhuma API de estado de Wi-Fi nos typings (`grep -i wifi|wlan|network` em `@zeppos/device-types/dist/index.d.ts`: nada) nem nas páginas de docs.zepp.com consultadas.
 - A rota Wi-Fi decide por `wifiStatus()`: `'no-fetch'` (sem `globalThis.fetch`), `'no-config'` (sem `server`/`apiKey`) ou `'ok'`. Depois tenta.
-- Cada `fetch` ganha prazo próprio de **15 s** (`Promise.race` com `@zos/timer`; o `fetch` do relógio não tem `timeout` documentado). Prazo estourado = erro sem reserva (ver (c)).
+- Cada `fetch` ganha prazo próprio de **15 s** (`setTimeout` global, como `page/fasting.js` usa `setInterval`; NÃO VERIFICADO em hardware; o `fetch` do relógio não tem `timeout` documentado). Prazo estourado = erro sem reserva (ver (c)).
 - Mensagens: `Wi-Fi do relógio indisponível neste modelo` (`no-fetch`) e `Sem servidor no relógio: sincronize uma vez pelo celular` (`no-config`).
 
 **(f) `fetch` no relógio existe? — NÃO VERIFICADO; indício contrário.**

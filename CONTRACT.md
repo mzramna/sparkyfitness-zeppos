@@ -6,7 +6,8 @@ Datas são strings `YYYY-MM-DD` no fuso do celular. **Tudo que o relógio mostra
 
 ### `sync` — `{ entries: QueueItem[], date: string }`
 Envia a fila e atualiza o catálogo e o dia `date` (o dia visível; hoje se nada foi selecionado).
-Resposta: `{ synced: string[], catalog?: Catalog, day?: Day, alarms?: Dose[], sensorMode, config: Config, error?: string }`
+Resposta: `{ synced: string[], catalog?: Catalog, day?: Day, alarms?: Dose[], sensorMode, config: Config, error?: string, offline?: true }`
+- `offline`: só junto de `error`; o `fetch` do celular rejeitou (sem internet), não é erro HTTP. O relógio só usa a rota reserva (Wi‑Fi) com `offline`; erro do servidor não troca de rota.
 - `synced`: ids confirmados pelo servidor + ids de `health` descartados fora do modo `direct` (o relógio os tira da fila).
 - `alarms`: doses de **hoje + amanhã** para os lembretes, independente de `date`. Só vem junto com `day`.
 - `sensorMode` e `config` vêm também na resposta de erro.
@@ -15,7 +16,7 @@ Resposta: `{ synced: string[], catalog?: Catalog, day?: Day, alarms?: Dose[], se
 Busca um dia ao navegar. Resposta: `{ day: Day }` ou `{ error }`.
 
 ### `config` — `{}`
-Só lê as preferências, sem chamar a API. Resposta: `{ config: Config }`. É o que o sync direto por Wi‑Fi usa para buscar o tempo de adiamento, já que o envio não passa pelo `app-side`.
+Só lê as preferências, sem chamar a API. Resposta: `{ config: Config }`. É o que o sync direto por Wi‑Fi usa para buscar as preferências (adiamento, `syncRoute`...), já que o envio não passa pelo `app-side`. O relógio o pede em todos os modos quando o celular não entrou na rota.
 
 ## QueueItem
 `{ id, type, data, ts (ISO, instante do toque), date (dia ao qual o registro pertence), time (HH:MM do toque), today (bool: date era hoje no toque) }`
@@ -79,6 +80,9 @@ Devolvido em toda resposta de `sync` (sucesso ou erro) e em `config`; o relógio
 | `sensorMode` | `'health-connect' \| 'direct'` | De onde vêm passos/FC/sono/calorias: Health Connect do celular ou envio direto do relógio |
 | `snoozeMinutes` | inteiro `1..60` | Tempo do botão **Adiar** da notificação de remédio |
 | `oralGoalMinutes` | inteiro `0..3` | Meta da escovação em que o relógio vibra (`0` = desligada; padrão **2**) |
+| `syncRoute` | `'phone-first' \| 'wifi-first' \| 'phone-only' \| 'wifi-only'` | Prioridade da sincronização; ausente ou desconhecido → **`phone-first`** (regra em `utils/sync-route.js`) |
+
+`syncRoute`: com reserva (`*-first`), a outra rota só entra quando a primeira está **indisponível**: no celular, erro da ZML com `code` 1, 2 ou 3 (sem resposta em ≤5 s, Bluetooth caído, serviço do celular parado) ou resposta com `offline`; no Wi‑Fi, `fetch` rejeitado, relógio sem `fetch` ou sem `server`/`apiKey`. Erro HTTP e timeout depois do envio (código 4 no celular, prazo de 15 s por pedido no Wi‑Fi) **não** trocam de rota. Antes da reserva o relógio tira da fila o que a primeira rota já confirmou (`synced`). `directSync` (Wi‑Fi) devolve o mesmo formato do `sync` (`{ synced, error?, offline? }`) e não lança. No legacy (API 1.0) só existe o celular.
 
 `oralGoalMinutes` (ausente, inválido ou fora de `0..3` → **2**; regra em `utils/oral-goal.js`) é lido por `page/oral-care.js` ao iniciar a sessão. `snoozeMinutes` é a outra preferência do `config` que muda comportamento no relógio: `utils/reminders.js` a lê ao criar o alarme adiado. É escolhida na página de configurações do app no celular (5, 10, 15 ou 30 min; padrão **10**). Ausente, inválida ou fora de `1..60` → **10**. A regra fica em `utils/snooze.js`, compartilhada pelo `app-side` e pelo relógio.
 
