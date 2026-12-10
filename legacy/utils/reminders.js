@@ -3,10 +3,10 @@ import { readFileSync, writeFileSync } from '../shared/fs'
 export const pickReminders = (doses, now = new Date()) =>
   (doses || []).filter((d) => !d.done && new Date(d.scheduled_for) > now)
 
-// Armazenamento de ids/doses: SysProGetChars quando existe, senão arquivo.
-const readJson = (key, file) => {
+// Ids e doses ficam em arquivo: SysProSetChars é "temporary string, system reboot will clear" (doc 1.0),
+// e perder os ids deixaria alarmes antigos sem cancelar.
+const readJson = (file) => {
   try {
-    if (typeof hmFS !== 'undefined' && hmFS.SysProGetChars) return JSON.parse(hmFS.SysProGetChars(key) || '[]') || []
     if (typeof hmFS !== 'undefined') {
       const raw = readFileSync(file)
       if (raw) return JSON.parse(raw) || []
@@ -14,10 +14,9 @@ const readJson = (key, file) => {
   } catch (e) {}
   return []
 }
-const writeJson = (key, file, v) => {
+const writeJson = (file, v) => {
   try {
-    if (typeof hmFS !== 'undefined' && hmFS.SysProSetChars) hmFS.SysProSetChars(key, JSON.stringify(v))
-    else if (typeof hmFS !== 'undefined') writeFileSync(file, JSON.stringify(v))
+    if (typeof hmFS !== 'undefined') writeFileSync(file, JSON.stringify(v))
   } catch (e) {}
 }
 
@@ -26,7 +25,7 @@ const writeJson = (key, file, v) => {
 export const MAX_ALARMS = 30
 
 export function scheduleReminders(doses, now = new Date()) {
-  const old = readJson('alarms', 'alarms.json')
+  const old = readJson('alarms.json')
 
   if (typeof hmApp !== 'undefined' && hmApp.alarmCancel) {
     old.forEach((id) => {
@@ -49,15 +48,15 @@ export function scheduleReminders(doses, now = new Date()) {
     })
   }
 
-  writeJson('alarms', 'alarms.json', ids)
-  // Guarda a janela inteira para markReminderDone reagendar sem encolhê-la para hoje+amanhã.
-  writeJson('alarm_doses', 'alarm_doses.json', Array.isArray(doses) ? doses : [])
+  writeJson('alarms.json', ids)
+  // Guarda só o que pode virar alarme (sem o teto de 30, para markReminderDone subir a 31ª dose).
+  writeJson('alarm_doses.json', pickReminders(doses, now))
   return ids
 }
 
 // Dose marcada como feita: reagenda a janela guardada (ou `fallback` se nunca houve sync de alarmes).
 export function markReminderDone(d, fallback = [], now = new Date()) {
-  const saved = readJson('alarm_doses', 'alarm_doses.json')
+  const saved = readJson('alarm_doses.json')
   const list = saved.length ? saved : fallback || []
   list.forEach((x) => {
     if (x.medication_id === d.medication_id && x.schedule_id === d.schedule_id && x.scheduled_for === d.scheduled_for) x.done = true

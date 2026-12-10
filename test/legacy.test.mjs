@@ -140,15 +140,15 @@ const ldose = (i, o = {}) => ({ medication_id: 'm', schedule_id: `s${i}`, label:
 test('legacy: scheduleReminders cancela os ids guardados, limita a 30 e guarda a janela', async () => {
   const Z = reset()
   legacyGlobals(Z)
-  files.set('sp:alarms', JSON.stringify([501]))
+  files.set('alarms.json', JSON.stringify([501]))
   Z.alarm._map.set(501, {})
   const { scheduleReminders, MAX_ALARMS } = await load('legacy/utils/reminders.js')
   const doses = Array.from({ length: 40 }, (_, i) => ldose(39 - i))
   const ids = scheduleReminders(doses, new Date(2026, 0, 1))
   assert.equal(ids.length, MAX_ALARMS)
   assert.equal(Z.alarm._map.has(501), false)
-  assert.equal(JSON.parse(files.get('sp:alarms')).length, MAX_ALARMS)
-  assert.equal(JSON.parse(files.get('sp:alarm_doses')).length, 40)
+  assert.equal(JSON.parse(files.get('alarms.json')).length, MAX_ALARMS)
+  assert.equal(JSON.parse(files.get('alarm_doses.json')).length, 40)
   const t = ids.map((id) => Z.alarm._map.get(id).time)
   assert.deepEqual(t, [...t].sort((a, b) => a - b))
 })
@@ -163,9 +163,9 @@ test('legacy: markReminderDone reagenda a janela guardada sem a dose feita; sem 
   const ids = markReminderDone(doses[0], [], new Date(2026, 0, 1))
   assert.equal(ids.length, 11)
   assert.equal(Z.alarm._map.size, 11)
-  files.delete('sp:alarm_doses')
+  files.delete('alarm_doses.json')
   assert.equal(markReminderDone(doses[1], [doses[1], doses[2]], new Date(2026, 0, 1)).length, 1)
-  files.delete('sp:alarm_doses')
+  files.delete('alarm_doses.json')
   assert.equal(markReminderDone(doses[1], undefined, new Date(2026, 0, 1)).length, 0)
 })
 
@@ -198,7 +198,7 @@ test('legacy: sync agenda alarms (7 dias) e com alarms null preserva os alarmes 
   files.set('today.json', JSON.stringify(fixture()))
   const stubs = { message: 'export const messageBuilder = { request: async () => globalThis.__resp }' }
   await load('legacy/page/index.js', stubs)
-  files.set('sp:alarms', '[]')
+  files.set('alarms.json', '[]')
   globalThis.__resp = { synced: [], today: fixture(), alarms: [FUTURE] }
   Z.page.build()
   Z.page.sync()
@@ -210,4 +210,19 @@ test('legacy: sync agenda alarms (7 dias) e com alarms null preserva os alarmes 
   assert.equal(Z.alarm._map.size, 1, 'alarms null não cancela nada')
   assert.ok(Z.calls.some((c) => c[0] === 'toast' && /lembretes não atualizados/.test(c[1])))
   delete globalThis.__resp
+})
+
+test('legacy: tela da dose (Tomei) reagenda a janela guardada inteira menos a dose feita', async () => {
+  const Z = reset()
+  legacyGlobals(Z)
+  const doses = Array.from({ length: 12 }, (_, i) => ldose(i)) // 3 dias; hoje+amanhã seriam só 8
+  files.set('today.json', JSON.stringify({ ...fixture(), doses: doses.slice(0, 8) }))
+  files.set('alarm_doses.json', JSON.stringify(doses))
+  await load('legacy/page/list.js')
+  Z.page.onInit(JSON.stringify({ key: 'dose', dose: doses[0] }))
+  Z.page.build()
+  tap(Z, 'Tomei')
+  assert.equal(Z.alarm._map.size, 11)
+  assert.equal(JSON.parse(files.get('alarm_doses.json')).length, 11)
+  assert.equal(files.has('sp:alarm_doses'), false, 'janela fica em arquivo, não em SysPro (limpo no reboot)')
 })
