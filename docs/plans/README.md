@@ -40,7 +40,7 @@ a tabela abaixo cita o arquivo pelo nome, e plano de branch ainda não mergeada 
 | `widget-shortcut.md` | Endurecimento do widget: layout no círculo 480 e teste contra dupla contagem da fila | revisão após o relato do atalho (resolvido no PR #24) | `fix/widget-shortcut` | implementado (validação no relógio pendente) |
 | `card-icon-tap.md` | Toque no ícone/margem esquerda do cartão do dashboard abre o cartão | relato do usuário ("o atalho não funciona direito") | `fix/card-icon-tap` | implementado (pendente de validação no relógio) |
 | `store-publication.md` | Publicação na loja Zepp: guia de publicação, textos e ícone da loja (appId, capturas e release por tag ficam fora ou pendentes) | pedido do usuário (pós-v1.1.0) | `feat/store-publication` | implementado (capturas pendentes do usuário) |
-| `sensor-permissions.md` | Permissões de distância/SpO₂/estresse no `app.json` | review do PR #26 (loja) | `fix/sensor-permissions` | planejado |
+| `sensor-permissions.md` | Permissões de distância/SpO₂/estresse no `app.json` | review do PR #26 (loja) | `fix/sensor-permissions-impl` | implementado (pendente de validação no relógio) |
 
 ## Análise: planejado × implementado × novidades do SparkyFitness
 
