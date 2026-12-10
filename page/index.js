@@ -162,7 +162,7 @@ Page(BasePage({
     const doBleSync = () => this.request({ method: 'sync', params: { entries: load(), date } }, { timeout: 60000 })
       .then((res) => {
         if (res && res.config) saveConfig(res.config)
-        return res
+        return res || {}
       })
 
     // O tempo de adiamento é escolhido no app do celular; no Wi-Fi o sync não passa pelo
@@ -176,26 +176,35 @@ Page(BasePage({
     // parado) ou `offline` (celular sem internet). Erro do servidor e código 4 (timeout depois do envio)
     // ficam na mesma rota: o pedido pode estar em voo e reenviar duplicaria.
     const mode = clampSyncRoute(loadConfig().syncRoute)
+    let phoneRes, refreshed = false
     const phone = async () => {
       try {
         const res = await doBleSync()
-        return { res, fallback: !!(res && res.offline) }
+        return { res: (phoneRes = res), fallback: !!res.offline }
       } catch (err) {
-        return { res: { synced: [], disconnected: true }, fallback: [1, 2, 3].includes(err && err.code) }
+        return { res: (phoneRes = { synced: [], disconnected: true }), fallback: [1, 2, 3].includes(err && err.code) }
       }
     }
     const wifi = async () => {
       let st = wifiStatus()
       // Sem servidor no relógio só no Wi-Fi puro: busca a config no celular antes de desistir (só lê preferências).
-      if (st === 'no-config' && mode === 'wifi-only') { await refreshConfig(); st = wifiStatus() }
+      if (st === 'no-config' && mode === 'wifi-only') { refreshed = true; await refreshConfig(); st = wifiStatus() }
+      // Relógio sem fetch como reserva do celular: mostra o motivo do celular, não um aviso de Wi-Fi que o modelo nem tem.
+      if (st === 'no-fetch' && phoneRes) return { res: phoneRes, fallback: false }
       if (st !== 'ok') return { res: { synced: [], wifi: st }, fallback: true }
       const res = await directSync(load(), date)
       return { res, fallback: !!res.offline }
     }
 
-    const { res, route, unavailable } = await runSync(routeOrder(mode), { phone, wifi }, (r) => remove(r.synced || []))
-    // O celular não entrou na rota: busca a config em segundo plano para o relógio não ficar preso (ex.: wifi-only).
-    if (route === 'wifi' && !res.error && !res.wifi && !unavailable.includes('phone')) refreshConfig()
+    // before: o que a primeira rota confirmou antes de a reserva assumir (entra na contagem do toast).
+    let before = 0
+    const { res, route, unavailable } = await runSync(routeOrder(mode), { phone, wifi }, (r) => {
+      before += (r.synced || []).length
+      remove(r.synced || [])
+    })
+    // O celular não entrou na rota: busca a config em segundo plano para o relógio não ficar preso (ex.: wifi-only
+    // com chave trocada, Wi-Fi fora ou relógio sem fetch). Só lê preferências; não reenvia nada.
+    if (route === 'wifi' && !unavailable.includes('phone') && !refreshed) refreshConfig()
     const { synced = [], catalog, day, alarms, error } = res
     remove(synced)
     if (unavailable.length > 1) return showToast({ content: t('dash.bothDown') })
@@ -207,7 +216,7 @@ Page(BasePage({
       saveDay(applyPending(day))
       try { scheduleReminders(alarms) } catch (e) {}
     }
-    showToast({ content: error ? `${t('dash.error')}: ${error}` : `${synced.length} ${t('dash.sent')} (${route === 'phone' ? t('dash.viaPhone') : t('dash.viaWifi')})` })
+    showToast({ content: error ? `${t('dash.error')}: ${error}` : `${before + synced.length} ${t('dash.sent')} (${route === 'phone' ? t('dash.viaPhone') : t('dash.viaWifi')})` })
     replace({ url: 'page/index' })
   },
   onDestroy() {
