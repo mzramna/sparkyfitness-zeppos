@@ -4,6 +4,7 @@
 import { localStorage } from '@zos/storage'
 import { dueDoses } from '../app-side/doses'
 import { todayStr } from './queue'
+import { alreadyOnServer } from './oral-dedupe'
 
 const SOURCE = 'zepp'
 const FLOW_LEVELS = ['none', 'spotting', 'light', 'medium', 'heavy']
@@ -174,7 +175,8 @@ async function fetchDay(call, date) {
         : null,
       sessions: ((oral.sessions) || []).map((x) => {
         const at = hhmmOf(x.end_time || x.start_time)
-        return at ? { type: x.care_type || 'brushing', at, duration: x.duration_seconds != null ? Number(x.duration_seconds) : null } : null
+        return at ? { type: x.care_type || 'brushing', at, duration: x.duration_seconds != null ? Number(x.duration_seconds) : null,
+          ts: x.end_time || x.start_time, id: x.id, ...(x.provider && x.provider !== 'manual' && x.provider !== 'timer' ? { ext: true } : {}) } : null
       }).filter(Boolean)
     } : null
   }
@@ -206,6 +208,7 @@ export async function directSync(entries = [], date = todayStr()) {
   const server = (cfg.server || '').replace(/\/+$/, '')
   const key = cfg.apiKey || ''
   const synced = []
+  const seen = new Map()
   const sensorMode = cfg.sensorMode || 'health-connect'
   if (!server || !key) return { synced, error: 'config ausente', sensorMode, config: cfg }
 
@@ -227,7 +230,7 @@ export async function directSync(entries = [], date = todayStr()) {
         const b = typeof res.body === 'string' && res.body ? JSON.parse(res.body) : res.body
         msg = (b && (b.message || b.error || (typeof b === 'string' ? b : ''))) || ''
       } catch {}
-      throw new Error(`HTTP ${res.status}${msg ? ` - ${msg}` : ''}`)
+      throw Object.assign(new Error(`HTTP ${res.status}${msg ? ` - ${msg}` : ''}`), { status: res.status })
     }
     return typeof res.body === 'string' && res.body ? JSON.parse(res.body) : res.body
   }
@@ -264,12 +267,22 @@ export async function directSync(entries = [], date = todayStr()) {
         await call('POST', '/api/measurements/check-in', { entry_date: e.date, weight: e.data.weight_kg })
       } else if (e.type === 'oral') {
         const kind = e.data.kind || 'brushing'
-        await call('POST', '/api/v2/oral-care/entries', {
-          entry_date: e.date,
-          care_type: kind,
-          ...(kind === 'brushing' ? { duration_seconds: Math.min(3600, Math.max(1, Math.round(Number(e.data.duration_seconds) || 0))) } : {}),
-          end_time: e.data.completed_at || null
-        })
+        // Um GET do day-summary por data por sync; sessão já lá = o POST anterior chegou, não repete.
+        if (!seen.has(e.date)) seen.set(e.date, await call('GET', `/api/v2/oral-care/day-summary?date=${e.date}`))
+        if (!alreadyOnServer(seen.get(e.date), e.data)) {
+          await call('POST', '/api/v2/oral-care/entries', {
+            entry_date: e.date,
+            care_type: kind,
+            ...(kind === 'brushing' ? { duration_seconds: Math.min(3600, Math.max(1, Math.round(Number(e.data.duration_seconds) || 0))) } : {}),
+            end_time: e.data.completed_at || null
+          })
+        }
+      } else if (e.type === 'oral_edit' || e.type === 'oral_delete') {
+        // 404 = o registro já não existe: conta como enviado (senão o item travaria a fila).
+        const url = `/api/v2/oral-care/entries/${encodeURIComponent(e.data.id)}`
+        await (e.type === 'oral_edit'
+          ? call('PUT', url, { duration_seconds: Math.min(3600, Math.max(1, Math.round(Number(e.data.duration_seconds) || 0))) })
+          : call('DELETE', url)).catch((err) => { if (err.status !== 404) throw err })
       } else if (e.type === 'symptom') {
         await call('POST', '/api/v2/symptoms/entries', {
           symptom_id: e.data.symptom_id,

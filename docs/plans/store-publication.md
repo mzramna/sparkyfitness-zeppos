@@ -84,8 +84,8 @@ Riscos da troca (o guia explica ao usuário):
 - Procedimento recomendado ao usuário: **sincronizar** no app antigo, anotar servidor/API key,
   desinstalar o app 1099001, instalar o da loja, reconfigurar.
 - Nunca inventar o número: a troca só acontece quando o usuário colar o `appId` do console.
-- `version.code` continua 110 → a primeira versão com appId novo pode ficar em 110 ou subir
-  para 111; NÃO verificado se a loja exige >110. Sugestão: subir para 111 / 1.1.1 junto com a troca.
+- `version.code` agora é 112 → a primeira versão com appId novo deve subir acima de 112;
+  NÃO verificado se a loja exige >110 (a 1.1.1 foi pulada).
 
 ### D4 — Capturas e ícone da loja em `docs/store/`
 ```
@@ -181,7 +181,7 @@ Esta branch não tem código de produção → sem teste novo. Verificação:
 - [ ] Preparar o texto da política de privacidade (e URL pública, se quiser).
 - [ ] Escolher países/regiões e categoria.
 - [ ] Revisar textos PT-BR/EN e capturas em `docs/store/`.
-- [ ] Gerar a release com o appId novo (tag `v1.1.1`) e conferir os 4 `.zab` anexados.
+- [ ] Gerar a release com o appId novo (tag `v1.1.2`) e conferir os 4 `.zab` anexados.
 - [ ] Resolver as permissões dos sensores (PR #28, branch `fix/sensor-permissions`) antes de enviar à loja.
 - [ ] Enviar o `.zab` (D2), marcar as permissões, "Submit for Approval".
 - [ ] Acompanhar a revisão; se reprovar, corrigir e reenviar.

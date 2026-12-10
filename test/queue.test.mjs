@@ -382,3 +382,197 @@ test('dados corrompidos no storage viram o padrão seguro', async () => {
   assert.equal(q.loadDay(TODAY), null)
   assert.equal(q.selectedDate(NOW), TODAY)
 })
+
+// --- Histórico do cuidado bucal: ts, grupos, excluir/ajustar e reconciliação da fila ---
+const T1 = '2026-10-24T08:00:00.000Z'
+const T2 = '2026-10-24T08:00:30.000Z' // mesmo minuto, outro instante
+const oralDay = (sessions, count = 0, last_at = null) => ({ ...day(TODAY, 0), oral: { count, last_at, sessions } })
+const srv = (type, ts, id, duration = null) => ({ type, at: '10:00', duration, ts, id })
+const setup = async (d) => { reset({ now: NOW }); const q = await load('utils/queue.js'); if (d) q.saveDay(d); return q }
+const sess = (q) => q.loadDay(TODAY).oral.sessions
+const kinds = (qq = queue()) => qq.map((e) => `${e.type}:${e.type === 'oral' ? e.data.kind : e.data.id}`)
+
+test('oral: sessão local guarda ts igual ao completed_at do item da fila', async () => {
+  const q = await setup(day(TODAY))
+  q.addOral(120, T1, TODAY)
+  q.addOralExtra('flossing', T1, TODAY)
+  assert.deepEqual(sess(q).map((s) => s.ts), [T1, T1])
+  assert.deepEqual(queue().map((e) => e.data.completed_at), [T1, T1])
+  const out = q.applyPending(day(TODAY), queue())
+  assert.deepEqual(out.oral.sessions.map((s) => s.ts), [T1, T1])
+})
+
+test('oral: oralGroups junta complementos do mesmo instante à escovação e deixa os outros soltos', async () => {
+  const q = await setup()
+  const b = { type: 'brushing', ts: T1 }, f = { type: 'flossing', ts: T1 }, m = { type: 'mouthwash', ts: T2 }
+  const rows = q.oralGroups([b, f, m])
+  assert.deepEqual(rows.map((r) => [r.session, r.extras]), [[b, [f]], [m, []]])
+})
+
+test('oral: oralGroups deixa solto o complemento quando nenhuma ou mais de uma escovação tem o instante', async () => {
+  const q = await setup()
+  const f = { type: 'flossing', ts: T1 }
+  assert.deepEqual(q.oralGroups([f]).map((r) => r.session), [f])
+  const b1 = { type: 'brushing', ts: T1, id: 'a' }, b2 = { type: 'brushing', ts: T1, id: 'b' }
+  const rows = q.oralGroups([b1, b2, f])
+  assert.equal(rows.length, 3)
+  assert.ok(rows.every((r) => r.extras.length === 0))
+})
+
+test('oral: excluir escovação mantém os complementos, que ficam soltos e não são adotados por outra escovação do mesmo minuto', async () => {
+  const q = await setup(day(TODAY))
+  q.addOral(100, T1, TODAY); q.addOral(90, T2, TODAY); q.addOralExtra('flossing', T1, TODAY)
+  assert.ok(q.deleteOralSession(TODAY, sess(q)[0]))
+  const rows = q.oralGroups(sess(q))
+  assert.deepEqual(rows.map((r) => [r.session.type, r.extras.length]), [['brushing', 0], ['flossing', 0]])
+  assert.deepEqual(kinds(), ['oral:brushing', 'oral:flossing'])
+})
+
+test('oral: excluir sessão ainda na fila tira só o item do mesmo kind e ajusta count/last_at', async () => {
+  const q = await setup(day(TODAY))
+  q.addOral(100, T1, TODAY); q.addOral(90, T2, TODAY); q.addOralExtra('flossing', T2, TODAY)
+  assert.ok(q.deleteOralSession(TODAY, sess(q)[1]))
+  assert.deepEqual(queue().map((e) => [e.data.kind, e.data.completed_at]), [['brushing', T1], ['flossing', T2]])
+  const o = q.loadDay(TODAY).oral
+  assert.equal(o.count, 1)
+  assert.equal(o.last_at, sess(q)[0].at)
+  q.deleteOralSession(TODAY, sess(q)[0])
+  assert.equal(q.loadDay(TODAY).oral.count, 0)
+  assert.equal(q.loadDay(TODAY).oral.last_at, null)
+})
+
+test('oral: excluir sessão do servidor enfileira oral_delete e descarta oral_edit pendente do mesmo id', async () => {
+  const q = await setup(oralDay([srv('brushing', T1, 'S1', 100)], 1, '10:00'))
+  q.setOralDuration(TODAY, sess(q)[0], 50)
+  assert.deepEqual(kinds(), ['oral_edit:S1'])
+  assert.ok(q.deleteOralSession(TODAY, srv('brushing', T1, 'S1', 50)))
+  assert.deepEqual(queue().map((e) => [e.type, e.data]), [['oral_delete', { id: 'S1', kind: 'brushing', ts: T1, duration: 50 }]])
+  assert.equal(q.loadDay(TODAY).oral.count, 0)
+  assert.deepEqual(sess(q), [])
+  const out = q.applyPending(oralDay([srv('brushing', T1, 'S1', 100)], 1, '10:00'))
+  assert.deepEqual(out.oral.sessions, [])
+})
+
+test('oral: ajustar sessão na fila muda duration_seconds do item; do servidor enfileira um único oral_edit', async () => {
+  const q = await setup(oralDay([srv('brushing', T2, 'S1', 100)], 1, '10:00'))
+  q.addOral(100, T1, TODAY)
+  const local = sess(q).find((s) => !s.id)
+  assert.ok(q.setOralDuration(TODAY, local, 75))
+  assert.equal(queue()[0].data.duration_seconds, 75)
+  assert.equal(sess(q).find((s) => !s.id).duration, 75)
+  assert.ok(q.setOralDuration(TODAY, sess(q).find((s) => s.id), 30))
+  assert.deepEqual(kinds(), ['oral:brushing', 'oral_edit:S1'])
+  assert.deepEqual(queue()[1].data, { id: 'S1', duration_seconds: 30 })
+})
+
+test('oral: ajustar prende a duração em 1..3600', async () => {
+  const q = await setup(oralDay([srv('brushing', T1, 'S1', 100)], 1, '10:00'))
+  q.setOralDuration(TODAY, sess(q)[0], 99999)
+  assert.equal(queue()[0].data.duration_seconds, 3600)
+  q.setOralDuration(TODAY, sess(q)[0], 0)
+  assert.equal(queue()[0].data.duration_seconds, 1)
+  assert.equal(queue().length, 1)
+})
+
+test('oral: sessão sem id nem item na fila não é editável (devolve false e não mexe em nada)', async () => {
+  const old = { type: 'brushing', at: '10:00', duration: 100 }
+  const q = await setup(oralDay([old], 1, '10:00'))
+  assert.equal(q.setOralDuration(TODAY, old, 50), false)
+  assert.equal(q.deleteOralSession(TODAY, old), false)
+  assert.equal(q.setOralDuration(TODAY, { ...old, id: 'S', ext: true }, 50), false)
+  assert.deepEqual(queue(), [])
+  assert.equal(sess(q).length, 1)
+})
+
+test('applyPending: oral_edit troca a duração e oral_delete tira a sessão pelo id', async () => {
+  await setup()
+  const q = await load('utils/queue.js')
+  const d = oralDay([srv('brushing', T1, 'S1', 100), srv('brushing', T2, 'S2', 80), srv('flossing', T2, 'S3')], 2, '10:05')
+  const out = q.applyPending(d, [item('oral_edit', { id: 'S1', duration_seconds: 40 }), item('oral_delete', { id: 'S2' }), item('oral_edit', { id: 'nada', duration_seconds: 1 })])
+  assert.deepEqual(out.oral.sessions.map((s) => [s.id, s.duration]), [['S1', 40], ['S3', null]])
+  assert.equal(out.oral.count, 1)
+  assert.equal(out.oral.last_at, '10:00')
+})
+
+test('oral: ligar→desligar complemento antes do sync não deixa item na fila', async () => {
+  const q = await setup(day(TODAY))
+  q.addOral(100, T1, TODAY)
+  const b = sess(q)[0]
+  q.setOralExtra(TODAY, b, 'flossing', true)
+  assert.deepEqual(kinds(), ['oral:brushing', 'oral:flossing'])
+  assert.ok(q.setOralExtra(TODAY, b, 'flossing', false))
+  assert.deepEqual(kinds(), ['oral:brushing'])
+  assert.equal(sess(q).length, 1)
+  assert.equal(q.setOralExtra(TODAY, b, 'flossing', false), false)
+})
+
+test('oral: ligar duas vezes o mesmo complemento deixa um único item oral na fila', async () => {
+  const q = await setup(day(TODAY))
+  q.addOral(100, T1, TODAY)
+  const b = sess(q)[0]
+  q.setOralExtra(TODAY, b, 'mouthwash', true)
+  q.setOralExtra(TODAY, b, 'mouthwash', true)
+  assert.deepEqual(kinds(), ['oral:brushing', 'oral:mouthwash'])
+  assert.equal(sess(q).length, 2)
+  assert.equal(queue()[1].data.completed_at, T1)
+})
+
+test('oral: desligar→religar complemento do servidor desfaz o oral_delete e devolve a sessão com id ao cache', async () => {
+  const q = await setup(oralDay([srv('brushing', T1, 'B', 100), srv('flossing', T1, 'F')], 1, '10:00'))
+  const b = sess(q)[0]
+  q.setOralExtra(TODAY, b, 'flossing', false)
+  q.setOralExtra(TODAY, b, 'flossing', false) // de novo: nada muda
+  assert.deepEqual(kinds(), ['oral_delete:F'])
+  q.setOralExtra(TODAY, b, 'flossing', true)
+  assert.deepEqual(queue(), [])
+  const f = sess(q).find((s) => s.type === 'flossing')
+  assert.equal(f.id, 'F')
+  assert.equal(f.ts, T1)
+})
+
+test('oral: várias edições da mesma sessão deixam um único oral_edit com o último valor', async () => {
+  const q = await setup(oralDay([srv('brushing', T1, 'S1', 100)], 1, '10:00'))
+  for (const v of [10, 20, 30]) q.setOralDuration(TODAY, sess(q)[0], v)
+  assert.deepEqual(queue().map((e) => [e.type, e.data]), [['oral_edit', { id: 'S1', duration_seconds: 30 }]])
+})
+
+test('oral: excluir depois de editar deixa só o oral_delete', async () => {
+  const q = await setup(oralDay([srv('brushing', T1, 'S1', 100)], 1, '10:00'))
+  q.setOralDuration(TODAY, sess(q)[0], 10)
+  q.deleteOralSession(TODAY, srv('brushing', T1, 'S1', 10))
+  q.deleteOralSession(TODAY, srv('brushing', T1, 'S1', 10))
+  assert.deepEqual(kinds(), ['oral_delete:S1'])
+})
+
+test('oral: a fila nunca tem dois itens com a mesma identidade (date, kind, ts) ou o mesmo id', async () => {
+  const q = await setup(oralDay([srv('brushing', T1, 'B', 100), srv('flossing', T1, 'F')], 1, '10:00'))
+  q.addOral(60, T2, TODAY)
+  const b = sess(q)[0], b2 = sess(q).find((s) => s.ts === T2)
+  const kindsList = ['flossing', 'mouthwash', 'tongue_cleaning']
+  let seed = 7
+  const rnd = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n }
+  for (let i = 0; i < 200; i++) {
+    const br = rnd(2) ? b : b2, k = kindsList[rnd(3)]
+    if (rnd(4) === 0) q.setOralDuration(TODAY, sess(q).find((s) => s.type === 'brushing' && s.ts === br.ts) || br, rnd(100) + 1)
+    else q.setOralExtra(TODAY, br, k, !!rnd(2))
+    const keys = queue().map((e) => (e.type === 'oral' ? `${e.date}|${e.data.kind}|${Date.parse(e.data.completed_at)}` : `${e.type === 'oral_edit' ? 'edit' : 'del'}|${e.data.id}`))
+    assert.equal(new Set(keys).size, keys.length, keys.join(','))
+    assert.ok(!queue().some((e) => e.type === 'oral_delete' && queue().some((o) => o.type === 'oral_edit' && o.data.id === e.data.id)))
+  }
+})
+
+// POST chegou mas a resposta se perdeu: o item `oral` segue na fila e o dia do servidor já traz a sessão com id.
+test('oral: item na fila cuja sessão já veio do servidor não aparece duas vezes e excluir/ajustar vão pelo id', async () => {
+  const q = await setup(day(TODAY))
+  q.addOral(100, T1, TODAY)
+  const out = q.applyPending(oralDay([srv('brushing', T1, 'S1', 100)], 1, '10:00'))
+  assert.deepEqual(out.oral.sessions.map((s) => s.id), ['S1'])
+  assert.equal(out.oral.count, 1)
+  q.saveDay(out)
+  assert.ok(q.setOralDuration(TODAY, sess(q)[0], 40))
+  assert.deepEqual(queue().map((e) => [e.type, e.data]), [['oral_edit', { id: 'S1', duration_seconds: 40 }]])
+  q.addOralExtra('flossing', T1, TODAY)
+  q.saveDay(q.applyPending(oralDay([srv('brushing', T1, 'S1', 40), srv('flossing', T1, 'S2')], 1, '10:00')))
+  assert.ok(q.deleteOralSession(TODAY, sess(q)[1]))
+  assert.deepEqual(kinds(), ['oral_edit:S1', 'oral_delete:S2'])
+})

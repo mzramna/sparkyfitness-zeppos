@@ -1,6 +1,7 @@
 // Cliente da API SparkyFitness — os mesmos endpoints que o app Android oficial usa.
 import { settingsLib } from '@zeppos/zml/base-side'
 import { dueDoses, dayStr } from './doses'
+import { alreadyOnServer } from '../utils/oral-dedupe'
 
 const SOURCE = 'zepp'
 const FLOW_LEVELS = ['none', 'spotting', 'light', 'medium', 'heavy'] // enum do servidor (cycleSchemas.ts)
@@ -32,7 +33,7 @@ export async function call(method, path, body, headers = {}) {
       const b = typeof res.body === 'string' && res.body ? JSON.parse(res.body) : res.body
       msg = (b && (b.message || b.error || (typeof b === 'string' ? b : ''))) || ''
     } catch {}
-    throw new Error(`${method} ${path}: HTTP ${res.status}${msg ? ` - ${msg}` : ''}`)
+    throw Object.assign(new Error(`${method} ${path}: HTTP ${res.status}${msg ? ` - ${msg}` : ''}`), { status: res.status })
   }
   return typeof res.body === 'string' && res.body ? JSON.parse(res.body) : res.body
 }
@@ -167,7 +168,8 @@ export async function fetchDay(date) {
         : null,
       sessions: ((oral.sessions) || []).map((x) => {
         const at = hhmmOf(x.end_time || x.start_time)
-        return at ? { type: x.care_type || 'brushing', at, duration: x.duration_seconds != null ? Number(x.duration_seconds) : null } : null
+        return at ? { type: x.care_type || 'brushing', at, duration: x.duration_seconds != null ? Number(x.duration_seconds) : null,
+          ts: x.end_time || x.start_time, id: x.id, ...(x.provider && x.provider !== 'manual' && x.provider !== 'timer' ? { ext: true } : {}) } : null
       }).filter(Boolean)
     } : null
   }
@@ -210,12 +212,23 @@ const SENDERS = {
   // App 1..5 -> servidor 10..90 (o servidor prende o valor em 10..100, então 1..5 viraria tudo 10).
   mood: (e) => call('POST', '/api/mood', { mood_value: e.data.mood_value * 20 - 10, entry_date: e.date }),
   weight: (e) => call('POST', '/api/measurements/check-in', { entry_date: e.date, weight: e.data.weight_kg }),
-  oral: (e) => call('POST', '/api/v2/oral-care/entries', {
-    entry_date: e.date,
-    care_type: e.data.kind || 'brushing',
-    ...(e.data.kind === 'brushing' || !e.data.kind ? { duration_seconds: Math.min(3600, Math.max(1, Math.round(Number(e.data.duration_seconds) || 0))) } : {}),
-    end_time: e.data.completed_at || null
-  }),
+  // Um GET do day-summary por data por sync (`seen`); se a sessão já está lá, o POST anterior chegou: não repete.
+  oral: async (e, seen = new Map()) => {
+    if (!seen.has(e.date)) seen.set(e.date, await call('GET', `/api/v2/oral-care/day-summary?date=${e.date}`))
+    if (alreadyOnServer(seen.get(e.date), e.data)) return
+    return call('POST', '/api/v2/oral-care/entries', {
+      entry_date: e.date,
+      care_type: e.data.kind || 'brushing',
+      ...(e.data.kind === 'brushing' || !e.data.kind ? { duration_seconds: Math.min(3600, Math.max(1, Math.round(Number(e.data.duration_seconds) || 0))) } : {}),
+      end_time: e.data.completed_at || null
+    })
+  },
+  // 404 = o registro já não existe: conta como enviado (senão o item travaria a fila).
+  oral_edit: (e) => call('PUT', `/api/v2/oral-care/entries/${encodeURIComponent(e.data.id)}`,
+    { duration_seconds: Math.min(3600, Math.max(1, Math.round(Number(e.data.duration_seconds) || 0))) })
+    .catch((err) => { if (err.status !== 404) throw err }),
+  oral_delete: (e) => call('DELETE', `/api/v2/oral-care/entries/${encodeURIComponent(e.data.id)}`)
+    .catch((err) => { if (err.status !== 404) throw err }),
   symptom: (e) => call('POST', '/api/v2/symptoms/entries', { symptom_id: e.data.symptom_id,
     symptom_name_snapshot: e.data.name, entry_date: e.date, logged_at: e.today ? e.ts : noon(e.date), source: SOURCE,
     ...(e.data.severity != null ? { severity: e.data.severity } : {}) }),
@@ -229,4 +242,4 @@ const SENDERS = {
   health: (e) => call('POST', '/api/health-data', [{ ...e.data, date: e.date, source: SOURCE }])
 }
 
-export const sendEntry = (e) => (SENDERS[e.type] ? SENDERS[e.type](e) : Promise.resolve())
+export const sendEntry = (e, seen) => (SENDERS[e.type] ? SENDERS[e.type](e, seen) : Promise.resolve())

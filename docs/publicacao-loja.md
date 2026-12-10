@@ -23,7 +23,7 @@ Quem instalou por QR com 1099001: o `appId` identifica o app (<https://docs.zepp
 4. Instalar o da loja.
 5. Reconfigurar servidor e API key.
 
-`version.code` deve ser sempre maior que o anterior (app-json). Sugestão: 111 / 1.1.1 junto com a troca; se a loja exige >110 é **NÃO verificado**.
+`version.code` deve ser sempre maior que o anterior (app-json). A versão atual é 112 / 1.1.2 (a 1.1.1 foi pulada); se a loja exige >110 é **NÃO verificado**.
 
 ## 4. Qual `.zab` enviar (D2)
 Pela regra de compatibilidade (paráfrase: API maior roda app de API menor; `minVersion` define o piso) (<https://docs.zepp.com/docs/guides/framework/device/compatibility/>):
@@ -104,7 +104,7 @@ Checklist do usuário:
 - [ ] Preparar o texto da política de privacidade (e URL pública, se quiser).
 - [ ] Escolher países/regiões e categoria.
 - [ ] Revisar textos PT-BR/EN e capturas em `docs/store/`.
-- [ ] Gerar a release com o appId novo (tag `v1.1.1`) e conferir os 4 `.zab`.
+- [ ] Gerar a release com o appId novo (tag `v1.1.2`) e conferir os 4 `.zab`.
 - [x] Permissões dos sensores declaradas (branch `fix/sensor-permissions-impl`); falta validar no relógio antes de enviar à loja.
 - [ ] Enviar o `.zab` (seção 4), marcar as permissões, "Submit for Approval".
 - [ ] Acompanhar a revisão; se reprovar, corrigir e reenviar.

@@ -220,6 +220,18 @@ msgstr "Registrar"
 msgid "oral.back"
 msgstr "Voltar"
 
+msgid "oral.discardHint"
+msgstr "Segure 3 s para descartar"
+
+msgid "oral.discardAsk"
+msgstr "Descartar esta escovação?"
+
+msgid "oral.discardYes"
+msgstr "Descartar"
+
+msgid "oral.discarded"
+msgstr "Escovação descartada"
+
 msgid "oral.empty"
 msgstr "Sem registros neste dia"
 
@@ -249,6 +261,42 @@ msgstr "Limpeza de língua"
 
 msgid "oral.save"
 msgstr "Salvar"
+
+msgid "oral.adjust"
+msgstr "Ajustar tempo"
+
+msgid "oral.delete"
+msgstr "Excluir"
+
+msgid "oral.confirmBrushing"
+msgstr "Excluir escovação?"
+
+msgid "oral.confirmExtra"
+msgstr "Excluir %s?"
+
+msgid "oral.yes"
+msgstr "Sim"
+
+msgid "oral.no"
+msgstr "Não"
+
+msgid "oral.pick"
+msgstr "Escolher"
+
+msgid "oral.ok"
+msgstr "OK"
+
+msgid "oral.deleted"
+msgstr "Excluído"
+
+msgid "oral.syncToEdit"
+msgstr "Sincronize para editar"
+
+msgid "oral.min"
+msgstr "min"
+
+msgid "oral.sec"
+msgstr "s"
 
 msgid "dash.loading"
 msgstr "Carregando..."

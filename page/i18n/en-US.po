@@ -220,6 +220,18 @@ msgstr "Record"
 msgid "oral.back"
 msgstr "Back"
 
+msgid "oral.discardHint"
+msgstr "Hold 3 s to discard"
+
+msgid "oral.discardAsk"
+msgstr "Discard this brushing?"
+
+msgid "oral.discardYes"
+msgstr "Discard"
+
+msgid "oral.discarded"
+msgstr "Brushing discarded"
+
 msgid "oral.empty"
 msgstr "No records on this day"
 
@@ -249,6 +261,42 @@ msgstr "Tongue cleaning"
 
 msgid "oral.save"
 msgstr "Save"
+
+msgid "oral.adjust"
+msgstr "Adjust time"
+
+msgid "oral.delete"
+msgstr "Delete"
+
+msgid "oral.confirmBrushing"
+msgstr "Delete brushing?"
+
+msgid "oral.confirmExtra"
+msgstr "Delete %s?"
+
+msgid "oral.yes"
+msgstr "Yes"
+
+msgid "oral.no"
+msgstr "No"
+
+msgid "oral.pick"
+msgstr "Choose"
+
+msgid "oral.ok"
+msgstr "OK"
+
+msgid "oral.deleted"
+msgstr "Deleted"
+
+msgid "oral.syncToEdit"
+msgstr "Sync to edit"
+
+msgid "oral.min"
+msgstr "min"
+
+msgid "oral.sec"
+msgstr "s"
 
 msgid "dash.loading"
 msgstr "Loading..."
