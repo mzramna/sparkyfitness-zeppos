@@ -38,6 +38,21 @@ test('scheduleReminders cancela fantasmas do sistema mesmo com o storage vazio',
   assert.deepEqual([...Z.alarm._map.keys()], ids)
 })
 
+test('scheduleReminders: sem getAllAlarms usa os ids guardados; teto de MAX_ALARMS nos mais próximos', async () => {
+  const Z = reset()
+  Z.alarm.getAll = () => { throw new Error('indisponível') }
+  Z.storage.setItem('alarms', JSON.stringify([301]))
+  Z.alarm._map.set(301, {})
+  const { scheduleReminders, MAX_ALARMS } = await load('utils/reminders.js')
+  const muitas = Array.from({ length: MAX_ALARMS + 5 }, (_, i) => dose({ schedule_id: `s${i}`, scheduled_for: new Date(2026, 9, 25, 0, MAX_ALARMS + 5 - i).toISOString() }))
+  const ids = scheduleReminders(muitas, NOW)
+  assert.equal(ids.length, MAX_ALARMS)
+  assert.equal(Z.alarm._map.has(301), false)
+  const tempos = ids.map((id) => Z.alarm._map.get(id).time)
+  assert.deepEqual(tempos, [...tempos].sort((a, b) => a - b))
+  assert.equal(JSON.parse(Z.alarm._map.get(ids[0]).param).schedule_id, `s${MAX_ALARMS + 4}`)
+})
+
 test('storage corrompido e alarme que falha (id 0) são tolerados', async () => {
   const Z = reset()
   Z.storage.setItem('alarms', '{ruim')

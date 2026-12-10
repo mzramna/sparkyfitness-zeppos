@@ -1,10 +1,12 @@
-// Lembretes de remédio: um alarme por dose futura não tomada (hoje+amanhã), recriados a cada sync.
-// shortcut: cobre só hoje+amanhã, ampliar se o usuário ficar dias sem sincronizar.
+// Lembretes de remédio: um alarme por dose futura não tomada (janela de 7 dias), recriados a cada sync.
 import { localStorage } from '@zos/storage'
-import { set, cancel } from '@zos/alarm'
+import { set, cancel, getAllAlarms } from '@zos/alarm'
 import { SNOOZE_DEFAULT, clampSnooze } from './snooze'
 
 export const SNOOZE_MINUTES = SNOOZE_DEFAULT
+
+// shortcut: o limite de alarmes por app não consta na doc de alarm.set (NÃO verificado); 30 é um teto conservador.
+export const MAX_ALARMS = 30
 
 // "Adiar lembrete por" do app SparkyFitness no celular (config em localStorage['config']).
 // Padrão e faixa vêm de utils/snooze.js, a mesma regra usada pelo app-side.
@@ -24,9 +26,14 @@ const readAlarms = () => {
 }
 
 export function scheduleReminders(doses, now = new Date()) {
-  readAlarms().forEach((id) => cancel(id))
+  // Todo alarme do app é lembrete: cancela também os que o sistema guarda e o storage perdeu (fantasmas).
+  let all = []
+  try { all = getAllAlarms() || [] } catch (e) {}
+  new Set([...readAlarms(), ...all]).forEach((id) => cancel(id))
   // set() devolve 0 quando falha; esses ids não vão para a lista
   const ids = pickReminders(doses, now)
+    .sort((a, b) => new Date(a.scheduled_for) - new Date(b.scheduled_for))
+    .slice(0, MAX_ALARMS)
     .map((d) => set({ url: 'app-service/med_reminder', time: Math.floor(new Date(d.scheduled_for).getTime() / 1000),
       store: true, param: JSON.stringify(d) }))
     .filter(Boolean)
