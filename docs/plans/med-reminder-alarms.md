@@ -81,6 +81,9 @@ Evidência no código (`main` em 9dfccb3):
   cancelá-lo às cegas poderia atingir outro alarme. Elimina fantasmas e duplicados.
 - **Dose já feita não notifica.** `med_reminder` (ramo sem `status`) consulta `loadDay(date)` e,
   se a dose estiver `done`, sai sem notificar (mesma checagem que o "Adiar" já faz).
+- **Adiado sobrevive ao sync.** Antes, o sync cancelava o alarme do "Adiar"; como a dose já passou,
+  ela não ganhava alarme novo e o lembrete sumia. `snoozeReminder` guarda `{id, time, dose}` em
+  `localStorage['snoozes']`; `scheduleReminders` mantém os adiados futuros cuja dose não veio `done`.
 - **legacy (API 1.0):** `hmApp.alarmNew/alarmCancel`; listar todos os alarmes no API 1.0 **NÃO
   verificado** (a doc 1.0 deu 404 em docs.zepp.com) → no legacy fica só o cancelamento pelos ids
   guardados. Janela de 7 dias, `null` em falha e "preservar alarmes" entram no legacy.
@@ -99,7 +102,7 @@ legacy (`legacy/app-side`): a resposta do sync ganha `alarms` (mesmo formato, `n
 `today.doses` continua hoje+amanhã para a lista na tela (sem mudança de UI).
 
 Storage no relógio: `localStorage['alarms']` (modern) e `hmFS 'alarms'`/`alarms.json` (legacy)
-continuam guardando ids. legacy ganha `alarm_doses` (as doses agendadas) para o `markDone` reagendar
+continuam guardando ids; modern ganha `localStorage['snoozes']` (adiados pendentes). legacy ganha `alarm_doses` (as doses agendadas) para o `markDone` reagendar
 sem encolher a janela para 2 dias.
 
 i18n: chave nova `dash.remindersStale` ("lembretes não atualizados" / "reminders not updated") em
