@@ -10,7 +10,8 @@ const today = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-$
 const withDay = () => ({ days: JSON.stringify({ [today()]: { ...fixture(), date: today() } }) })
 
 const SCREENS = [
-  ['page/index'], ['page/list', JSON.stringify({ key: 'water' })], ['page/fasting'], ['page/oral-care'], ['secondary-widget/index']
+  ['page/index'], ['page/list', JSON.stringify({ key: 'water' })], ['page/fasting'], ['page/oral-care'],
+  ['page/oral-picker', JSON.stringify({ date: today(), target: { type: 'brushing', ts: '2026-10-24T08:00:00.000Z', id: 'b1', at: '08:00', duration: 125 }, adj: 125 })], ['secondary-widget/index']
 ]
 
 for (const [entry, params] of SCREENS) {

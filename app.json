@@ -41,7 +41,8 @@
             "page/index",
             "page/list",
             "page/fasting",
-            "page/oral-care"
+            "page/oral-care",
+            "page/oral-picker"
           ]
         },
         "app-side": {
