@@ -64,7 +64,7 @@ Page({
     try { onDigitalCrown?.({ callback: (key, degree) => this.onCrown(degree) }) } catch (e) {}
     this.render()
   },
-  // Deslizar à direita: histórico volta ao menu; timer só pausa e avisa (não descarta a sessão); complementos salvam; confirmação volta aos complementos.
+  // Deslizar à direita: histórico volta ao menu; timer só pausa e avisa (não descarta a sessão); complementos salvam; descarte volta aos complementos; detalhes→histórico, confirmar/ajuste→detalhes, seletor→ajuste.
   onSwipe(e) {
     // Deslize que começou no Pausar não pode deixar o timer de 3 s armado (o CLICK_UP não chega).
     this.holdCancel()

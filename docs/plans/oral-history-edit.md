@@ -94,6 +94,8 @@ não se compara texto).
 
 ### Grupo (escovação + complementos)
 
+Nota: o merge do #44 renomeou a tela de descarte para `discard`/`renderDiscard` e `commit()` usa `pending.at` nos complementos.
+
 - Um complemento pertence à escovação do **mesmo dia** com o **mesmo instante** (`ts`).
 - Gravação nova: `stop()` guarda o `completed_at` da escovação em `this.pending.at` e `save()`
   usa esse mesmo valor em `addOralExtra` (hoje usa outro `new Date()`). Duas linhas mudam; sem
