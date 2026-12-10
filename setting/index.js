@@ -184,11 +184,12 @@ AppSettingsPage({
     }
 
     // Rótulo próprio + Select só com largura (`style` não está na doc do Select: NÃO verificado, aprovado só por captura) + linha "Atual" com o valor salvo.
+    // Sem `title` no Select (repetia o rótulo em preto dentro da caixa); o espaço dessa linha vira `gap` maior no grupo.
     const select = (name, value, options, onChange) => {
       const opt = options.find((o) => o.value === value)
-      return View({ style: styles.fieldGroup }, [
+      return View({ style: { ...styles.fieldGroup, gap: '16px' } }, [
         Text({ style: styles.fieldLabel, bold: true }, name),
-        Select({ title: name, value, options, onChange, style: { width: '100%' } }),
+        Select({ value, options, onChange, style: { width: '100%' } }),
         Text({ style: styles.fieldHint }, `Atual: ${opt ? opt.name : `${value} ${value === '1' ? 'minuto' : 'minutos'}`}`),
       ])
     }
@@ -249,12 +250,12 @@ AppSettingsPage({
       // 3b. Prioridade da sincronização (configurado no celular; o relógio só lê)
       View({ style: styles.card }, [
         Text({ style: styles.cardTitle, bold: true }, 'Prioridade da sincronização'),
-        Text({ style: styles.cardSubtitle }, 'Por onde o relógio envia os registros: pelo celular (Bluetooth) ou pelo Wi-Fi do próprio relógio. Com reserva, a outra rota só é usada se a primeira estiver indisponível; erro do servidor não troca de rota.'),
+        Text({ style: styles.cardSubtitle }, 'Por onde o relógio envia os registros: pelo celular (Bluetooth) ou pelo Wi-Fi do próprio relógio. "Celular, depois Wi-Fi" e "Wi-Fi, depois celular": a segunda rota só entra de reserva se a primeira estiver indisponível (celular desconectado ou relógio sem Wi-Fi); erro do servidor não troca de rota.'),
         select('Sincronizar', syncRoute, [
-          { name: 'Celular primeiro (Wi-Fi do relógio como reserva) (padrão)', value: 'phone-first' },
-          { name: 'Wi-Fi do relógio primeiro (celular como reserva)', value: 'wifi-first' },
-          { name: 'Apenas pelo celular', value: 'phone-only' },
-          { name: 'Apenas pelo Wi-Fi do relógio', value: 'wifi-only' },
+          { name: 'Celular, depois Wi-Fi (padrão)', value: 'phone-first' },
+          { name: 'Wi-Fi, depois celular', value: 'wifi-first' },
+          { name: 'Só celular', value: 'phone-only' },
+          { name: 'Só Wi-Fi do relógio', value: 'wifi-only' },
         ], (v) => s.setItem('syncRoute', clampSyncRoute(v))),
         Text({ style: styles.fieldHint }, 'O Wi-Fi só funciona em relógios com Wi-Fi que permitam acesso à internet pelo app. Para usar só o Wi-Fi, sincronize uma vez pelo celular antes, para o relógio receber o servidor e a chave. A troca vale depois do próximo sync.'),
       ]),

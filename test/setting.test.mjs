@@ -270,6 +270,7 @@ test('prioridade da sincronização: 4 modos, padrão celular primeiro e valida 
   const sel = () => selectOf(Z.setting.build({ settingsStorage }), 'Sincronizar')
   assert.equal(sel().value, 'phone-first')
   assert.deepEqual(sel().options.map((o) => o.value), ['phone-first', 'wifi-first', 'phone-only', 'wifi-only'])
+  assert.deepEqual(sel().options.map((o) => o.name), ['Celular, depois Wi-Fi (padrão)', 'Wi-Fi, depois celular', 'Só celular', 'Só Wi-Fi do relógio'])
   sel().onChange('wifi-only')
   assert.equal(m.get('syncRoute'), 'wifi-only')
   assert.equal(sel().value, 'wifi-only')
@@ -293,6 +294,9 @@ test('sobreposição: rótulo claro acima de cada campo, controle sem label e Se
         assert.equal(control.props.style?.padding, undefined)
         // rodada B: só largura, para o Select ficar da mesma largura do TextInput
         assert.deepEqual(control.props.style, { width: '100%' })
+        // sem título: ele repetia o rótulo em preto dentro da caixa; o espaço vira gap maior no grupo
+        assert.equal(control.props.title, undefined)
+        assert.equal(g.props.style.gap, '16px')
       }
     }
   }
@@ -319,6 +323,13 @@ test('valor visível: linha "Atual: X" coerente com o value de cada Select', asy
     assert.equal(hint.children, literal || `Atual: ${option.name}`)
     assert.deepEqual(m, before) // mostrar não regrava o dado salvo
   }
+})
+
+test('nomes das opções de todos os Selects cabem no popup (até 30 caracteres)', async () => {
+  const root = await screen(new Map())
+  const nomes = selectNodes(root).flatMap((n) => n.props.options.map((o) => o.name))
+  assert.equal(nomes.length, 14)
+  for (const n of nomes) assert.ok(n.length <= 30, `"${n}" tem ${n.length} caracteres`)
 })
 
 test('padrões: storage vazio e com lixo caem no padrão e o value pertence às opções', async () => {
