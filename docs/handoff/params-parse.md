@@ -6,7 +6,7 @@
 ## Passos
 1. Testes que falham (`test/params.test.mjs`).
 2. `utils/params.js` + uso em index, list, oral-care, oral-picker.
-3. Auditoria: `legacy/page/list.js` já protegido (typeof + try/catch); `legacy/page/index.js` e `fasting.js` sem onInit; `app-service/med_reminder.js` com try/catch; `secondary-widget` sem parâmetros.
+3. Auditoria: `legacy/page/list.js` tinha try/catch, mas `'null'`/`'5'`/`'[1]'` viravam params não-objeto e `this.params.page` lançava (corrigido no review, mesma regra do `readParams`); leituras de storage (`utils/queue.js` `read`, `reminders`, `direct-sync`, `oral-care`) já em try/catch, cobertas no runtime estrito com o texto 'undefined'; `legacy/page/index.js` e `fasting.js` sem onInit; `app-service/med_reminder.js` com try/catch; `secondary-widget` sem parâmetros.
 
 ## Pendências
 - Só no relógio: abrir o painel após `replace` sem parâmetros e confirmar o painel completo.
