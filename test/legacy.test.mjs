@@ -244,3 +244,18 @@ test('legacy: tela da dose (Tomei) reagenda a janela guardada inteira menos a do
   assert.equal(JSON.parse(files.get('alarm_doses.json')).length, 11)
   assert.equal(files.has('sp:alarm_doses'), false, 'janela fica em arquivo, não em SysPro (limpo no reboot)')
 })
+
+test('legacy: fetchToday traz units da preferência do servidor; falha ou ausência viram kg/ml', async () => {
+  const Z = reset()
+  legacyGlobals(Z)
+  globalThis.settings = { settingsStorage: { getItem: (k) => ({ server: 'https://sf.test', apiKey: 'k' })[k] } }
+  const { fetchToday } = await load('legacy/app-side/api.js')
+  const mk = (prefs) => async ({ url }) => {
+    if (url.includes('/api/user-preferences')) return prefs ? { status: 200, body: JSON.stringify(prefs) } : { status: 500, body: 'x' }
+    return { status: 200, body: url.includes('daily-summary') ? '{}' : url.includes('favorites') || url.includes('/api/foods') ? '{}' : '[]' }
+  }
+  globalThis.fetch = mk({ default_weight_unit: 'lbs', water_display_unit: 'oz' })
+  assert.deepEqual((await fetchToday(new Date(2026, 9, 24, 10))).units, { weight: 'lb', water: 'oz' })
+  globalThis.fetch = mk(null)
+  assert.deepEqual((await fetchToday(new Date(2026, 9, 24, 10))).units, { weight: 'kg', water: 'ml' })
+})

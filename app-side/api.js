@@ -3,6 +3,7 @@ import { settingsLib } from '@zeppos/zml/base-side'
 import { dueDoses, dayStr } from './doses'
 import { alreadyOnServer } from '../utils/oral-dedupe'
 import { clampOralSeconds } from '../utils/oral-goal'
+import { normUnits } from '../utils/units'
 
 const SOURCE = 'zepp'
 const FLOW_LEVELS = ['none', 'spotting', 'light', 'medium', 'heavy'] // enum do servidor (cycleSchemas.ts)
@@ -158,6 +159,7 @@ export async function fetchDay(date) {
     symptoms: [...symMap.values()],
     fasting: fastingOf(fast),
     glucose: lastGlucose(glucose, userPrefs && userPrefs.default_glucose_unit),
+    units: normUnits(userPrefs), // só exibição: o resto do Day continua em kg e ml
     weight: !w || w.weight == null ? null : (() => {
       const value = Number(w.weight)
       return { value: w.entry_date === date ? value : null, date: w.entry_date || null, last: value }

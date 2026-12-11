@@ -402,3 +402,13 @@ test('oral: falha no GET de conferência para o sync sem POST', async () => {
   await assert.rejects(api.sendEntry(oralItem('2026-10-24T07:30:00.000Z')), /HTTP 500/)
   assert.deepEqual(Z.fetched.map((f) => f.method), ['GET'])
 })
+
+test('units: lbs/oz do servidor viram lb/oz; ausente, desconhecido ou GET com erro viram kg/ml', async () => {
+  const withPrefs = (p) => { const r = routes(); r['/api/user-preferences'] = p; return r }
+  const dayOf = async (r) => (await (await setup({ routes: r })).api.fetchDay(DAY)).units
+  assert.deepEqual(await dayOf(withPrefs({ default_weight_unit: 'lbs', water_display_unit: 'oz' })), { weight: 'lb', water: 'oz' })
+  assert.deepEqual(await dayOf(withPrefs({ default_weight_unit: 'st_lbs', water_display_unit: 'liter' })), { weight: 'lb', water: 'ml' })
+  assert.deepEqual(await dayOf(withPrefs({ default_weight_unit: 'stone' })), { weight: 'kg', water: 'ml' })
+  assert.deepEqual(await dayOf(without(/user-preferences/)), { weight: 'kg', water: 'ml' })
+  assert.deepEqual(await dayOf(withPrefs({ status: 500 })), { weight: 'kg', water: 'ml' })
+})

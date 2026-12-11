@@ -76,6 +76,7 @@ Regras de `oral`, `oral_edit` e `oral_delete`:
   fasting: { start_time, target_end_time, fasting_type, status } | null  // hoje: jejum atual; outros dias: o jejum do dia
   glucose: { value, unit: 'mg/dL' | 'mmol/L', at, trend: 'up'|'down'|'flat'|null } | null,  // última leitura do dia
   weight: { value, date, last } | null,                   // valor do dia (ou null) e último peso conhecido
+  units: { weight: 'kg'|'lb', water: 'ml'|'oz' },        // só exibição/entrada de peso; de GET /api/user-preferences (default_weight_unit lbs/st_lbs -> lb; water_display_unit oz -> oz; resto/falha -> kg/ml). Dia antigo sem units = kg/ml. weight/water continuam em kg e ml
   oral: { count, last_at, sessions: [{ type, at, duration, ts, id?, ext? }] } | null  // sessões do dia (type=care_type, at=HH:mm local, duration=null fora da escovação; ts=instante ISO: end_time || start_time no servidor, completed_at na fila; id=id do servidor, ausente se só na fila; ext=true se provider fora de manual/timer, só excluir)
 }
 ```

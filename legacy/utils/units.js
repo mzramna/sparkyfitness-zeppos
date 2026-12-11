@@ -14,9 +14,14 @@ export const normUnits = (prefs) => {
 
 export const toDisplayWeight = (kg, unit) => round1(unit === 'lb' ? kg / KG_PER_LB : kg)
 export const fromDisplayWeight = (v, unit) => (unit === 'lb' ? round2(v * KG_PER_LB) : v)
-export const weightText = (kg, unit, t) => `${num(toDisplayWeight(kg, unit), t)} ${t(unit === 'lb' ? 'unit.lb' : 'unit.kg')}`
+export const weightText = (kg, unit, t) => {
+  const u = unit === 'lb' ? 'lb' : 'kg'
+  return `${num(toDisplayWeight(kg, u), t)} ${t(`unit.${u}`)}`
+}
 
 const toDisplayWater = (ml, unit) => (unit === 'oz' ? ml / ML_PER_FLOZ : ml)
 // `sep` separa total e meta: '/' no painel, ' / ' nas listas.
-export const waterText = (ml, goalMl, unit, t, sep = '/') =>
-  `${num(toDisplayWater(ml, unit), t)}${sep}${num(toDisplayWater(goalMl, unit), t)} ${t(unit === 'oz' ? 'unit.oz' : 'unit.ml')}`
+export const waterText = (ml, goalMl, unit, t, sep = '/') => {
+  const u = unit === 'oz' ? 'oz' : 'ml'
+  return `${num(toDisplayWater(ml, u), t)}${sep}${num(toDisplayWater(goalMl, u), t)} ${t(`unit.${u}`)}`
+}
