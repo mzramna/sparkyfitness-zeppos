@@ -44,7 +44,7 @@ No app Zepp, em **Prioridade da sincronização**: *Celular primeiro* (padrão, 
 - Na versão legacy (Zepp OS 1.0) a opção não existe: só celular.
 
 ## Idiomas (i18n)
-Relógio e celular seguem o idioma do sistema; hoje há `pt-BR` e `en-US`. Nenhum texto de usuário fica no código (o teste `sem texto visível fora do i18n` falha se voltar). Decimal vem de `fmt.decimal` e a hora é sempre 24 h. Unidades continuam kg/ml (conversão kg/lb e ml/oz é outro plano).
+Relógio e celular seguem o idioma do sistema; hoje há `pt-BR` e `en-US`. Nenhum texto de usuário fica no código (o teste `sem texto visível fora do i18n` falha se voltar). Decimal vem de `fmt.decimal` e a hora é sempre 24 h. Peso e água seguem a preferência do usuário no SparkyFitness (`default_weight_unit` kg/lbs e `water_display_unit` ml/oz, de `GET /api/user-preferences`): o relógio mostra e edita em lb/oz, mas servidor, fila e cache continuam em kg/ml (`utils/units.js`). `st_lbs` aparece em lb e `liter` em ml.
 
 ### Adicionar um idioma (sem mexer em código)
 1. Copie `page/i18n/en-US.po` para `page/i18n/<código>.po` (código da [tabela oficial](https://docs.zepp.com/docs/reference/related-resources/language-list/), ex.: `es-ES`) e traduza cada `msgstr`, mantendo os `{placeholders}`.

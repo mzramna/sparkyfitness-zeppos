@@ -33,7 +33,7 @@ Só lê as preferências, sem chamar a API. Resposta: `{ config: Config }`. É o
 | food | `{ food_id, variant_id, quantity, unit, meal_type_id, name }` |
 | mood | `{ mood_value: 1..5 }` — o celular converte para a escala do servidor: `v * 20 - 10` (10, 30, 50, 70, 90) |
 | symptom | `{ symptom_id, name, severity?: 1..5 }` |
-| weight | `{ weight_kg, unit: 'kg' }` |
+| weight | `{ weight_kg, unit: 'kg' }` (sempre kg, arredondado a 0,01; o editor em lb converte só ao salvar e, se o valor exibido não mudou, envia o kg guardado) |
 | oral | `{ kind: 'brushing' | 'flossing' | 'mouthwash' | 'tongue_cleaning', duration_seconds?, completed_at }` |
 | oral_edit | `{ id, duration_seconds }` — `id` da sessão no servidor; `duration_seconds` preso em `1..3600`. Envia `PUT /api/v2/oral-care/entries/:id` com `{ duration_seconds }` |
 | oral_delete | `{ id, kind, ts, duration }` — `kind`/`ts`/`duration` só servem para desfazer na fila; envia `DELETE /api/v2/oral-care/entries/:id` |

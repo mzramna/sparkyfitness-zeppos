@@ -1,7 +1,7 @@
 # Plano: conversão de unidades (kg/lb e ml/oz)
 
 - Branch: `feat/unit-conversion` (de `origin/main` 4b3fe8f, com o `i18n-complete` já mesclado)
-- Status: **planejado**. A implementação só começa depois que o dono responder às "Perguntas para o dono" (§9).
+- Status: **implementado** (decisões do dono no §9; validação no relógio pendente).
 - Origem: pedido do dono ("conversão kg/lb e ml/oz"), separado do `i18n-complete` (passo 10).
 
 ## 1. Problema e escopo
@@ -122,7 +122,7 @@ Faz sentido: o legacy **tem** peso (`legacy/page/list.js:35-98`, `legacy/page/in
 | 4 | Exibição da água | `page/index.js:80,87`, `page/list.js:29`, `secondary-widget/index.js:76`, `legacy/page/index.js:142,152`, `legacy/page/list.js:14` | `test/pages.test.mjs`, `test/widget.test.mjs`, `test/legacy.test.mjs`: com `units.water = 'oz'` o texto é `50,7/67,6 oz` (pt-BR); sem `units` continua `1500/2000 ml`; nenhum `' ml'` literal sobra nas telas (grep no teste) |
 | 5 | Exibição do peso | `page/index.js:115`, `page/list.js:42`, `legacy/page/index.js:174`, `legacy/page/list.js:84` | mesmos arquivos de teste: 70 kg com `lb` → `154,3 lb`; sem `units` → `70 kg` |
 | 6 | Editor de peso na unidade exibida + regra anti-deslize + `addWeight` em 0,01 kg | `page/list.js:15-55`, `legacy/page/list.js:35-98`, `utils/queue.js:70-77`, `legacy/utils/queue.js:47-54` | `test/pages.test.mjs`, `test/legacy.test.mjs`, `test/queue.test.mjs`: §6.4 |
-| 7 | Rótulo do recipiente, só se P3 = converter | `page/list.js:31`, `legacy/page/list.js:54` | idem: `+ Copo 8,5 oz` a partir de `volume_ml = 250` |
+| 7 | (cancelado: P3 = manter como cadastrado) Rótulo do recipiente | `page/list.js:31`, `legacy/page/list.js:54` | idem: `+ Copo 8,5 oz` a partir de `volume_ml = 250` |
 | 8 | Documentação e verificação | `CONTRACT.md`, `README.md` (uma linha), `docs/plans/README.md` (status) | `npm test`; `node scripts/build.js --api all --verify` |
 
 Seletor no celular (se P1 pedir) entra como passo 2b: `setting/index.js` + `setting/i18n/*.po` + `config.units` em `app-side/index.js:10-20` (`readConfig`), com o mesmo padrão de `snoozeMinutes` (função `clamp*` + teste).
@@ -190,6 +190,15 @@ Separador: `en-US` → `50.7`; `pt-BR` → `50,7` (via `fmt.decimal`).
 - Memória: desprezível (§5).
 
 ## 9. Perguntas para o dono
+
+### Decisões do dono (valem sobre as recomendações abaixo)
+- P1: a unidade vem da preferência do usuário no servidor (`default_weight_unit` kg/lbs e `water_display_unit` ml/oz, de `GET /api/user-preferences`, já buscada no `fetchDay`); sem seletor novo e sem usar a unidade do relógio.
+- P2: `st_lbs` (stone + libras) mostra em lb; `liter` mostra em ml (sem editor de stone/litro).
+- P3: o rótulo do recipiente de água fica como cadastrado (nome + volume + unidade do servidor); só o total e a meta do dia convertem. O passo 7 não existe.
+- P4 (distância), P5 (kJ/glicemia), P7 (altura/medidas): fora do escopo.
+- P6: rótulos `lb` e `oz` no pt-BR; no en-US `lbs` e `fl oz`. A largura de "fl oz" não foi medida (só no relógio).
+
+### Perguntas originais
 
 **P1. De onde vem a unidade?**
 (a) da preferência do usuário no servidor SparkyFitness (`default_weight_unit` e `water_display_unit`, a mesma do web/celular);
