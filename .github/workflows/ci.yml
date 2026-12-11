@@ -29,7 +29,7 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - name: Bundle check (imports e sintaxe)
-        run: npx esbuild app.js page/*.js app-side/index.js app-service/*.js setting/index.js --bundle --format=esm --outdir=/tmp/esb --external:@zos/* --log-level=warning
+        run: npx esbuild app.js page/*.js app-side/index.js app-service/*.js setting/index.js --bundle --format=esm --outdir=/tmp/esb --external:@zos/* --external:i18n --log-level=warning
       - run: npm i -g @zeppos/zeus-cli@1.9.3
       - name: Pre-compilation verify (all API profiles)
         run: npm run verify
