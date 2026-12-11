@@ -1,4 +1,4 @@
-// Meta de tempo da escovação: aviso por vibração quando o contador chega nela. Escolhida no
+// Meta de tempo da escovação (e limite da duração da sessão, em segundos): aviso por vibração quando o contador chega nela. Escolhida no
 // app do celular (minutos; 0 = desligada) e usada pelo relógio. Regra única (sem imports do relógio: a página de configurações roda no celular).
 export const ORAL_GOAL_DEFAULT = 2
 export const ORAL_GOAL_MIN = 0
