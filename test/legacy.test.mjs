@@ -318,3 +318,17 @@ test('legacy: editor de peso em lb (anti-deslize, +0,1 grava 70.03, +1 soma 1 lb
   assert.equal((await run(none, {})).kg, undefined) // sem peso e sem ajuste: salvar bloqueado
   assert.equal((await run(none, {}, ['+ 0,1'])).kg, 70.03) // parte de 154,3 lb -> 154,4 lb
 })
+
+test('legacy: tela de peso lê today.json no máximo 2 vezes por build (build + cabeçalho)', async () => {
+  const Z = reset()
+  legacyGlobals(Z)
+  files.set('today.json', JSON.stringify({ ...fixture(), weight: { value: 70, date: '2026-10-24', last: 70 }, units: { weight: 'lb', water: 'oz' } }))
+  await load('legacy/page/list.js')
+  Z.page.onInit(JSON.stringify({ key: 'weight' }))
+  const open = hmFS.open
+  let n = 0
+  hmFS.open = (f, ...a) => { if (String(f).includes('today')) n++; return open(f, ...a) }
+  Z.page.build()
+  hmFS.open = open
+  assert.ok(n <= 2, `leituras de today.json: ${n}`)
+})

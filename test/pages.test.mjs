@@ -1247,3 +1247,15 @@ test('units: peso em kg inalterado (draft 68,4 vira 68.4; peso guardado sem ajus
   assert.equal((await savedKg([kgDay], { draft: 68.4 })).kg, 68.4)
   assert.equal((await savedKg([kgDay], {})).kg, 70.25)
 })
+
+test('units: tela de peso lê o cache de dias no máximo 2 vezes por build (build + cabeçalho), com e sem draft', async () => {
+  for (const params of [{}, { draft: 154.4 }]) {
+    const { Z, page } = await open('page/list.js', { days: [weightDay(70)], params: { key: 'weight', ...params } })
+    const get = Z.storage.getItem
+    let n = 0
+    Z.storage.getItem = (k, d) => { if (k === 'days') n++; return get(k, d) }
+    Z.widgets.length = 0
+    page.build()
+    assert.ok(n <= 2, `leituras de days: ${n}`)
+  }
+})

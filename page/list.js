@@ -12,26 +12,29 @@ const go = (key, extra) => () => navigate({ url: 'page/list', params: JSON.strin
 const dose = (d) => (d.dose_amount ? `${d.dose_amount}${d.dose_unit || ''}` : '')
 
 const round1 = (n) => Math.round(n * 10) / 10
-const weightUnit = (p) => loadDay(p.sel)?.units?.weight
-// Peso guardado (kg) do dia operado; null quando ainda não há check-in (não inventar um valor).
-const storedKg = (p) => {
-  const w = loadDay(p.sel)?.weight
+// `d` = Day do dia operado, lido uma vez por ação (storage é IPC lento no relógio).
+// Peso guardado (kg); null quando ainda não há check-in (não inventar um valor).
+const storedKg = (d) => {
+  const w = d?.weight
   const n = Number(w && (w.last != null ? w.last : w.value))
   return Number.isFinite(n) && n > 0 ? n : null
 }
 // O editor trabalha na unidade exibida (draft e passos); só ao salvar volta para kg.
-const lastWeight = (p) => {
+const lastWeight = (p, d) => {
   const draft = Number(p && p.params && p.params.draft)
   if (Number.isFinite(draft) && draft > 0) return round1(draft)
-  const kg = storedKg(p)
-  return kg == null ? null : toDisplayWeight(kg, weightUnit(p))
+  const kg = storedKg(d)
+  return kg == null ? null : toDisplayWeight(kg, d.units?.weight)
 }
 // Só ponto de partida ao ajustar; salvar sem ajuste continua bloqueado abaixo.
 const WEIGHT_SEED = 70
-const weightNext = (p, delta) => round1((lastWeight(p) ?? toDisplayWeight(WEIGHT_SEED, weightUnit(p))) + delta)
+const weightNext = (p, delta) => {
+  const d = loadDay(p.sel)
+  return round1((lastWeight(p, d) ?? toDisplayWeight(WEIGHT_SEED, d?.units?.weight)) + delta)
+}
 // Valor exibido igual ao do peso guardado: grava o kg guardado, sem passar pela conversão (70 kg não vira 69,99).
-const weightToSave = (p, w) => {
-  const kg = storedKg(p), u = weightUnit(p)
+const weightToSave = (d, w) => {
+  const kg = storedKg(d), u = d?.units?.weight
   return kg != null && w === toDisplayWeight(kg, u) ? kg : fromDisplayWeight(w, u)
 }
 
@@ -50,8 +53,9 @@ const SCREENS = {
   ] },
   // Sem teclado no relógio: parte do último peso e ajusta por toque (0,1 e 1 na unidade exibida, kg ou lb).
   weight: { icon: 'icons/medkit-outline.png', head: (p) => {
-    const w = lastWeight(p)
-    return w == null ? t('weight.none') : weightShown(w, weightUnit(p), t)
+    const d = loadDay(p.sel)
+    const w = lastWeight(p, d)
+    return w == null ? t('weight.none') : weightShown(w, d?.units?.weight, t)
   }, rows: (D, C, p) => {
     const set = (delta) => () => replace({ url: 'page/list', params: JSON.stringify({ key: 'weight', draft: weightNext(p, delta) }) })
     return [
@@ -60,8 +64,9 @@ const SCREENS = {
       { text: `+ ${num(0.1, t)}`, pick: set(0.1) },
       { text: '+ 1', pick: set(1) },
       { text: t('weight.save'), pick: () => {
-        const w = lastWeight(p)
-        return w == null ? undefined : addWeight(weightToSave(p, w), p.sel)
+        const d = loadDay(p.sel)
+        const w = lastWeight(p, d)
+        return w == null ? undefined : addWeight(weightToSave(d, w), p.sel)
       } }
     ]
   } },
