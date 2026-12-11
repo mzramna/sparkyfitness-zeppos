@@ -178,6 +178,11 @@ test('virada de meia-noite com o app aberto: os números de ontem não viram os 
   assert.ok(texts(Z).includes('day.today'))
 })
 
+test('dashboard: glicemia usa o decimal do idioma e mantém a unidade', async () => {
+  const { Z } = await open('page/index.js', { days: [{ ...fixture(), glucose: { value: 5.6, unit: 'mmol/L', at: null, trend: null } }] })
+  assert.ok(texts(Z).includes('dash.glucose: 5,6 mmol/L'), texts(Z).join('|'))
+})
+
 test('dashboard completo: textos, cores e navegação', async () => {
   const { Z } = await open('page/index.js', { days: [fixture()] })
   const t = texts(Z)
