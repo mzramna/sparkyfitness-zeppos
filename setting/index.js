@@ -185,16 +185,17 @@ AppSettingsPage({
       ])
     }
 
-    // Rótulo próprio + Select só com largura (`style` não está na doc do Select: NÃO verificado, aprovado só por captura) + linha "Atual" com o valor salvo.
-    // Sem `title` no Select (repetia o rótulo em preto dentro da caixa); o espaço dessa linha vira `gap` maior no grupo.
-    const select = (name, value, options, onChange) => {
-      const opt = options.find((o) => o.value === value)
-      return View({ style: { ...styles.fieldGroup, gap: '16px' } }, [
-        Text({ style: styles.fieldLabel, bold: true }, name),
-        Select({ value, options, onChange, style: { width: '100%' } }),
-        Text({ style: styles.fieldHint }, fmt(gettext('set.current'), { v: opt ? opt.name : value === '1' ? gettext('set.min1') : fmt(gettext('set.minN'), { n: value }) })),
-      ])
-    }
+    // Rótulo próprio + Select. O wrapper do Zepp só mostra o valor dentro da caixa via `settingsKey` (lê settingsStorage[key]; `value` é descartado)
+    // e, depois do nosso onChange, regrava a string crua da opção escolhida (igual ao nosso valor, pois as opções são válidas; o seed do rebuild corrige o resto).
+    // `style` não está na doc do Select (NÃO verificado, aprovado só por captura): `select.color` clareia o texto do valor, que sai preto no cartão escuro.
+    // Sem `title` (repetia o rótulo em preto dentro da caixa); o espaço dessa linha vira `gap` maior no grupo.
+    const select = (name, key, options, onChange) => View({ style: { ...styles.fieldGroup, gap: '16px' } }, [
+      Text({ style: styles.fieldLabel, bold: true }, name),
+      Select({ settingsKey: key, options, onChange, style: { width: '100%', select: { color: THEME.textPrimary } } }),
+    ])
+
+    // Primeiro uso (ou valor inválido): grava o padrão para a caixa mostrar algo. Idempotente: no rebuild o valor já bate e não escreve.
+    const seed = (key, v) => { if (s.getItem(key) !== v) s.setItem(key, v) }
 
     // Padrão: Health Connect. A ajuda muda com a escolha (build roda de novo a cada mudança no storage).
     const mode = s.getItem('sensorMode') === 'direct' ? 'direct' : 'health-connect'
@@ -202,6 +203,10 @@ AppSettingsPage({
     const snooze = String(clampSnooze(s.getItem('snoozeMinutes')))
     const syncRoute = clampSyncRoute(s.getItem('syncRoute'))
     const oralGoal = String(clampOralGoal(s.getItem('oralGoalMinutes')))
+    seed('sensorMode', mode)
+    seed('syncRoute', syncRoute)
+    seed('snoozeMinutes', snooze)
+    seed('oralGoalMinutes', oralGoal)
     const help = isDirect
       ? gettext('set.helpDirect')
       : gettext('set.helpHc')
@@ -228,7 +233,7 @@ AppSettingsPage({
       View({ style: styles.card }, [
         Text({ style: styles.cardTitle, bold: true }, gettext('set.sensorTitle')),
         Text({ style: styles.cardSubtitle }, gettext('set.sensorSub')),
-        select(gettext('set.sensorMode'), mode, [
+        select(gettext('set.sensorMode'), 'sensorMode', [
           { name: gettext('set.modeHc'), value: 'health-connect' },
           { name: gettext('set.modeDirect'), value: 'direct' },
         ], (v) => s.setItem('sensorMode', v)),
@@ -253,7 +258,7 @@ AppSettingsPage({
       View({ style: styles.card }, [
         Text({ style: styles.cardTitle, bold: true }, gettext('set.routeTitle')),
         Text({ style: styles.cardSubtitle }, gettext('set.routeSub')),
-        select(gettext('set.route'), syncRoute, [
+        select(gettext('set.route'), 'syncRoute', [
           { name: gettext('set.routePhoneFirst'), value: 'phone-first' },
           { name: gettext('set.routeWifiFirst'), value: 'wifi-first' },
           { name: gettext('set.routePhoneOnly'), value: 'phone-only' },
@@ -266,11 +271,13 @@ AppSettingsPage({
       View({ style: styles.card }, [
         Text({ style: styles.cardTitle, bold: true }, gettext('set.snoozeTitle')),
         Text({ style: styles.cardSubtitle }, gettext('set.snoozeSub')),
-        select(gettext('set.snooze'), snooze, [
+        select(gettext('set.snooze'), 'snoozeMinutes', [
           { name: gettext('set.min5'), value: '5' },
           { name: gettext('set.min10d'), value: '10' },
           { name: gettext('set.min15'), value: '15' },
           { name: gettext('set.min30'), value: '30' },
+          // Valor salvo válido (1..60) fora da lista: vira opção extra, senão a caixa fica vazia.
+          ...(['5', '10', '15', '30'].includes(snooze) ? [] : [{ name: snooze === '1' ? gettext('set.min1') : fmt(gettext('set.minN'), { n: snooze }), value: snooze }]),
         ], (v) => s.setItem('snoozeMinutes', String(v))),
         Text({ style: styles.fieldHint }, gettext('set.snoozeHint')),
       ]),
@@ -279,7 +286,7 @@ AppSettingsPage({
       View({ style: styles.card }, [
         Text({ style: styles.cardTitle, bold: true }, gettext('set.oralTitle')),
         Text({ style: styles.cardSubtitle }, gettext('set.oralSub')),
-        select(gettext('set.oral'), oralGoal, [
+        select(gettext('set.oral'), 'oralGoalMinutes', [
           { name: gettext('set.off'), value: '0' },
           { name: gettext('set.min1'), value: '1' },
           { name: gettext('set.min2d'), value: '2' },

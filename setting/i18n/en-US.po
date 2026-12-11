@@ -133,9 +133,6 @@ msgstr "• Records are stored locally on the watch even when disconnected from 
 msgid "set.footer"
 msgstr "SparkyFitness for Zepp OS • Settings"
 
-msgid "set.current"
-msgstr "Current: {v}"
-
 msgid "set.apiKey"
 msgstr "API key"
 

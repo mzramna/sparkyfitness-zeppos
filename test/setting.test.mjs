@@ -47,6 +47,10 @@ const cardOf = (root, name) => {
   assert.ok(card, `cartão do campo "${name}" não encontrado`)
   return card
 }
+// Contrato real do wrapper Select do Zepp: o valor exibido vem de settingsStorage[settingsKey], não de `value`.
+const shownValue = (select, m) => m.get(select.settingsKey)
+// Escolha pelo wrapper real (app-settings do Zepp): chama o nosso onChange e DEPOIS grava a string crua em settingsKey.
+const pick = (select, m, v) => { select.onChange(v); m.set(select.settingsKey, typeof v === 'string' ? v : JSON.stringify(v)) }
 const texts = (root) => findDescendants(root, (n) => n.type === 'Text' && typeof n.children === 'string').map((n) => n.children)
 // Selects na ordem da página: sensor, sincronização, adiamento, meta de vibração.
 const selectNodes = (root) => findDescendants(root, (n) => n.type === 'Select')
@@ -89,11 +93,12 @@ test('seção de sensores: padrão Health Connect, escolha grava sensorMode e a 
   assert.equal(findDescendants(card, (n) => n.type === 'Text' && n.children === 'Dados do relógio').length, 1)
 
   let select = selectOf(card, 'Modo de sincronização')
+  assert.equal(select.settingsKey, 'sensorMode')
   assert.deepEqual(select.options, [
     { name: 'Via Health Connect', value: 'health-connect' },
     { name: 'Direto pela API', value: 'direct' }
   ])
-  assert.equal(select.value, 'health-connect') // padrão sem valor salvo
+  assert.equal(shownValue(select, m), 'health-connect') // padrão semeado sem valor salvo
 
   const helpPara = findDescendants(card, (n) => n.type === 'Text' && n.props?.paragraph)[0]
   assert.ok(helpPara)
@@ -104,7 +109,7 @@ test('seção de sensores: padrão Health Connect, escolha grava sensorMode e a 
   assert.equal(m.get('sensorMode'), 'direct')
   card = cardOf(await screen(m), 'Modo de sincronização')
   select = selectOf(card, 'Modo de sincronização')
-  assert.equal(select.value, 'direct')
+  assert.equal(shownValue(select, m), 'direct')
   const directHelp = findDescendants(card, (n) => n.type === 'Text' && n.props?.paragraph)[0]
   assert.ok(directHelp)
   assert.match(directHelp.children, /em dobro/)
@@ -129,12 +134,12 @@ test('adiamento configurável no app do celular: 5/10/15/30, padrão 10 e grava 
   const snoozeSelect = () => selectOf(Z.setting.build({ settingsStorage }), 'Adiar lembrete por')
 
   let select = snoozeSelect()
-  assert.equal(select.value, '10') // padrão sem valor salvo (comportamento do PR #8)
+  assert.equal(shownValue(select, m), '10') // padrão semeado sem valor salvo
   assert.deepEqual(select.options.map((o) => o.value), ['5', '10', '15', '30'])
   select.onChange('15')
   assert.equal(m.get('snoozeMinutes'), '15')
   select = snoozeSelect()
-  assert.equal(select.value, '15')
+  assert.equal(shownValue(select, m), '15')
   select.onChange(30) // grava sempre string, mesmo se o componente devolver número
   assert.equal(m.get('snoozeMinutes'), '30')
   // Sem campo no relógio: a página é a mesma do app no celular e só grava a preferência.
@@ -147,13 +152,16 @@ test('meta de vibração da escovação: desligada/1/2/3, padrão 2, valida o va
   const settingsStorage = { getItem: (k) => m.get(k), setItem: (k, v) => m.set(k, v) }
   await load('setting/index.js')
   const sel = () => selectOf(Z.setting.build({ settingsStorage }), 'Vibrar ao atingir')
-  assert.equal(sel().value, '2') // valor salvo inválido → padrão
+  assert.equal(shownValue(sel(), m), '2') // valor salvo inválido → padrão
   assert.deepEqual(sel().options.map((o) => o.value), ['0', '1', '2', '3'])
   sel().onChange('0')
   assert.equal(m.get('oralGoalMinutes'), '0')
-  assert.equal(sel().value, '0')
-  sel().onChange('9') // valor fora da faixa nunca é gravado como está
+  assert.equal(shownValue(sel(), m), '0')
+  sel().onChange('9') // o nosso onChange faz clamp
   assert.equal(m.get('oralGoalMinutes'), '2')
+  pick(sel(), m, '9') // mas o wrapper real regrava cru depois (só se a opção existisse)...
+  assert.equal(m.get('oralGoalMinutes'), '9')
+  assert.equal(shownValue(sel(), m), '2') // ...e o rebuild semeia o padrão de volta
 })
 
 test('estética do tema escuro: cartões estilizados, cabeçalho e dicas', async () => {
@@ -223,7 +231,8 @@ test('paridade: versão legada legacy/setting/index.js possui os mesmos campos e
   assert.equal(inputs[0].style.borderRadius, '10px')
 
   const select = findDescendants(root, (n) => n.type === 'Select')[0].props
-  assert.equal(select.value, 'direct')
+  assert.equal(select.settingsKey, 'sensorMode')
+  assert.equal(shownValue(select, m), 'direct')
 })
 
 for (const file of ['setting/index.js', 'legacy/setting/index.js']) {
@@ -268,14 +277,16 @@ test('prioridade da sincronização: 4 modos, padrão celular primeiro e valida 
   const settingsStorage = { getItem: (k) => m.get(k), setItem: (k, v) => m.set(k, v) }
   await load('setting/index.js')
   const sel = () => selectOf(Z.setting.build({ settingsStorage }), 'Sincronizar')
-  assert.equal(sel().value, 'phone-first')
+  assert.equal(shownValue(sel(), m), 'phone-first')
   assert.deepEqual(sel().options.map((o) => o.value), ['phone-first', 'wifi-first', 'phone-only', 'wifi-only'])
   assert.deepEqual(sel().options.map((o) => o.name), ['Celular, depois Wi-Fi (padrão)', 'Wi-Fi, depois celular', 'Só celular', 'Só Wi-Fi do relógio'])
   sel().onChange('wifi-only')
   assert.equal(m.get('syncRoute'), 'wifi-only')
-  assert.equal(sel().value, 'wifi-only')
+  assert.equal(shownValue(sel(), m), 'wifi-only')
   sel().onChange('qualquer')
   assert.equal(m.get('syncRoute'), 'phone-first')
+  pick(sel(), m, 'qualquer') // regravação crua do wrapper é desfeita pelo seed do rebuild
+  assert.equal(shownValue(sel(), m), 'phone-first')
 })
 
 test('sobreposição: rótulo claro acima de cada campo, controle sem label e Select sem altura/padding fixos', async () => {
@@ -292,8 +303,8 @@ test('sobreposição: rótulo claro acima de cada campo, controle sem label e Se
       if (control.type === 'Select') {
         assert.equal(control.props.style?.height, undefined)
         assert.equal(control.props.style?.padding, undefined)
-        // rodada B: só largura, para o Select ficar da mesma largura do TextInput
-        assert.deepEqual(control.props.style, { width: '100%' })
+        // largura igual à do TextInput + texto do valor claro dentro da caixa (o padrão sai preto sobre o cartão escuro)
+        assert.deepEqual(control.props.style, { width: '100%', select: { color: '#f8fafc' } })
         // sem título: ele repetia o rótulo em preto dentro da caixa; o espaço vira gap maior no grupo
         assert.equal(control.props.title, undefined)
         assert.equal(g.props.style.gap, '16px')
@@ -302,27 +313,54 @@ test('sobreposição: rótulo claro acima de cada campo, controle sem label e Se
   }
 })
 
-test('valor visível: linha "Atual: X" coerente com o value de cada Select', async () => {
-  const cases = [
-    [SENSOR, new Map()],
-    [SYNC, new Map()],
-    [SNOOZE, new Map()],
-    [ORAL, new Map()],
-    [SNOOZE, new Map([['snoozeMinutes', '7']]), 'Atual: 7 minutos'], // valor salvo válido fora das opções
-    [SNOOZE, new Map([['snoozeMinutes', '1']]), 'Atual: 1 minuto']
-  ]
-  for (const [i, m, literal] of cases) {
-    const before = new Map(m)
-    const root = await screen(m)
-    const select = selectNodes(root)[i]
-    const { value, options } = select.props
-    const group = fieldGroups(root).find((g) => g.children.includes(select))
-    const option = options.find((o) => o.value === value)
-    const hint = group.children.find((c) => c.type === 'Text' && typeof c.children === 'string' && c.children.startsWith('Atual: '))
-    assert.ok(hint, `Select ${i} sem linha "Atual"`)
-    assert.equal(hint.children, literal || `Atual: ${option.name}`)
-    assert.deepEqual(m, before) // mostrar não regrava o dado salvo
+test('valor visível dentro da caixa: settingsKey correto em cada Select e nenhuma linha "Atual"', async () => {
+  const root = await screen(new Map())
+  assert.deepEqual(selectNodes(root).map((n) => n.props.settingsKey), ['sensorMode', 'syncRoute', 'snoozeMinutes', 'oralGoalMinutes'])
+  assert.ok(!texts(root).some((x) => /Atual/.test(x)))
+})
+
+test('valor padrão semeado quando a chave não existe e nunca re-semeado nem sobrescrito', async () => {
+  const keys = ['sensorMode', 'syncRoute', 'snoozeMinutes', 'oralGoalMinutes']
+  const Z = reset()
+  await load('setting/index.js')
+  const writes = []
+  const m = new Map()
+  const settingsStorage = { getItem: (k) => m.get(k), setItem: (k, v) => { writes.push(k); m.set(k, v) } }
+  Z.setting.build({ settingsStorage })
+  assert.deepEqual(keys.map((k) => m.get(k)), ['health-connect', 'phone-first', '10', '2'])
+  assert.equal(writes.length, 4)
+  Z.setting.build({ settingsStorage }) // rebuild disparado pela própria semeadura: não escreve de novo
+  assert.equal(writes.length, 4)
+  const salvo = new Map([['sensorMode', 'direct'], ['syncRoute', 'wifi-only'], ['snoozeMinutes', '7'], ['oralGoalMinutes', '0']])
+  const antes = new Map(salvo)
+  await screen(salvo)
+  assert.deepEqual(salvo, antes) // valores válidos já salvos (mesmo fora das opções) ficam como estão
+})
+
+test('regravação crua do wrapper depois do onChange deixa o mesmo valor que o nosso onChange grava, em toda opção', async () => {
+  const opts = selectNodes(await screen(new Map())).map((n) => n.props.options.map((o) => o.value))
+  for (const [i, values] of opts.entries()) {
+    for (const v of values) {
+      const ours = new Map()
+      selectNodes(await screen(ours))[i].props.onChange(v)
+      const real = new Map()
+      const s = selectNodes(await screen(real))[i].props
+      pick(s, real, v)
+      assert.equal(real.get(s.settingsKey), ours.get(s.settingsKey), `${s.settingsKey}=${v}`)
+      assert.equal(shownValue(selectNodes(await screen(real))[i].props, real), v) // rebuild não troca o valor exibido
+    }
   }
+})
+
+test('adiamento salvo válido fora das opções (7, 1) aparece na caixa como opção extra', async () => {
+  for (const [v, nome] of [['7', '7 minutos'], ['1', '1 minuto']]) {
+    const m = new Map([['snoozeMinutes', v]])
+    const s = selectNodes(await screen(m))[SNOOZE].props
+    assert.equal(shownValue(s, m), v)
+    // o MUI deixa a caixa vazia quando o valor não está nas opções
+    assert.deepEqual(s.options.find((o) => o.value === v), { name: nome, value: v })
+  }
+  assert.equal(selectNodes(await screen(new Map()))[SNOOZE].props.options.length, 4) // sem extra no caso comum
 })
 
 test('nomes das opções de todos os Selects cabem no popup (até 30 caracteres)', async () => {
@@ -332,17 +370,17 @@ test('nomes das opções de todos os Selects cabem no popup (até 30 caracteres)
   for (const n of nomes) assert.ok(n.length <= 30, `"${n}" tem ${n.length} caracteres`)
 })
 
-test('padrões: storage vazio e com lixo caem no padrão e o value pertence às opções', async () => {
+test('padrões: storage vazio e com lixo caem no padrão e o valor exibido pertence às opções', async () => {
   for (const raw of [undefined, '', 'lixo', 'abc', '99']) {
     const m = new Map()
     if (raw !== undefined) for (const k of ['sensorMode', 'syncRoute', 'snoozeMinutes', 'oralGoalMinutes']) m.set(k, raw)
     const root = await screen(m)
     const [sensor, sync, snooze, oral] = selectNodes(root).map((n) => n.props)
-    assert.equal(sync.value, clampSyncRoute(raw))
-    assert.equal(snooze.value, String(clampSnooze(raw)))
-    assert.equal(oral.value, String(clampOralGoal(raw)))
-    assert.equal(sensor.value, 'health-connect')
-    for (const s of [sync, snooze, oral, sensor]) assert.ok(s.options.some((o) => o.value === s.value), `value ${s.value} fora das opções`)
+    assert.equal(shownValue(sync, m), clampSyncRoute(raw))
+    assert.equal(shownValue(snooze, m), String(clampSnooze(raw)))
+    assert.equal(shownValue(oral, m), String(clampOralGoal(raw)))
+    assert.equal(shownValue(sensor, m), 'health-connect')
+    for (const s of [sync, snooze, oral, sensor]) assert.ok(s.options.some((o) => o.value === shownValue(s, m)), `valor ${shownValue(s, m)} fora das opções`)
     // a opção "(padrão)" de cada Select é exatamente o valor padrão da regra
     for (const [s, def] of [[sync, SYNC_ROUTE_DEFAULT], [snooze, String(SNOOZE_DEFAULT)], [oral, String(ORAL_GOAL_DEFAULT)]]) {
       const padrao = s.options.filter((o) => o.name.includes('(padrão)'))
@@ -379,8 +417,7 @@ test('configurações seguem o idioma do app (en-US) com os mesmos campos', asyn
   const root = Z.setting.build({ settingsStorage: { getItem: () => undefined, setItem() {} } })
   const all = texts(root)
   assert.ok(all.includes('Server & Authentication'), all.join(' | '))
-  assert.ok(all.includes('Current: Phone, then Wi-Fi (default)'))
-  assert.ok(!all.some((x) => /Servidor|Atual/.test(x)))
+  assert.ok(!all.some((x) => /Servidor|Atual|Current/.test(x)))
 })
 
 // Layout do legacy (API 1.0): só tem servidor, API key e modo dos sensores (sem prioridade, adiamento nem vibração).
@@ -390,7 +427,7 @@ async function legacyScreen(m) {
   return Z.setting.build({ settingsStorage: { getItem: (k) => m.get(k), setItem: (k, v) => m.set(k, v) } })
 }
 
-test('legacy: rótulo próprio acima de cada controle, Select sem label/title e linha "Atual"', async () => {
+test('legacy: rótulo próprio acima de cada controle, Select sem label/title e valor dentro da caixa', async () => {
   const m = new Map()
   let root = await legacyScreen(m)
   for (const name of ['URL do servidor', 'API key', 'Modo de sincronização']) assert.ok(findField(root, name), `campo "${name}" sem rótulo acima do controle`)
@@ -399,15 +436,15 @@ test('legacy: rótulo próprio acima de cada controle, Select sem label/title e 
 
   const select = selectOf(root, 'Modo de sincronização')
   for (const k of ['label', 'title', 'subStyle']) assert.equal(select[k], undefined)
-  assert.equal(select.style.width, '100%')
-  assert.equal(select.value, 'health-connect')
-  assert.ok(texts(root).includes('Atual: Via Health Connect'))
+  assert.deepEqual(select.style, { width: '100%', select: { color: '#f8fafc' } })
+  assert.equal(select.settingsKey, 'sensorMode')
+  assert.equal(shownValue(select, m), 'health-connect') // padrão semeado
+  assert.ok(!texts(root).some((x) => /Atual/.test(x)))
 
-  select.onChange('direct')
+  pick(select, m, 'direct')
   assert.equal(m.get('sensorMode'), 'direct')
   root = await legacyScreen(m)
-  assert.ok(texts(root).includes('Atual: Direto pela API'))
-  assert.equal(selectOf(root, 'Modo de sincronização').value, 'direct')
+  assert.equal(shownValue(selectOf(root, 'Modo de sincronização'), m), 'direct')
   walk(root)
 })
 
@@ -415,9 +452,11 @@ test('legacy: sem caminho de repositório nos dois modos e sensorMode inválido 
   for (const mode of ['health-connect', 'direct']) {
     for (const t of texts(await legacyScreen(new Map([['sensorMode', mode]])))) assert.doesNotMatch(t, /docs\/|\.md\b/, t)
   }
-  const root = await legacyScreen(new Map([['sensorMode', 'lixo']]))
-  assert.equal(selectOf(root, 'Modo de sincronização').value, 'health-connect')
-  assert.ok(texts(root).includes('Atual: Via Health Connect'))
+  const m = new Map([['sensorMode', 'lixo']])
+  assert.equal(shownValue(selectOf(await legacyScreen(m), 'Modo de sincronização'), m), 'health-connect')
+  const salvo = new Map([['sensorMode', 'direct']])
+  await legacyScreen(salvo)
+  assert.equal(salvo.get('sensorMode'), 'direct') // seed não sobrescreve valor válido
 })
 
 test('legacy: textos do modo direto e do subtítulo só citam o que o legacy envia', async () => {
