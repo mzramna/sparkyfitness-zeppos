@@ -270,6 +270,9 @@ test('legacy: units muda água (painel e lista) e peso do cartão para oz e lb',
   const texts = () => Z.widgets.map((w) => w.props.text).filter(Boolean)
   assert.ok(texts().includes('50,7/67,6 oz'), texts().join('|'))
   assert.ok(texts().some((x) => x.endsWith('154,3 lb')), texts().join('|'))
+  tap(Z, '+')
+  assert.ok(texts().includes('59,2/67,6 oz'), texts().join('|')) // + do painel: 1750 ml continua em oz
+  files.set('today.json', JSON.stringify({ ...T, units: { weight: 'lb', water: 'oz' } }))
   Z.widgets.length = 0
   await load('legacy/page/list.js')
   Z.page.onInit(JSON.stringify({ key: 'water' }))
