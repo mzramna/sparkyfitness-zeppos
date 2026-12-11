@@ -437,6 +437,21 @@ test('oral care: parar não grava; Salvar grava a escovação com o horário do 
   assert.equal(Q.loadDay(Q.todayStr()).oral.count, 1)
 })
 
+test('oral care: parar logo após iniciar grava 1 s; passar de 1 h prende em 3600 s', async () => {
+  for (const [ms, esperado] of [[0, 1], [4_000_000, 3600]]) {
+    timers.clear(); timeouts.clear()
+    const Z = reset()
+    const Q = await import('../utils/queue.js')
+    Q.saveDay({ ...fixture(), date: Q.todayStr(), oral: { count: 0, last_at: null, sessions: [] } })
+    await load('page/oral-care.js')
+    Z.page.onInit(); Z.page.build()
+    tap(Z, 'oral.record'); Z.clock.advance(ms); tap(Z, 'oral.pause'); tap(Z, 'oral.stop')
+    assert.equal(Z.page.pending.seconds, esperado)
+    tapSave(Z)
+    assert.equal(JSON.parse(Z.storage.getItem('queue', '[]')).find((x) => x.type === 'oral').data.duration_seconds, esperado)
+  }
+})
+
 test('oral care: parada antes da meia-noite e salva depois grava no dia do stop', async () => {
   timeouts.clear()
   const Z = reset()
@@ -706,6 +721,15 @@ test('oral care: coroa soma e subtrai 1 s, uma vez por evento, presa em 1..3600'
   page.adj = 3600; runTimeouts(); crown(1); assert.equal(page.adj, 3600)
   runTimeouts(); crown(0); assert.equal(page.adj, 3600); assert.ok(!page.crownLock) // giro 0 não age nem arma a trava
   page.adj = 100; page.screen = 'detail'; crown(1); assert.equal(page.adj, 100) // fora do ajuste não age
+})
+
+test('oral care: Ajustar prende a duração do registro em 1..3600 (null e 5000)', async () => {
+  for (const [duration, esperado] of [[null, 1], [5000, 3600]]) {
+    const { Z, page } = await hist([brush({ duration })])
+    tapAt(Z, Z.widgets.map((w) => w.props.text).find((x) => /^08:00/.test(x || '')))
+    tap(Z, 'oral.adjust')
+    assert.equal(page.adj, esperado)
+  }
 })
 
 test('oral care: Escolher navega (replace) para page/oral-picker com todo o contexto e sem criar picker', async () => {
