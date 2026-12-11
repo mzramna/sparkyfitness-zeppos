@@ -94,7 +94,7 @@ Cada passo é um commit; `npm test` verde em cada um.
 | 6 | Legacy: trocar `legacy/lib/i18n.js` por `gettext` de `'i18n'` lendo `page/i18n/*.po` copiados no build 1.0 (`scripts/build.js`). Se o relógio 1.0 **não** ler (validação), plano B: `legacy/lib/i18n.js` **gerado** pelo build a partir dos `.po`, com idioma por `hmSetting.getLanguage()` (número) → código pela tabela oficial. `legacy/setting` e `legacy/app-side` como nos passos 2 e 5; decimal do peso como no 3. Tirar `legacy` do `SKIP` do teste | Sonnet | `test/legacy.test.mjs` e `test/i18n.test.mjs` cobrem legacy; `--verify` 1.0 acha os `.po` |
 | 7 | Rebase em `origin/main` (cuidado bucal); `page/oral-care.js` l. 83 (`fmt.oralCount`) e l. 107 (data por `dayLabel`); zerar a lista de pendências do passo 1 | Haiku | lista de pendências vazia; `npm test` e `node scripts/build.js --api all --verify` verdes |
 | 8 | Ensaio de idioma novo **sem commitar**: copiar `en-US.po` para `es-ES.po` (relógio e `setting/`) + preview, rodar `npm test` e `--verify`, apagar. Prova que adicionar idioma não exige código | Haiku | testes e `--verify` passam com o 3º idioma e voltam ao normal sem ele |
-| 9 | `docs/plans/README.md` (status), `HANDOFF.md`, `README.md` com a seção "Adicionar um idioma": (1) copiar `page/i18n/en-US.po` para `page/i18n/<código>.po` (código da tabela oficial, ex.: `es-ES`) e traduzir cada `msgstr` mantendo os `{placeholders}`; (2) idem `setting/i18n/en-US.po`; (3) criar `preview_<código>.png` do widget em cada `assets/<alvo>/`; (4) `npm test` (chaves, placeholders, largura) e `node scripts/build.js --api all --verify`; (5) validar no relógio com o sistema naquele idioma | Haiku | seguir o README reproduz o ensaio do passo 8 |
+| 9 | `docs/plans/README.md` (status), `HANDOFF.md`, `README.md` com a seção "Adicionar um idioma": (1) copiar `page/i18n/en-US.po` para `page/i18n/<código>.po` (código da tabela oficial, ex.: `es-ES`) e traduzir cada `msgstr` mantendo os `{placeholders}`; (2) idem `setting/i18n/en-US.po`; (3) criar `preview_<código>.png` do widget em cada `assets/<alvo>/`; (4) `npm test` (chaves, placeholders; o teste de largura NÃO foi feito, ver abaixo) e `node scripts/build.js --api all --verify`; (5) validar no relógio com o sistema naquele idioma | Haiku | seguir o README reproduz o ensaio do passo 8 |
 | 10 | **Conversão de unidades** (isolado, depois do 1–9; pode virar PR próprio se o review pedir): ver seção abaixo | Sonnet | testes de ida e volta abaixo |
 
 ## Testes (nomes literais e critérios)
@@ -110,7 +110,7 @@ Em `test/i18n.test.mjs` (estendido) e `scripts/i18n-check.mjs`:
 - `erros de sync são códigos err.* e cada um tem tradução` — `app-side` e `direct-sync` só devolvem `error` igual a `err.*` ou `HTTP …`; toda `err.*` existe nos `.po`.
 - `fmt troca placeholders e deixa os desconhecidos visíveis` — `fmt('{n} x', { n: 3 })` → `'3 x'`; `fmt('{y}', {})` → `'{y}'`.
 - `dayLabel monta a data pelo molde do idioma` — com `fmt.dayLabel` de en-US e pt-BR.
-- `cada texto traduzido cabe na largura do widget` — no harness `test/device-runtime.mjs`, `getText` passa a ler o `.po` do idioma do teste (hoje devolve a chave); para cada entrada (`page/*`, widget) e cada idioma, cada `TEXT`/`BUTTON` sem `text_style` `WRAP`/`ELLIPSIS` deve ter `len(text) × text_size × 0,6 ≤ w` (0,6 = largura média estimada do glifo; heurística, não pixel real). Falha mostra chave, idioma e largura estimada.
+- `cada texto traduzido cabe na largura do widget` — **NÃO FEITO (adiado: heurística, depende do review e do relógio).** Desenho previsto: no harness `test/device-runtime.mjs`, `getText` passa a ler o `.po` do idioma do teste (hoje devolve a chave); para cada entrada (`page/*`, widget) e cada idioma, cada `TEXT`/`BUTTON` sem `text_style` `WRAP`/`ELLIPSIS` deve ter `len(text) × text_size × 0,6 ≤ w` (0,6 = largura média estimada do glifo; heurística, não pixel real). Falha mostra chave, idioma e largura estimada.
 - `<entry> desenha conteúdo visível no runtime estrito` e `nenhuma entrada do relógio exporta nada` — já existem (`test/device-runtime.test.mjs`) e continuam verdes; `utils/i18n.js` não pode ter `export` numa **entrada** (é util, pode).
 - `--verify` (`scripts/build.js`): troca os 2 `need(...po)` fixos por "todo idioma de `page/i18n` tem `setting/i18n` e preview do widget"; roda `scripts/i18n-check.mjs`.
 
@@ -166,7 +166,7 @@ o servidor aceita 2 casas em `weight` (o check-in hoje recebe 1).
 - `addWeight em lb grava weight_kg em kg com 2 casas e unit 'kg'` — fila recebe `{ weight_kg: 68.04, unit: 'kg' }` para 150,0 lb.
 - `fetchDay devolve units do user-preferences (app-side e direct-sync iguais)` — mesmo `units` para a mesma resposta fake.
 - `dashboard e widget mostram água em oz quando units.water = 'oz'` e `cabeçalho do peso mostra lb quando units.weight = 'lb'`.
-- O teste de largura do i18n roda também com `units` em lb/oz (texto mais longo).
+- (Adiado junto com o teste de largura) O teste de largura do i18n rodaria também com `units` em lb/oz (texto mais longo).
 
 ## Só no relógio / celular (vira checklist "Só no relógio" no PR)
 
