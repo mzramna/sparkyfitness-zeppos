@@ -277,6 +277,9 @@ msgstr "No"
 msgid "oral.pick"
 msgstr "Choose"
 
+msgid "oral.pickFailed"
+msgstr "Couldn't read the value. Adjust with the crown."
+
 msgid "oral.ok"
 msgstr "OK"
 

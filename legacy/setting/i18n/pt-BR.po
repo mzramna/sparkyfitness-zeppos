@@ -26,10 +26,10 @@ msgid "set.apiKeyHint"
 msgstr "Chave pessoal de autenticação gerada nas configurações do app web"
 
 msgid "set.sensorTitle"
-msgstr "Dados medidos pelo relógio (passos, calorias, distância, FC, sono)"
+msgstr "Dados do relógio"
 
 msgid "set.sensorMode"
-msgstr "Modo de Sincronização"
+msgstr "Modo de sincronização"
 
 msgid "set.modeHc"
 msgstr "Via Health Connect"
@@ -56,7 +56,13 @@ msgid "set.footer"
 msgstr "SparkyFitness Zepp OS • Configurações Móveis"
 
 msgid "set.helpDirect"
-msgstr "Envia a cada Sincronizar: passos, calorias ativas, distância, FC e FC de repouso. Não ative também essas métricas no Health Connect do app SparkyFitness, ou os dados aparecem em dobro."
+msgstr "Envia a cada Sincronizar: passos, calorias ativas, distância e FC de repouso. Não ative também essas métricas no Health Connect do app SparkyFitness, ou os dados aparecem em dobro."
 
 msgid "set.helpHc"
 msgstr "1) App Zepp: permitir passos, FC, sono e calorias no Health Connect. 2) Health Connect: pôr o Zepp à frente nas prioridades. 3) SparkyFitness Android: ativar essas métricas em Sync."
+
+msgid "set.sensorSub"
+msgstr "Passos, calorias, distância e FC (sono só via Health Connect)."
+
+msgid "set.current"
+msgstr "Atual: {v}"

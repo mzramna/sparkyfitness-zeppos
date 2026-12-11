@@ -69,9 +69,10 @@ export function reset({ settings = {}, routes = {}, sensors = {}, now = DEFAULT_
         widgets.push(w)
         return w
       },
-      deleteWidget(w) { const i = widgets.indexOf(w); if (i >= 0) widgets.splice(i, 1) }
+      deleteWidget(w) { Z.deleted.push(w); const i = widgets.indexOf(w); if (i >= 0) widgets.splice(i, 1) }
     },
     widgets,
+    deleted: [],
     sensors: Object.fromEntries(['Step', 'Calorie', 'HeartRate', 'Sleep'].map((n) => [n, class {
       constructor() { if (!(n in sensors)) throw new Error(`${n} indisponível`); Object.assign(this, sensors[n]) }
     }])),

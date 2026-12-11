@@ -437,6 +437,21 @@ test('oral care: parar não grava; Salvar grava a escovação com o horário do 
   assert.equal(Q.loadDay(Q.todayStr()).oral.count, 1)
 })
 
+test('oral care: parar logo após iniciar grava 1 s; passar de 1 h prende em 3600 s', async () => {
+  for (const [ms, esperado] of [[0, 1], [4_000_000, 3600]]) {
+    timers.clear(); timeouts.clear()
+    const Z = reset()
+    const Q = await import('../utils/queue.js')
+    Q.saveDay({ ...fixture(), date: Q.todayStr(), oral: { count: 0, last_at: null, sessions: [] } })
+    await load('page/oral-care.js')
+    Z.page.onInit(); Z.page.build()
+    tap(Z, 'oral.record'); Z.clock.advance(ms); tap(Z, 'oral.pause'); tap(Z, 'oral.stop')
+    assert.equal(Z.page.pending.seconds, esperado)
+    tapSave(Z)
+    assert.equal(JSON.parse(Z.storage.getItem('queue', '[]')).find((x) => x.type === 'oral').data.duration_seconds, esperado)
+  }
+})
+
 test('oral care: parada antes da meia-noite e salva depois grava no dia do stop', async () => {
   timeouts.clear()
   const Z = reset()
@@ -708,22 +723,59 @@ test('oral care: coroa soma e subtrai 1 s, uma vez por evento, presa em 1..3600'
   page.adj = 100; page.screen = 'detail'; crown(1); assert.equal(page.adj, 100) // fora do ajuste não age
 })
 
-test('oral care: picker abre com min/s atuais e OK aplica min*60+s', async () => {
-  const { Z, page } = await hist([brush({ duration: 125 })])
-  tapAt(Z, '08:00 · 2:05'); tap(Z, 'oral.adjust'); tap(Z, 'oral.pick')
-  const p = Z.widgets.find((w) => w.type === 'WIDGET_PICKER')
-  assert.equal(p.props.data_config[0].init_val_index, 2)
-  assert.equal(p.props.data_config[1].init_val_index, 5)
-  assert.equal(p.props.data_config[0].data_array.length, 61)
-  assert.equal(p.props.data_config[1].data_array.length, 60)
-  p.props.picker_cb(p, 2, 0, 7); p.props.picker_cb(p, 2, 1, 30)
-  p.props.picker_cb(p, 0, 0, undefined); p.props.picker_cb(p, 1, 1, -1); p.props.picker_cb(p, 2, undefined, undefined) // foco/sem índice mantém
-  p.props.picker_cb(p, 1, 0, 3); p.props.picker_cb(p, 0, 1, 9) // evento que não é 2 (rolagem/foco) com índice válido não grava
-  tap(Z, 'oral.ok')
-  assert.equal(page.screen, 'adjust'); assert.equal(page.adj, 450)
-  tap(Z, 'oral.pick'); p.props.picker_cb(p, 2, 0, 0); Z.widgets.find((w) => w.type === 'WIDGET_PICKER').props.picker_cb(null, 2, 1, 0)
-  page.pick = [0, 0]; tap(Z, 'oral.ok')
-  assert.equal(page.adj, 1) // preso em 1
+test('oral care: Ajustar prende a duração do registro em 1..3600 (null e 5000)', async () => {
+  for (const [duration, esperado] of [[null, 1], [5000, 3600]]) {
+    const { Z, page } = await hist([brush({ duration })])
+    tapAt(Z, Z.widgets.map((w) => w.props.text).find((x) => /^08:00/.test(x || '')))
+    tap(Z, 'oral.adjust')
+    assert.equal(page.adj, esperado)
+  }
+})
+
+test('oral care: Escolher navega (replace) para page/oral-picker com todo o contexto e sem criar picker', async () => {
+  const { Z, page, Q } = await hist([brush({ duration: 125 })])
+  tapAt(Z, '08:00 · 2:05'); tap(Z, 'oral.adjust'); Z.crown.callback(0, 1); runTimeouts()
+  tap(Z, 'oral.pick')
+  const r = Z.calls.filter((c) => c[0] === 'replace').at(-1)[1]
+  assert.equal(r.url, 'page/oral-picker')
+  assert.deepEqual(JSON.parse(r.params), { date: Q.todayStr(), target: brush({ duration: 125 }), adj: 126 })
+  assert.ok(!Z.widgets.some((w) => w.type === 'WIDGET_PICKER'))
+})
+
+test('oral care: volta do seletor abre o ajuste do mesmo registro com os segundos escolhidos', async () => {
+  const { Z, Q } = await hist([brush({ duration: 125 })])
+  const back = { date: Q.todayStr(), target: brush({ duration: 125 }), seconds: 450 }
+  Z.page.onInit(JSON.stringify(back)); Z.page.build()
+  assert.equal(Z.page.screen, 'adjust'); assert.equal(Z.page.adj, 450); assert.ok(texts(Z).includes('7:30'))
+  tap(Z, 'oral.save')
+  assert.deepEqual(queueOf(Z).map((x) => [x.data.id, x.data.duration_seconds]), [['b1', 450]])
+  Z.page.onInit(JSON.stringify({ ...back, seconds: 99999 })); assert.equal(Z.page.adj, 3600)
+  Z.page.onInit('{}'); assert.equal(Z.page.screen, 'menu')
+  Z.page.onInit({ ...back, date: '2020-01-01' }); assert.equal(Q.selectedDate(), '2020-01-01') // data do contexto vira o dia selecionado
+  // sem target (ou JSON quebrado/undefined) nunca abre o ajuste com target nulo
+  Z.page.onInit(JSON.stringify({ seconds: 450 })); assert.equal(Z.page.screen, 'menu'); assert.equal(Z.page.target, null)
+  Z.page.onInit('{'); assert.equal(Z.page.screen, 'menu')
+  Z.page.onInit(undefined); assert.equal(Z.page.screen, 'menu')
+})
+
+test('oral care: volta do seletor valida a data e não fixa hoje como seleção', async () => {
+  const { Z, Q } = await hist([brush()])
+  const back = { date: Q.todayStr(), target: brush(), seconds: 450 }
+  Q.setSel('2020-01-01')
+  Z.page.onInit(JSON.stringify({ ...back, date: 'xx' })); assert.equal(Q.selectedDate(), '2020-01-01')
+  Z.page.onInit(JSON.stringify(back)); assert.equal(Q.selectedDate(), Q.todayStr())
+  assert.equal(Q.getSel(), null)
+  assert.equal(Z.page.screen, 'adjust')
+})
+
+test('oral care: volta do seletor com registro inexistente abre o histórico; Escolher só sai uma vez', async () => {
+  const { Z, Q } = await hist([brush()])
+  Z.page.onInit(JSON.stringify({ date: Q.todayStr(), target: brush({ id: 'zz', ts: '2020-01-01T00:00:00.000Z' }), seconds: 450 }))
+  Z.page.build(); assert.equal(Z.page.screen, 'history')
+  const b = await hist([brush()])
+  tapAt(b.Z, '08:00 · 2:00'); tap(b.Z, 'oral.adjust')
+  tap(b.Z, 'oral.pick'); tap(b.Z, 'oral.pick')
+  assert.equal(b.Z.calls.filter((c) => c[0] === 'replace').length, 1)
 })
 
 test('oral care: salvar ajuste grava a duração e volta aos detalhes', async () => {
@@ -736,11 +788,10 @@ test('oral care: salvar ajuste grava a duração e volta aos detalhes', async ()
   assert.equal(Q.loadDay(Q.todayStr()).oral.sessions[0].duration, 200)
 })
 
-test('oral care: deslize à direita volta uma tela em detalhes, confirmação, ajuste e picker sem salvar', async () => {
+test('oral care: deslize à direita volta uma tela em detalhes, confirmação e ajuste sem salvar', async () => {
   const { Z, page } = await hist([brush()])
   const swipe = () => Z.gesture.callback(4)
-  tapAt(Z, '08:00 · 2:00'); tap(Z, 'oral.adjust'); tap(Z, 'oral.pick')
-  assert.equal(swipe(), true); assert.equal(page.screen, 'adjust')
+  tapAt(Z, '08:00 · 2:00'); tap(Z, 'oral.adjust')
   assert.equal(swipe(), true); assert.equal(page.screen, 'detail')
   tap(Z, 'oral.delete'); assert.equal(page.screen, 'confirm')
   assert.equal(swipe(), true); assert.equal(page.screen, 'detail')
@@ -766,7 +817,6 @@ test('oral care: telas novas dentro do círculo 480', async () => {
   tapAt(Z, '08:00 · 2:00 +1'); assertRound(Z, 'detail')
   tap(Z, 'oral.delete'); assertRound(Z, 'confirm'); tap(Z, 'oral.no')
   tap(Z, 'oral.adjust'); assertRound(Z, 'adjust')
-  tap(Z, 'oral.pick'); assertRound(Z, 'picker')
   page.screen = 'detail'; page.target = { type: 'brushing', ts: 'nada', at: '99' }; page.render() // sessão sumiu
   assert.equal(page.screen, 'history')
 })

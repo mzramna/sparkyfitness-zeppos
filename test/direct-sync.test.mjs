@@ -495,6 +495,14 @@ test('oral_edit/oral_delete: PUT e DELETE em /api/v2/oral-care/entries/:id com o
     { url: '/api/v2/oral-care/entries/o2', method: 'DELETE', body: undefined }])
 })
 
+test('oral: POST de escovação prende duration_seconds em 1..3600 no Wi-Fi', async () => {
+  const { directSync, calls } = await oralSetup()
+  const res = await directSync([oralEntry({ kind: 'brushing', duration_seconds: 9999, completed_at: 'C' }, 'a'),
+    oralEntry({ kind: 'brushing', duration_seconds: 0, completed_at: 'D' }, 'b')], ORAL_DAY)
+  assert.deepEqual(res.synced, ['a', 'b'])
+  assert.deepEqual(writes(calls).filter((c) => c.method === 'POST').map((c) => c.body.duration_seconds), [3600, 1])
+})
+
 test('oral_edit/oral_delete: 404 conta como confirmado; 500 para a fila', async () => {
   for (const type of ['oral_edit', 'oral_delete']) {
     let { directSync } = await oralSetup((req) => req.url.includes('/entries/x') && { status: 404, body: '' })

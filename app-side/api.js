@@ -2,6 +2,7 @@
 import { settingsLib } from '@zeppos/zml/base-side'
 import { dueDoses, dayStr } from './doses'
 import { alreadyOnServer } from '../utils/oral-dedupe'
+import { clampOralSeconds } from '../utils/oral-goal'
 
 const SOURCE = 'zepp'
 const FLOW_LEVELS = ['none', 'spotting', 'light', 'medium', 'heavy'] // enum do servidor (cycleSchemas.ts)
@@ -219,13 +220,13 @@ const SENDERS = {
     return call('POST', '/api/v2/oral-care/entries', {
       entry_date: e.date,
       care_type: e.data.kind || 'brushing',
-      ...(e.data.kind === 'brushing' || !e.data.kind ? { duration_seconds: Math.min(3600, Math.max(1, Math.round(Number(e.data.duration_seconds) || 0))) } : {}),
+      ...(e.data.kind === 'brushing' || !e.data.kind ? { duration_seconds: clampOralSeconds(e.data.duration_seconds) } : {}),
       end_time: e.data.completed_at || null
     })
   },
   // 404 = o registro já não existe: conta como enviado (senão o item travaria a fila).
   oral_edit: (e) => call('PUT', `/api/v2/oral-care/entries/${encodeURIComponent(e.data.id)}`,
-    { duration_seconds: Math.min(3600, Math.max(1, Math.round(Number(e.data.duration_seconds) || 0))) })
+    { duration_seconds: clampOralSeconds(e.data.duration_seconds) })
     .catch((err) => { if (err.status !== 404) throw err }),
   oral_delete: (e) => call('DELETE', `/api/v2/oral-care/entries/${encodeURIComponent(e.data.id)}`)
     .catch((err) => { if (err.status !== 404) throw err }),

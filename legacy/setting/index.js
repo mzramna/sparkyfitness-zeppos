@@ -85,6 +85,11 @@ const styles = {
     minWidth: '0',
     overflow: 'hidden',
   },
+  fieldLabel: {
+    color: THEME.textPrimary,
+    fontSize: '13px',
+    fontWeight: '600',
+  },
   fieldHint: {
     color: THEME.textSecondary,
     fontSize: '11px',
@@ -105,17 +110,6 @@ const styles = {
     overflow: 'hidden',
     whiteSpace: 'nowrap',
     textOverflow: 'ellipsis',
-  },
-  select: {
-    borderRadius: '10px',
-    padding: '10px 12px',
-    backgroundColor: THEME.inputBg,
-    color: THEME.textPrimary,
-    border: `1px solid ${THEME.inputBorder}`,
-    fontSize: '14px',
-    height: '44px',
-    width: '100%',
-    boxSizing: 'border-box',
   },
   notice: {
     borderRadius: '10px',
@@ -171,11 +165,10 @@ AppSettingsPage({
       const raw = s.getItem(key) || ''
       const shown = secret ? maskSecret(raw) : raw
       return View({ style: styles.fieldGroup }, [
+        Text({ style: styles.fieldLabel, bold: true }, label),
         TextInput({
-          label,
           placeholder,
           value: shown,
-          subStyle: styles.input,
           style: styles.input,
           onChange: (v) => {
             const t = String(v == null ? '' : v).trim()
@@ -187,8 +180,18 @@ AppSettingsPage({
       ])
     }
 
+    // Rótulo próprio + Select só com largura (`style` não está na doc do Select: NÃO verificado, aprovado só por captura) + linha "Atual" com o valor salvo; sem `title` (repetia o rótulo dentro da caixa), o espaço vira `gap`.
+    const select = (name, value, options, onChange) => {
+      const opt = options.find((o) => o.value === value)
+      return View({ style: { ...styles.fieldGroup, gap: '16px' } }, [
+        Text({ style: styles.fieldLabel, bold: true }, name),
+        Select({ value, options, onChange, style: { width: '100%' } }),
+        Text({ style: styles.fieldHint }, gettext('set.current').replace('{v}', opt.name)),
+      ])
+    }
+
     // Padrão: Health Connect. A ajuda muda com a escolha (build roda de novo a cada mudança no storage).
-    const mode = s.getItem('sensorMode') || 'health-connect'
+    const mode = s.getItem('sensorMode') === 'direct' ? 'direct' : 'health-connect'
     const isDirect = mode === 'direct'
     const help = isDirect
       ? gettext('set.helpDirect')
@@ -212,24 +215,14 @@ AppSettingsPage({
         field(gettext('set.apiKey'), 'apiKey', gettext('set.apiKeyPlaceholder'), gettext('set.apiKeyHint'), true),
       ]),
 
-      // 3. Sensor Sync Section
-      Section({
-        title: gettext('set.sensorTitle'),
-        style: styles.card,
-      }, [
-        View({ style: styles.fieldGroup }, [
-          Select({
-            label: gettext('set.sensorMode'),
-            value: mode,
-            options: [
-              { name: gettext('set.modeHc'), value: 'health-connect' },
-              { name: gettext('set.modeDirect'), value: 'direct' },
-            ],
-            subStyle: styles.select,
-            style: styles.select,
-            onChange: (v) => s.setItem('sensorMode', v),
-          }),
-        ]),
+      // 3. Sensor Sync Card
+      View({ style: styles.card }, [
+        Text({ style: styles.cardTitle, bold: true }, gettext('set.sensorTitle')),
+        Text({ style: styles.cardSubtitle }, gettext('set.sensorSub')),
+        select(gettext('set.sensorMode'), mode, [
+          { name: gettext('set.modeHc'), value: 'health-connect' },
+          { name: gettext('set.modeDirect'), value: 'direct' },
+        ], (v) => s.setItem('sensorMode', v)),
         View({
           style: {
             ...styles.notice,

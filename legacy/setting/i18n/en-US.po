@@ -26,10 +26,10 @@ msgid "set.apiKeyHint"
 msgstr "Personal authentication key created in the web app settings"
 
 msgid "set.sensorTitle"
-msgstr "Data measured by the watch (steps, calories, distance, heart rate, sleep)"
+msgstr "Watch data"
 
 msgid "set.sensorMode"
-msgstr "Sync Mode"
+msgstr "Sync mode"
 
 msgid "set.modeHc"
 msgstr "Via Health Connect"
@@ -56,7 +56,13 @@ msgid "set.footer"
 msgstr "SparkyFitness Zepp OS • Mobile Settings"
 
 msgid "set.helpDirect"
-msgstr "Sent on every Sync: steps, active calories, distance, heart rate and resting heart rate. Do not also enable these metrics in the SparkyFitness app Health Connect, or the data shows up twice."
+msgstr "Sent on every Sync: steps, active calories, distance and resting heart rate. Do not also enable these metrics in the SparkyFitness app Health Connect, or the data shows up twice."
 
 msgid "set.helpHc"
 msgstr "1) Zepp app: allow steps, heart rate, sleep and calories in Health Connect. 2) Health Connect: put Zepp first in the priorities. 3) SparkyFitness Android: enable these metrics in Sync."
+
+msgid "set.sensorSub"
+msgstr "Steps, calories, distance and heart rate (sleep only via Health Connect)."
+
+msgid "set.current"
+msgstr "Current: {v}"
