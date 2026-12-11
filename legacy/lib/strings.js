@@ -84,7 +84,11 @@ export const STRINGS = {
   "fmt.registered": "Logged ({n})",
   "fmt.oralCount": "Today: {n}",
   "fmt.oralLast": "Today: {n} · {last}",
-  "fmt.decimal": "."
+  "fmt.decimal": ".",
+  "unit.kg": "kg",
+  "unit.lb": "lbs",
+  "unit.ml": "ml",
+  "unit.oz": "fl oz"
  },
  "pt-BR": {
   "dash.active": "Em andamento",
@@ -169,6 +173,10 @@ export const STRINGS = {
   "fmt.registered": "Registrado ({n})",
   "fmt.oralCount": "Hoje: {n}",
   "fmt.oralLast": "Hoje: {n} · {last}",
-  "fmt.decimal": ","
+  "fmt.decimal": ",",
+  "unit.kg": "kg",
+  "unit.lb": "lb",
+  "unit.ml": "ml",
+  "unit.oz": "oz"
  }
 }
