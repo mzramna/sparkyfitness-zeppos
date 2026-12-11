@@ -12,12 +12,13 @@ import { scheduleReminders } from '../utils/reminders'
 import { doseText, dayLabel } from '../utils/time'
 import { fmt, num, errText } from '../utils/i18n'
 import { waterText, weightText } from '../utils/units'
+import { readParams } from '../utils/params'
 
 const MACROS = ['protein', 'carbs', 'fat', 'fiber']
 
 // Layout em px (tela redonda de 480): o cabeçalho de dias fica em y 56..120, onde o círculo ainda cabe ‹ e › de 64 px.
 Page(BasePage({
-  onInit(p) { this.params = JSON.parse(p || '{}') },
+  onInit(p) { this.params = readParams(p) },
   build() {
     const sel = selectedDate()
     const rel = dayRelation(sel)

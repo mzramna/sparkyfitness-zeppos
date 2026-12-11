@@ -7,13 +7,13 @@ import { getText as t } from '@zos/i18n'
 import { onGesture, offGesture, showToast, GESTURE_RIGHT } from '@zos/interaction'
 import { theme } from '../utils/theme'
 import { clampOralSeconds } from '../utils/oral-goal'
+import { readParams } from '../utils/params'
 
 const nums = (n) => Array.from({ length: n }, (_, i) => String(i))
 
 Page({
   onInit(params) {
-    let c = {}
-    try { c = (typeof params === 'string' ? JSON.parse(params) : params) || {} } catch (e) {}
+    const c = readParams(params)
     this.ctx = c
     this.leaving = false
     this.orig = clampOralSeconds(c.adj)

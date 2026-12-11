@@ -8,6 +8,7 @@ import { getText as t } from '@zos/i18n'
 import { loadDay, setSel, addOral, addOralExtra, selectedDate, dayRelation, oralGroups, deleteOralSession, setOralDuration, setOralExtra } from '../utils/queue'
 import { localStorage } from '@zos/storage'
 import { ORAL_GOAL_DEFAULT, clampOralGoal, clampOralSeconds } from '../utils/oral-goal'
+import { readParams } from '../utils/params'
 import { theme } from '../utils/theme'
 import { showToast, onGesture, offGesture, onDigitalCrown, offDigitalCrown, GESTURE_RIGHT } from '@zos/interaction'
 import { setPageBrightTime, pauseDropWristScreenOff, resetPageBrightTime, resetDropWristScreenOff } from '@zos/display'
@@ -45,8 +46,7 @@ const releaseScreen = () => { if (!lit) return; lit = false; safe(resetPageBrigh
 Page({
   // params (JSON) só chegam na volta de page/oral-picker: reabre o ajuste do mesmo registro com os segundos escolhidos.
   onInit(params) {
-    let back = null
-    try { back = typeof params === 'string' ? JSON.parse(params) : params } catch (e) {}
+    const back = readParams(params)
     this.screen = 'menu'
     this.widgets = []
     this.timer = null
