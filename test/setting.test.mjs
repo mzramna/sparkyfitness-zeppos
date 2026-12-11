@@ -231,7 +231,8 @@ test('paridade: versão legada legacy/setting/index.js possui os mesmos campos e
   assert.equal(inputs[0].style.borderRadius, '10px')
 
   const select = findDescendants(root, (n) => n.type === 'Select')[0].props
-  assert.equal(select.value, 'direct')
+  assert.equal(select.settingsKey, 'sensorMode')
+  assert.equal(shownValue(select, m), 'direct')
 })
 
 for (const file of ['setting/index.js', 'legacy/setting/index.js']) {
@@ -426,7 +427,7 @@ async function legacyScreen(m) {
   return Z.setting.build({ settingsStorage: { getItem: (k) => m.get(k), setItem: (k, v) => m.set(k, v) } })
 }
 
-test('legacy: rótulo próprio acima de cada controle, Select sem label/title e linha "Atual"', async () => {
+test('legacy: rótulo próprio acima de cada controle, Select sem label/title e valor dentro da caixa', async () => {
   const m = new Map()
   let root = await legacyScreen(m)
   for (const name of ['URL do servidor', 'API key', 'Modo de sincronização']) assert.ok(findField(root, name), `campo "${name}" sem rótulo acima do controle`)
@@ -435,15 +436,15 @@ test('legacy: rótulo próprio acima de cada controle, Select sem label/title e 
 
   const select = selectOf(root, 'Modo de sincronização')
   for (const k of ['label', 'title', 'subStyle']) assert.equal(select[k], undefined)
-  assert.equal(select.style.width, '100%')
-  assert.equal(select.value, 'health-connect')
-  assert.ok(texts(root).includes('Atual: Via Health Connect'))
+  assert.deepEqual(select.style, { width: '100%', select: { color: '#f8fafc' } })
+  assert.equal(select.settingsKey, 'sensorMode')
+  assert.equal(shownValue(select, m), 'health-connect') // padrão semeado
+  assert.ok(!texts(root).some((x) => /Atual/.test(x)))
 
-  select.onChange('direct')
+  pick(select, m, 'direct')
   assert.equal(m.get('sensorMode'), 'direct')
   root = await legacyScreen(m)
-  assert.ok(texts(root).includes('Atual: Direto pela API'))
-  assert.equal(selectOf(root, 'Modo de sincronização').value, 'direct')
+  assert.equal(shownValue(selectOf(root, 'Modo de sincronização'), m), 'direct')
   walk(root)
 })
 
@@ -451,9 +452,11 @@ test('legacy: sem caminho de repositório nos dois modos e sensorMode inválido 
   for (const mode of ['health-connect', 'direct']) {
     for (const t of texts(await legacyScreen(new Map([['sensorMode', mode]])))) assert.doesNotMatch(t, /docs\/|\.md\b/, t)
   }
-  const root = await legacyScreen(new Map([['sensorMode', 'lixo']]))
-  assert.equal(selectOf(root, 'Modo de sincronização').value, 'health-connect')
-  assert.ok(texts(root).includes('Atual: Via Health Connect'))
+  const m = new Map([['sensorMode', 'lixo']])
+  assert.equal(shownValue(selectOf(await legacyScreen(m), 'Modo de sincronização'), m), 'health-connect')
+  const salvo = new Map([['sensorMode', 'direct']])
+  await legacyScreen(salvo)
+  assert.equal(salvo.get('sensorMode'), 'direct') // seed não sobrescreve valor válido
 })
 
 test('legacy: textos do modo direto e do subtítulo só citam o que o legacy envia', async () => {

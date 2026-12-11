@@ -63,6 +63,3 @@ msgstr "1) App Zepp: permitir passos, FC, sono e calorias no Health Connect. 2) 
 
 msgid "set.sensorSub"
 msgstr "Passos, calorias, distância e FC (sono só via Health Connect)."
-
-msgid "set.current"
-msgstr "Atual: {v}"

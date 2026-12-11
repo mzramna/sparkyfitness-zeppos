@@ -63,6 +63,3 @@ msgstr "1) Zepp app: allow steps, heart rate, sleep and calories in Health Conne
 
 msgid "set.sensorSub"
 msgstr "Steps, calories, distance and heart rate (sleep only via Health Connect)."
-
-msgid "set.current"
-msgstr "Current: {v}"

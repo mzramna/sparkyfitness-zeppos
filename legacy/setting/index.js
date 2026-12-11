@@ -180,18 +180,18 @@ AppSettingsPage({
       ])
     }
 
-    // Rótulo próprio + Select só com largura (`style` não está na doc do Select: NÃO verificado, aprovado só por captura) + linha "Atual" com o valor salvo; sem `title` (repetia o rótulo dentro da caixa), o espaço vira `gap`.
-    const select = (name, value, options, onChange) => {
-      const opt = options.find((o) => o.value === value)
-      return View({ style: { ...styles.fieldGroup, gap: '16px' } }, [
-        Text({ style: styles.fieldLabel, bold: true }, name),
-        Select({ value, options, onChange, style: { width: '100%' } }),
-        Text({ style: styles.fieldHint }, gettext('set.current').replace('{v}', opt.name)),
-      ])
-    }
+    // Rótulo próprio + Select. O wrapper do Zepp só mostra o valor dentro da caixa via `settingsKey` (lê settingsStorage[key]; `value` é descartado)
+    // e regrava a string crua da opção depois do nosso onChange. `style` não está na doc do Select (NÃO verificado): `select.color` clareia o valor.
+    // Sem `title` (repetia o rótulo dentro da caixa); o espaço vira `gap`.
+    const select = (name, key, options, onChange) => View({ style: { ...styles.fieldGroup, gap: '16px' } }, [
+      Text({ style: styles.fieldLabel, bold: true }, name),
+      Select({ settingsKey: key, options, onChange, style: { width: '100%', select: { color: THEME.textPrimary } } }),
+    ])
 
     // Padrão: Health Connect. A ajuda muda com a escolha (build roda de novo a cada mudança no storage).
     const mode = s.getItem('sensorMode') === 'direct' ? 'direct' : 'health-connect'
+    // Primeiro uso (ou valor inválido): grava o padrão para a caixa mostrar algo; no rebuild o valor já bate e não escreve.
+    if (s.getItem('sensorMode') !== mode) s.setItem('sensorMode', mode)
     const isDirect = mode === 'direct'
     const help = isDirect
       ? gettext('set.helpDirect')
@@ -219,7 +219,7 @@ AppSettingsPage({
       View({ style: styles.card }, [
         Text({ style: styles.cardTitle, bold: true }, gettext('set.sensorTitle')),
         Text({ style: styles.cardSubtitle }, gettext('set.sensorSub')),
-        select(gettext('set.sensorMode'), mode, [
+        select(gettext('set.sensorMode'), 'sensorMode', [
           { name: gettext('set.modeHc'), value: 'health-connect' },
           { name: gettext('set.modeDirect'), value: 'direct' },
         ], (v) => s.setItem('sensorMode', v)),
