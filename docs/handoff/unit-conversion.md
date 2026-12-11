@@ -13,7 +13,8 @@ P1 servidor (`/api/user-preferences`); P2 `st_lbs`->lb e `liter`->ml; P3 rótulo
 - [x] Plano, decisões do dono registradas no §9.
 - [x] Passo 0: NÃO verificado (sem acesso ao servidor). Seguido o plano: grava 0,01 kg e envia o kg guardado quando o valor exibido não mudou. Só no relógio/servidor: conferir no web o kg gravado.
 - [x] Passos 1-6 e 8 implementados (modern, widget e legacy): `utils/units.js` (+ cópia em `legacy/utils/units.js`), `Day.units`, chaves `unit.*`, água e peso, editor de peso, `addWeight` em 0,01 kg.
-- [ ] Code review (Opus), CI verde, remover este handoff no último commit.
+- [x] Code review (Opus): achados corrigidos (testes das constantes e do + do painel legacy; editor de peso lê o cache uma vez por ação; textos do CONTRACT e da tabela de planos).
+- [ ] CI verde, remover este handoff no último commit.
 
 ## Só no relógio / servidor
 - Largura de `154,3 lbs`, `50,7/67,6 fl oz` (en-US) e `50,7/67,6 oz` (pt-BR) no dashboard (w 240), widget (w 314) e legacy; o teste de largura segue adiado.
