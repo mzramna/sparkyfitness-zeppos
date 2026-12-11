@@ -583,3 +583,12 @@ test('oral: item na fila cuja sessão já veio do servidor não aparece duas vez
   assert.ok(q.deleteOralSession(TODAY, sess(q)[1]))
   assert.deepEqual(kinds(), ['oral_edit:S1', 'oral_delete:S2'])
 })
+
+test('addWeight arredonda para 0,01 kg (0,1 lb vai e volta sem deslizar)', async () => {
+  reset({ now: NOW })
+  const q = await load('utils/queue.js')
+  q.saveDay(day(TODAY))
+  q.addWeight(70.034, TODAY)
+  assert.equal(queue().at(-1).data.weight_kg, 70.03)
+  assert.deepEqual(q.loadDay(TODAY).weight, { value: 70.03, date: TODAY, last: 70.03 })
+})

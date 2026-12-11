@@ -426,3 +426,15 @@ msgstr "Today: {n} · {last}"
 
 msgid "fmt.decimal"
 msgstr "."
+
+msgid "unit.kg"
+msgstr "kg"
+
+msgid "unit.lb"
+msgstr "lbs"
+
+msgid "unit.ml"
+msgstr "ml"
+
+msgid "unit.oz"
+msgstr "fl oz"

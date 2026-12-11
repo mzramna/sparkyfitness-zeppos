@@ -43,6 +43,7 @@ const DYNAMIC = {
   'severity.${n}': SEVERITY_VALUES.map((n) => `severity.${n}`),
   'list.${status}': LIST_STATUS.map((s) => `list.${s}`),
   'list.${this.params.key}': LIST_SCREENS.map((s) => `list.${s}`),
+  'unit.${u}': ['kg', 'lb', 'ml', 'oz'].map((u) => `unit.${u}`), // utils/units.js
   'dash.${m}': MACROS.map((m) => `dash.${m}`),
   'day.${key}': ['day.today', 'day.yesterday', 'day.tomorrow'], // utils/time.js dayLabel
   'day.${WD[d.getUTCDay()]}': WEEKDAYS.map((w) => `day.${w}`),

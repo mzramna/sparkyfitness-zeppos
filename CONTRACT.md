@@ -33,7 +33,7 @@ Só lê as preferências, sem chamar a API. Resposta: `{ config: Config }`. É o
 | food | `{ food_id, variant_id, quantity, unit, meal_type_id, name }` |
 | mood | `{ mood_value: 1..5 }` — o celular converte para a escala do servidor: `v * 20 - 10` (10, 30, 50, 70, 90) |
 | symptom | `{ symptom_id, name, severity?: 1..5 }` |
-| weight | `{ weight_kg, unit: 'kg' }` |
+| weight | `{ weight_kg, unit: 'kg' }` (sempre kg, arredondado a 0,01; o editor em lb converte só ao salvar e, se o valor exibido não mudou, envia o kg guardado) |
 | oral | `{ kind: 'brushing' | 'flossing' | 'mouthwash' | 'tongue_cleaning', duration_seconds?, completed_at }` |
 | oral_edit | `{ id, duration_seconds }` — `id` da sessão no servidor; `duration_seconds` preso em `1..3600`. Envia `PUT /api/v2/oral-care/entries/:id` com `{ duration_seconds }` |
 | oral_delete | `{ id, kind, ts, duration }` — `kind`/`ts`/`duration` só servem para desfazer na fila; envia `DELETE /api/v2/oral-care/entries/:id` |
@@ -76,6 +76,7 @@ Regras de `oral`, `oral_edit` e `oral_delete`:
   fasting: { start_time, target_end_time, fasting_type, status } | null  // hoje: jejum atual; outros dias: o jejum do dia
   glucose: { value, unit: 'mg/dL' | 'mmol/L', at, trend: 'up'|'down'|'flat'|null } | null,  // última leitura do dia
   weight: { value, date, last } | null,                   // valor do dia (ou null) e último peso conhecido
+  units: { weight: 'kg'|'lb', water: 'ml'|'oz' },        // só exibição (peso e água) e editor de peso; de GET /api/user-preferences (default_weight_unit lbs/st_lbs -> lb; water_display_unit oz -> oz; resto/falha -> kg/ml). Dia antigo sem units = kg/ml. weight/water continuam em kg e ml
   oral: { count, last_at, sessions: [{ type, at, duration, ts, id?, ext? }] } | null  // sessões do dia (type=care_type, at=HH:mm local, duration=null fora da escovação; ts=instante ISO: end_time || start_time no servidor, completed_at na fila; id=id do servidor, ausente se só na fila; ext=true se provider fora de manual/timer, só excluir)
 }
 ```

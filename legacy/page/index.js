@@ -1,5 +1,6 @@
 import { t } from '../lib/i18n'
 import { fmt, num, errText } from '../utils/i18n'
+import { waterText, weightText } from '../utils/units'
 import { load, remove, loadToday, saveToday, addWater } from '../utils/queue'
 import { saveConfig } from '../utils/direct-sync'
 import { theme } from '../utils/theme'
@@ -139,7 +140,7 @@ Page({
         y: 512,
         w: 240,
         h: 30,
-        text: `${water?.ml ?? 0}/${water?.goal_ml ?? 0} ml`,
+        text: waterText(water?.ml ?? 0, water?.goal_ml ?? 0, T.units && T.units.water, t),
         color: theme.water,
         click_func: waterClick
       })
@@ -149,7 +150,7 @@ Page({
       const add = (ch) => () => {
         const n = addWater(prim, ch)
         const w = loadToday().water
-        this.waterTxt.setProperty(hmUI.prop.TEXT, `${w.ml}/${w.goal_ml} ml`)
+        this.waterTxt.setProperty(hmUI.prop.TEXT, waterText(w.ml, w.goal_ml, T.units && T.units.water, t))
         this.waterBar.setProperty(hmUI.prop.W, Math.round(340 * Math.min(w.ml / (w.goal_ml || 1), 1)))
         this.syncBtn.setProperty(hmUI.prop.TEXT, syncLabel(n))
       }
@@ -171,7 +172,7 @@ Page({
       const next = (T.doses || []).filter((d) => !d.done).sort((a, b) => a.scheduled_for.localeCompare(b.scheduled_for))[0]
       const cards = [
         [`${t('dash.meds')}: ${next ? doseText(next.scheduled_for, next.label) : t('dash.noDoses')}`, 'icons/medkit-outline.png', go('meds')],
-        [`${t('dash.weight')}: ${T.weight && T.weight.value != null ? `${num(T.weight.value, t)} kg` : '-'}`, 'icons/medkit-outline.png', go('weight')],
+        [`${t('dash.weight')}: ${T.weight && T.weight.value != null ? weightText(T.weight.value, T.units && T.units.weight, t) : '-'}`, 'icons/medkit-outline.png', go('weight')],
         [`${t('dash.cycle')}: ${T.cycle ? `${T.cycle.phase} ${T.cycle.cycleDay}` : '-'}`, 'icons/leaf-outline.png', go('cycle')],
         [t('dash.mood'), 'icons/happy-outline.png', go('mood')],
         [t('dash.symptom'), 'icons/medkit-outline.png', go('symptom')],

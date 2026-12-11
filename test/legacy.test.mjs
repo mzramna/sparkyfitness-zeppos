@@ -244,3 +244,91 @@ test('legacy: tela da dose (Tomei) reagenda a janela guardada inteira menos a do
   assert.equal(JSON.parse(files.get('alarm_doses.json')).length, 11)
   assert.equal(files.has('sp:alarm_doses'), false, 'janela fica em arquivo, não em SysPro (limpo no reboot)')
 })
+
+test('legacy: fetchToday traz units da preferência do servidor; falha ou ausência viram kg/ml', async () => {
+  const Z = reset()
+  legacyGlobals(Z)
+  globalThis.settings = { settingsStorage: { getItem: (k) => ({ server: 'https://sf.test', apiKey: 'k' })[k] } }
+  const { fetchToday } = await load('legacy/app-side/api.js')
+  const mk = (prefs) => async ({ url }) => {
+    if (url.includes('/api/user-preferences')) return prefs ? { status: 200, body: JSON.stringify(prefs) } : { status: 500, body: 'x' }
+    return { status: 200, body: url.includes('daily-summary') ? '{}' : url.includes('favorites') || url.includes('/api/foods') ? '{}' : '[]' }
+  }
+  globalThis.fetch = mk({ default_weight_unit: 'lbs', water_display_unit: 'oz' })
+  assert.deepEqual((await fetchToday(new Date(2026, 9, 24, 10))).units, { weight: 'lb', water: 'oz' })
+  globalThis.fetch = mk(null)
+  assert.deepEqual((await fetchToday(new Date(2026, 9, 24, 10))).units, { weight: 'kg', water: 'ml' })
+})
+
+test('legacy: units muda água (painel e lista) e peso do cartão para oz e lb', async () => {
+  const Z = reset()
+  legacyGlobals(Z)
+  const T = { ...fixture(), water: { ml: 1500, goal_ml: 2000 }, weight: { value: 70, date: '2026-10-24', last: 70 } }
+  files.set('today.json', JSON.stringify({ ...T, units: { weight: 'lb', water: 'oz' } }))
+  await load('legacy/page/index.js')
+  Z.page.build()
+  const texts = () => Z.widgets.map((w) => w.props.text).filter(Boolean)
+  assert.ok(texts().includes('50,7/67,6 oz'), texts().join('|'))
+  assert.ok(texts().some((x) => x.endsWith('154,3 lb')), texts().join('|'))
+  tap(Z, '+')
+  assert.ok(texts().includes('59,2/67,6 oz'), texts().join('|')) // + do painel: 1750 ml continua em oz
+  files.set('today.json', JSON.stringify({ ...T, units: { weight: 'lb', water: 'oz' } }))
+  Z.widgets.length = 0
+  await load('legacy/page/list.js')
+  Z.page.onInit(JSON.stringify({ key: 'water' }))
+  Z.page.build()
+  assert.ok(texts().includes('50,7 / 67,6 oz'), texts().join('|'))
+  files.set('today.json', JSON.stringify(T))
+  Z.widgets.length = 0
+  Z.page.build()
+  assert.ok(texts().includes('1500 / 2000 ml'), texts().join('|'))
+})
+
+test('legacy: editor de peso em lb (anti-deslize, +0,1 grava 70.03, +1 soma 1 lb) e em kg', async () => {
+  const Z = reset()
+  legacyGlobals(Z)
+  const run = async (T, param, steps = []) => {
+    files.set('today.json', JSON.stringify(T))
+    files.delete('queue.json')
+    await load('legacy/page/list.js')
+    Z.calls.length = 0
+    Z.page.onInit(JSON.stringify({ key: 'weight', ...param }))
+    Z.widgets.length = 0
+    Z.page.build()
+    for (const s of steps) {
+      tap(Z, s)
+      const p = JSON.parse(Z.calls.filter((c) => c[0] === 'reloadPage').at(-1)[1].param)
+      Z.page.onInit(JSON.stringify(p))
+      Z.widgets.length = 0
+      Z.page.build()
+    }
+    const head = Z.widgets.map((w) => w.props.text).find((x) => /(kg|lb)$/.test(x || ''))
+    tap(Z, 'Salvar')
+    return { head, kg: JSON.parse(files.get('queue.json') || '[]').at(-1)?.data.weight_kg }
+  }
+  const lb = { ...fixture(), weight: { value: 70, date: '2026-10-24', last: 70 }, units: { weight: 'lb', water: 'oz' } }
+  assert.deepEqual(await run(lb, {}), { head: '154,3 lb', kg: 70 })
+  assert.equal((await run(lb, {}, ['+ 0,1', '− 0,1'])).kg, 70)
+  assert.deepEqual(await run(lb, {}, ['+ 0,1']), { head: '154,4 lb', kg: 70.03 })
+  assert.equal((await run(lb, {}, ['+ 1'])).kg, 70.44)
+  const kg = { ...lb, units: undefined, weight: { value: 70.25, date: '2026-10-24', last: 70.25 } }
+  assert.equal((await run(kg, { draft: 68.4 })).kg, 68.4)
+  assert.deepEqual(await run(kg, {}), { head: '70,3 kg', kg: 70.25 })
+  const none = { ...lb, weight: null }
+  assert.equal((await run(none, {})).kg, undefined) // sem peso e sem ajuste: salvar bloqueado
+  assert.equal((await run(none, {}, ['+ 0,1'])).kg, 70.03) // parte de 154,3 lb -> 154,4 lb
+})
+
+test('legacy: tela de peso lê today.json no máximo 2 vezes por build (build + cabeçalho)', async () => {
+  const Z = reset()
+  legacyGlobals(Z)
+  files.set('today.json', JSON.stringify({ ...fixture(), weight: { value: 70, date: '2026-10-24', last: 70 }, units: { weight: 'lb', water: 'oz' } }))
+  await load('legacy/page/list.js')
+  Z.page.onInit(JSON.stringify({ key: 'weight' }))
+  const open = hmFS.open
+  let n = 0
+  hmFS.open = (f, ...a) => { if (String(f).includes('today')) n++; return open(f, ...a) }
+  Z.page.build()
+  hmFS.open = open
+  assert.ok(n <= 2, `leituras de today.json: ${n}`)
+})

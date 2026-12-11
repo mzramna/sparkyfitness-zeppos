@@ -6,27 +6,42 @@ import { BasePage } from '@zeppos/zml/base-page'
 import { loadDay, loadCatalog, push, addWater, addWeight, markDone, selectedDate, dayRelation } from '../utils/queue'
 import { doseText, dayLabel } from '../utils/time'
 import { fmt, num } from '../utils/i18n'
+import { waterText, weightShown, toDisplayWeight, fromDisplayWeight } from '../utils/units'
 import { theme, datePill } from '../utils/theme'
 const go = (key, extra) => () => navigate({ url: 'page/list', params: JSON.stringify({ key, ...extra }) })
 const dose = (d) => (d.dose_amount ? `${d.dose_amount}${d.dose_unit || ''}` : '')
 
 const round1 = (n) => Math.round(n * 10) / 10
-// Último peso conhecido do dia operado; null quando ainda não há check-in (não inventar um valor).
-const lastWeight = (p) => {
+// `d` = Day do dia operado, lido uma vez por ação (storage é IPC lento no relógio).
+// Peso guardado (kg); null quando ainda não há check-in (não inventar um valor).
+const storedKg = (d) => {
+  const w = d?.weight
+  const n = Number(w && (w.last != null ? w.last : w.value))
+  return Number.isFinite(n) && n > 0 ? n : null
+}
+// O editor trabalha na unidade exibida (draft e passos); só ao salvar volta para kg.
+const lastWeight = (p, d) => {
   const draft = Number(p && p.params && p.params.draft)
   if (Number.isFinite(draft) && draft > 0) return round1(draft)
-  const w = loadDay(p.sel)?.weight
-  const n = Number(w && (w.last != null ? w.last : w.value))
-  return Number.isFinite(n) && n > 0 ? round1(n) : null
+  const kg = storedKg(d)
+  return kg == null ? null : toDisplayWeight(kg, d.units?.weight)
 }
 // Só ponto de partida ao ajustar; salvar sem ajuste continua bloqueado abaixo.
 const WEIGHT_SEED = 70
-const weightNext = (p, delta) => round1((lastWeight(p) ?? WEIGHT_SEED) + delta)
+const weightNext = (p, delta) => {
+  const d = loadDay(p.sel)
+  return round1((lastWeight(p, d) ?? toDisplayWeight(WEIGHT_SEED, d?.units?.weight)) + delta)
+}
+// Valor exibido igual ao do peso guardado: grava o kg guardado, sem passar pela conversão (70 kg não vira 69,99).
+const weightToSave = (d, w) => {
+  const kg = storedKg(d), u = d?.units?.weight
+  return kg != null && w === toDisplayWeight(kg, u) ? kg : fromDisplayWeight(w, u)
+}
 
 // rows(D, C, p): D = Day do dia selecionado, C = catálogo, p.sel = data selecionada (todo registro vai para ela).
 // pick devolve o tamanho da fila quando registra algo; leaf: tela que volta a abrir depois do registro.
 const SCREENS = {
-  water: { icon: 'icons/water.png', head: (p) => { const w = loadDay(p.sel)?.water; return w ? `${w.ml} / ${w.goal_ml} ml` : '' },
+  water: { icon: 'icons/water.png', head: (p) => { const d = loadDay(p.sel); const w = d?.water; return w ? waterText(w.ml, w.goal_ml, d.units?.water, t, ' / ') : '' },
     rows: (D, C, p) => C.containers.flatMap((c) => [1, -1].map((ch) => (
       { text: `${ch > 0 ? '+' : '−'} ${c.name} ${c.volume}${c.unit}`, pick: () => addWater(c, ch, p.sel) }))) },
   meds: { icon: 'icons/medkit-outline.png', rows: (D, C, p) => [
@@ -36,10 +51,11 @@ const SCREENS = {
     ...C.medications.map((m) => ({ text: `${m.name} ${dose(m)}`.trim(),
       pick: () => push('meds', { medication_id: m.id, status: 'prn_taken', dose_amount: m.dose_amount, dose_unit: m.dose_unit }, p.sel) }))
   ] },
-  // Sem teclado no relógio: parte do último peso e ajusta por toque (0,1 e 1 kg).
+  // Sem teclado no relógio: parte do último peso e ajusta por toque (0,1 e 1 na unidade exibida, kg ou lb).
   weight: { icon: 'icons/medkit-outline.png', head: (p) => {
-    const w = lastWeight(p)
-    return w == null ? t('weight.none') : `${num(w, t)} kg`
+    const d = loadDay(p.sel)
+    const w = lastWeight(p, d)
+    return w == null ? t('weight.none') : weightShown(w, d?.units?.weight, t)
   }, rows: (D, C, p) => {
     const set = (delta) => () => replace({ url: 'page/list', params: JSON.stringify({ key: 'weight', draft: weightNext(p, delta) }) })
     return [
@@ -48,8 +64,9 @@ const SCREENS = {
       { text: `+ ${num(0.1, t)}`, pick: set(0.1) },
       { text: '+ 1', pick: set(1) },
       { text: t('weight.save'), pick: () => {
-        const w = lastWeight(p)
-        return w == null ? undefined : addWeight(w, p.sel)
+        const d = loadDay(p.sel)
+        const w = lastWeight(p, d)
+        return w == null ? undefined : addWeight(weightToSave(d, w), p.sel)
       } }
     ]
   } },

@@ -26,6 +26,21 @@ for (const [entry, params] of SCREENS) {
   }
 }
 
+// utils/units.js empacotado com as telas: dia em lb/oz desenha conteúdo e mostra as unidades convertidas.
+// getText devolve a chave neste runtime: o decimal e a unidade aparecem como chaves.
+const D = (x) => { const [a, b] = x.split(/ ?\/ ?/); const sep = x.includes(' / ') ? ' / ' : '/'; return `${a}fmt.decimal7${sep}${b}fmt.decimal6 unit.oz` }
+const imperial = () => ({ catalog: readFileSync(new URL('./fixtures/catalog.json', import.meta.url), 'utf8'), days: JSON.stringify({ [today()]: { ...fixture(), date: today(), units: { weight: 'lb', water: 'oz' },
+  weight: { value: 70, date: today(), last: 70 }, water: { ml: 1500, goal_ml: 2000 } } }) })
+for (const [entry, params, want] of [['page/index', undefined, D('50/67')], ['page/list', JSON.stringify({ key: 'water' }), D('50 / 67')],
+  ['page/list', JSON.stringify({ key: 'weight' }), '154fmt.decimal3 unit.lb'], ['secondary-widget/index', undefined, D('50/67')]]) {
+  test(`${entry} ${params || ''} com unidades lb/oz roda no runtime estrito e mostra ${want}`, () => {
+    const r = run(`${entry}.js`, { storage: imperial(), params })
+    assert.equal(explain(`${entry}.js`, r), '')
+    assert.ok(r.shown.some((w) => w.props.text === want), r.shown.map((w) => w.props.text).filter(Boolean).join(' | '))
+    r.destroy()
+  })
+}
+
 test('widget: fundo, título e botão "Abrir app" continuam depois de build → onResume → onPause → onResume', () => {
   const r = run('secondary-widget/index.js', { storage: withDay() })
   assert.equal(explain('secondary-widget/index.js', r), '')

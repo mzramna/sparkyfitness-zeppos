@@ -66,9 +66,9 @@ export function addWater(container, change, date = selectedDate()) {
   return push('water', { container_id: container.id, change }, date)
 }
 
-// Peso do dia no cache na hora; o valor sai arredondado como o servidor guarda.
+// Peso do dia no cache na hora; 0,01 kg para que 0,1 lb vá e volte sem deslizar (utils/units.js).
 export function addWeight(kg, date = selectedDate()) {
-  const value = Math.round(Number(kg) * 10) / 10
+  const value = Math.round(Number(kg) * 100) / 100
   const day = loadDay(date)
   if (day) {
     day.weight = { value, date, last: value }

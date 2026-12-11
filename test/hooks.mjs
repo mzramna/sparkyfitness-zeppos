@@ -35,7 +35,7 @@ const FAKE = {
   // Chaves fmt.* (moldes e separador decimal) vêm do pt-BR.po real; o resto devolve a chave, para os testes lerem `dash.sync` etc.
   '@zos/i18n': `import { readFileSync } from 'node:fs'
     const FMT = {}
-    for (const m of readFileSync(${JSON.stringify(fileURLToPath(new URL('../page/i18n/pt-BR.po', import.meta.url)))}, 'utf8').matchAll(/^msgid "(fmt\\.[^"]*)"\\nmsgstr "(.*)"$/gm)) FMT[m[1]] = m[2]
+    for (const m of readFileSync(${JSON.stringify(fileURLToPath(new URL('../page/i18n/pt-BR.po', import.meta.url)))}, 'utf8').matchAll(/^msgid "((?:fmt|unit)\\.[^"]*)"\\nmsgstr "(.*)"$/gm)) FMT[m[1]] = m[2]
     export const getText = (k) => FMT[k] ?? k`,
   'i18n': gettextFake('setting'),
   'i18n-legacy': gettextFake('legacy/setting'),

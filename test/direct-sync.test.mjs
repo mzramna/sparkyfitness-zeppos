@@ -539,3 +539,15 @@ test('oral: falha no GET de conferência para o sync sem POST', async () => {
   assert.match(res.error, /HTTP 500/)
   assert.equal(calls.filter((c) => c.method === 'POST').length, 0)
 })
+
+test('units: o Wi-Fi devolve as mesmas unidades do celular para a mesma preferência', async () => {
+  for (const [prefs, units] of [[{ default_weight_unit: 'lbs', water_display_unit: 'oz' }, { weight: 'lb', water: 'oz' }],
+    [{ default_weight_unit: 'st_lbs', water_display_unit: 'liter' }, { weight: 'lb', water: 'ml' }], [null, { weight: 'kg', water: 'ml' }]]) {
+    reset()
+    const { saveConfig, directSync } = await load('utils/direct-sync.js')
+    saveConfig({ server: 'https://sparky.test', apiKey: 'k' })
+    globalThis.fetch = async ({ url, method }) => (url.includes('/api/user-preferences') && prefs
+      ? { status: 200, body: JSON.stringify(prefs) } : { status: 200, body: method === 'GET' ? '[]' : '{}' })
+    assert.deepEqual((await directSync([])).day.units, units)
+  }
+})

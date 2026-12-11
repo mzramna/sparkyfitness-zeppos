@@ -1180,3 +1180,82 @@ test('sync: relógio sem fetch: wifi-first age como celular primeiro; wifi-only 
     assert.equal(queue(r.Z).length, 2)
   } finally { globalThis.fetch = keep }
 })
+
+const IMPERIAL = { weight: 'lb', water: 'oz' }
+
+test('units: dashboard e lista de água mostram oz; peso do cartão em lb; sem units segue ml/kg', async () => {
+  const D = { ...fixture(), water: { ml: 1500, goal_ml: 2000 }, weight: { value: 70, date: TODAY, last: 70 }, units: IMPERIAL }
+  let { Z } = await open('page/index.js', { days: [D] })
+  assert.ok(texts(Z).includes('50,7/67,6 oz'), texts(Z).join('|'))
+  assert.ok(texts(Z).includes('dash.weight: 154,3 lb'))
+  ;({ Z } = await open('page/list.js', { days: [D], params: { key: 'water' } }))
+  assert.ok(texts(Z).includes('50,7 / 67,6 oz'))
+  const plain = { ...D, units: undefined }
+  ;({ Z } = await open('page/index.js', { days: [plain] }))
+  assert.ok(texts(Z).includes('1500/2000 ml') && texts(Z).includes('dash.weight: 70 kg'))
+})
+
+test('units: o + do dashboard atualiza o total em oz', async () => {
+  const { Z } = await open('page/index.js', { days: [{ ...fixture(), water: { ml: 1500, goal_ml: 2000 }, units: IMPERIAL }] })
+  tap(Z, '+')
+  assert.ok(texts(Z).includes('59,2/67,6 oz'), texts(Z).join('|')) // 1750 ml = 59,2 oz
+})
+
+test('units: nenhum " ml"/" kg" fixo nas telas (a unidade vem do .po)', async () => {
+  const { readFileSync } = await import('node:fs')
+  for (const f of ['page/index.js', 'page/list.js', 'secondary-widget/index.js', 'legacy/page/index.js', 'legacy/page/list.js']) {
+    assert.ok(!/ (ml|kg)[`'"]/.test(readFileSync(f, 'utf8')), f)
+  }
+})
+
+// Editor de peso em lb: o draft fica em lb, o servidor continua recebendo kg.
+const weightDay = (kg, units = IMPERIAL) => ({ ...fixture(), weight: { value: kg, date: TODAY, last: kg }, units })
+const savedKg = async (days, params, steps = []) => {
+  const { Z, page } = await open('page/list.js', { days, params: { key: 'weight', ...params } })
+  const head = () => Z.widgets.filter((w) => w.props.text && /(kg|lb)$/.test(w.props.text)).map((w) => w.props.text)
+  for (const s of steps) { tap(Z, s); relaunch(Z, page) }
+  tap(Z, 'weight.save')
+  return { kg: queue(Z).at(-1)?.data.weight_kg, head: head(), Z }
+}
+
+test('units: peso em lb, salvar sem ajuste ou com ajuste desfeito grava o kg guardado (70, não 69,99)', async () => {
+  assert.equal((await savedKg([weightDay(70)], {}, [])).kg, 70)
+  assert.equal((await savedKg([weightDay(70)], {}, ['+ 0,1', '− 0,1'])).kg, 70)
+  assert.deepEqual((await savedKg([weightDay(70)], {})).head, ['154,3 lb'])
+})
+
+test('units: peso em lb, +0,1 mostra 154,4 lb, salva 70.03 e o cache volta 154,4 lb', async () => {
+  const r = await savedKg([weightDay(70)], {}, ['+ 0,1'])
+  assert.equal(r.kg, 70.03)
+  const { Z } = await open('page/list.js', { days: [{ ...weightDay(70), weight: { value: 70.03, date: TODAY, last: 70.03 } }], params: { key: 'weight' } })
+  assert.ok(texts(Z).includes('154,4 lb'), texts(Z).join('|'))
+})
+
+test('units: passo + 1 soma 1 lb; sem peso o primeiro ajuste parte de 154,3 lb; salvar sem ajuste bloqueado', async () => {
+  const r = await savedKg([weightDay(70)], {}, ['+ 1'])
+  assert.equal(r.kg, 70.44) // 155,3 lb
+  const sem = await open('page/list.js', { days: [{ ...weightDay(70), weight: null }], params: { key: 'weight' } })
+  tap(sem.Z, '+ 0,1')
+  assert.equal(JSON.parse(replaces(sem.Z).at(-1).params).draft, 154.4)
+  const before = queue(sem.Z).length
+  tap(sem.Z, 'weight.save')
+  assert.equal(queue(sem.Z).length, before)
+})
+
+test('units: peso em kg inalterado (draft 68,4 vira 68.4; peso guardado sem ajuste segue igual)', async () => {
+  const kgDay = weightDay(70.25, { weight: 'kg', water: 'ml' })
+  assert.equal((await savedKg([kgDay], { draft: 68.4 })).kg, 68.4)
+  assert.equal((await savedKg([kgDay], {})).kg, 70.25)
+})
+
+test('units: tela de peso lê o cache de dias no máximo 2 vezes por build (build + cabeçalho), com e sem draft', async () => {
+  for (const params of [{}, { draft: 154.4 }]) {
+    const { Z, page } = await open('page/list.js', { days: [weightDay(70)], params: { key: 'weight', ...params } })
+    const get = Z.storage.getItem
+    let n = 0
+    Z.storage.getItem = (k, d) => { if (k === 'days') n++; return get(k, d) }
+    Z.widgets.length = 0
+    page.build()
+    assert.ok(n <= 2, `leituras de days: ${n}`)
+  }
+})

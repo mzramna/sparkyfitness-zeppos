@@ -1,5 +1,6 @@
 // Cliente da API SparkyFitness — legado Zepp OS 1.0
 import { dueDoses, dayStr } from './doses'
+import { normUnits } from '../utils/units'
 
 const SOURCE = 'zepp'
 const FLOW_LEVELS = ['none', 'spotting', 'light', 'medium', 'heavy'] // enum do servidor (cycleSchemas.ts)
@@ -67,7 +68,7 @@ export async function fetchAlarms(now = new Date()) {
 export async function fetchToday(now = new Date()) {
   const date = dayStr(now)
   const next = dayStr(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1))
-  const [summary, containers, meds, entries, cycle, fast, prefs, symptoms, favs, foods, mealTypes, weight] = await Promise.all([
+  const [summary, containers, meds, entries, cycle, fast, prefs, symptoms, favs, foods, mealTypes, weight, userPrefs] = await Promise.all([
     call('GET', `/api/daily-summary?date=${date}`),
     call('GET', '/api/water-containers'),
     opt(call('GET', '/api/v2/medications?activeOnly=true'), []),
@@ -79,7 +80,8 @@ export async function fetchToday(now = new Date()) {
     opt(call('GET', '/api/favorites'), {}),
     opt(call('GET', '/api/foods'), {}),
     opt(call('GET', '/api/meal-types'), []),
-    opt(call('GET', `/api/measurements/check-in/latest-on-or-before-date?date=${date}`), null)
+    opt(call('GET', `/api/measurements/check-in/latest-on-or-before-date?date=${date}`), null),
+    opt(call('GET', '/api/user-preferences'), null)
   ])
   const goals = summary.goals || {}
   const cb = summary.calorieBalance || {}
@@ -104,6 +106,7 @@ export async function fetchToday(now = new Date()) {
       fiber: { value: macro(fe, 'dietary_fiber'), goal: Math.round(Number(goals.dietary_fiber) || 0) }
     },
     water: { ml: Math.round(Number(summary.waterIntake) || 0), goal_ml: Math.round(Number(goals.water_goal_ml) || 0) },
+    units: normUnits(userPrefs),
     containers: containers.map(({ id, name, volume, unit, volume_ml, is_primary }) => ({
       id,
       name,

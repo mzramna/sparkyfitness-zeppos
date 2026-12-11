@@ -11,6 +11,7 @@ import { collectHealth } from '../utils/sensors'
 import { scheduleReminders } from '../utils/reminders'
 import { doseText, dayLabel } from '../utils/time'
 import { fmt, num, errText } from '../utils/i18n'
+import { waterText, weightText } from '../utils/units'
 
 const MACROS = ['protein', 'carbs', 'fat', 'fiber']
 
@@ -77,14 +78,14 @@ Page(BasePage({
 
       c.createWidget(hmUI.widget.IMG, { x: 50, y: 569, src: 'icons/water.png' })
       text({ x: 96, y: 576, w: 84, h: 30, text: t('dash.water'), align_h: hmUI.align.LEFT })
-      this.waterTxt = text({ x: 180, y: 576, w: 240, h: 30, text: `${water.ml}/${water.goal_ml} ml`, color: theme.water })
+      this.waterTxt = text({ x: 180, y: 576, w: 240, h: 30, text: waterText(water.ml, water.goal_ml, T.units?.water, t), color: theme.water })
       this.waterBar = bar(616, water.ml / (water.goal_ml || 1), theme.water, { x: 70, w: 340 })
       const containers = cat.containers || []
       const prim = containers.find((k) => k.is_primary) || containers[0]
       const add = (ch) => () => {
         const n = addWater(prim, ch, sel)
         const w = loadDay(sel).water
-        this.waterTxt.setProperty(hmUI.prop.TEXT, `${w.ml}/${w.goal_ml} ml`)
+        this.waterTxt.setProperty(hmUI.prop.TEXT, waterText(w.ml, w.goal_ml, T.units?.water, t))
         this.waterBar.setProperty(hmUI.prop.W, Math.round(340 * Math.min(w.ml / (w.goal_ml || 1), 1)))
         this.syncBtn.setProperty(hmUI.prop.TEXT, syncLabel(n))
       }
@@ -112,7 +113,7 @@ Page(BasePage({
       // Ícones e cores como no app Android (Icon.tsx); ciclo usa folha, não gota, como no app.
       const cards = [
         [`${t('dash.meds')}: ${next ? doseText(next.scheduled_for, next.label) : t('dash.noDoses')}`, 'icons/medkit-outline.png', go('meds')],
-        [`${t('dash.weight')}: ${T.weight && T.weight.value != null ? `${num(T.weight.value, t)} kg` : '-'}`, 'icons/medkit-outline.png', go('weight')],
+        [`${t('dash.weight')}: ${T.weight && T.weight.value != null ? weightText(T.weight.value, T.units?.weight, t) : '-'}`, 'icons/medkit-outline.png', go('weight')],
         [`${t('dash.cycle')}: ${T.cycle ? `${T.cycle.phase} ${T.cycle.cycleDay}` : '-'}`, 'icons/leaf-outline.png', go('cycle')],
         // Somente leitura: a glicemia é medida pelo CGM, não digitada no relógio.
         ...(T.glucose ? [[`${t('dash.glucose')}: ${num(T.glucose.value, t)} ${T.glucose.unit}`, 'icons/water.png', () => {}]] : []),

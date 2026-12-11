@@ -257,3 +257,8 @@ test('doseText (moderno e legacy) com literais', async () => {
     assert.equal(doseText('2026-10-24T09:00:00', null), '09:00')
   }
 })
+
+test('units: widget mostra a água em oz quando o dia pede', async () => {
+  const { Z } = await open({ ...fixture(), water: { ml: 1500, goal_ml: 2000 }, units: { weight: 'lb', water: 'oz' } })
+  assert.ok(texts(Z).includes('50,7/67,6 oz'), texts(Z).join('|'))
+})
