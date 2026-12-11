@@ -1,6 +1,6 @@
 # Plano — i18n completo (relógio, widget, notificação, celular e legacy)
 
-**Status: plano**
+**Status: implementado (passos 1-9); passo 10 (conversão de unidades) movido para `feat/unit-conversion`, plano próprio depois do merge desta branch. Validação no relógio/celular pendente.**
 **Branch:** `feat/i18n-complete` (a partir da `main` em `ad7c583`)
 **Origem:** pedido do usuário: "o app como um todo deve usar o i18n para poder suportar multiplos idiomas".
 
@@ -123,7 +123,9 @@ Relógio: idioma do relógio (`getText`/`gettext`); idioma sem `.po` cai no `def
 idioma que o app Zepp entregar às configurações (NÃO VERIFICADO se é o do app Zepp ou o do sistema do celular;
 anotar no `CONTRACT.md` após a validação). Sem seletor e sem `config.language`.
 
-## Conversão de unidades (passo 10)
+## Conversão de unidades (passo 10) — NÃO implementada aqui
+
+> Decisão do dono: vira `feat/unit-conversion` (este trecho será o ponto de partida de `docs/plans/unit-conversion.md`). Esta branch só deixa prontos os pontos de formatação (`num`/`fmt.decimal`).
 
 **Por que um passo isolado no fim:** não depende do i18n além de `fmt.decimal`, mexe no contrato (`Day`), no
 `app-side`, no `direct-sync` e na entrada do peso; isolado, não bloqueia o i18n e pode sair em PR próprio
@@ -175,6 +177,13 @@ o servidor aceita 2 casas em `weight` (o check-in hoje recebe 1).
 - [ ] Erro de sync sem internet e sem configuração: toast traduzido (`err.offline`, `err.noConfig`).
 - [ ] Unidades: com a preferência do servidor em lb/oz, peso e água no relógio (dashboard, lista, widget, legacy) em lb/oz; salvar um peso em lb e conferir no servidor o mesmo valor em kg; voltar para kg/ml.
 - [ ] Textos mais longos (en-US e extras) não saem do círculo nas telas de 480 e nos alvos menores.
+
+## Como ficou (implementação)
+
+- Legacy: **plano B** do passo 6 (o plano B era condicionado a validação no relógio, que não existe aqui; `gettext` em 1.0 não foi verificado para o nosso build). `scripts/legacy-i18n.js` gera `legacy/lib/strings.js` dos `page/i18n/*.po` (só prefixos usados pelo legacy); `legacy/lib/i18n.js` escolhe o idioma por `hmSetting.getLanguage()` (número, tabela oficial verificada na doc: 2 = en-US, 20 = pt-BR) e cai em pt-BR. Isto também corrige o provável bug do idioma sempre pt-BR (comparava número com 'pt-BR'). O build 1.0 regera o arquivo; teste garante que o commitado é igual ao gerado. Textos do celular do legacy: `legacy/setting/i18n/*.po` com `gettext` de `'i18n'` (como no exemplo oficial 1.0; NÃO VERIFICADO no nosso build).
+- `legacy/setting` perdeu a frase "Veja docs/health-connect.md" (caminho de repositório na UI, como já no modern).
+- `oral.count` virou `fmt.oralCount`/`fmt.oralLast`; `dash.sent` virou `fmt.sent`. O histórico do cuidado bucal na main já não mostra data crua.
+- Não feito: `scripts/i18n-check.mjs` separado (o `--verify` confere idiomas/previews/`.po` do celular e os testes cobrem chaves, placeholders e texto fixo) e o teste de largura do texto traduzido (heurística; fica para o review/relógio).
 
 ## Fora deste plano
 

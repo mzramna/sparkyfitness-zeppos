@@ -1,0 +1,62 @@
+msgid "set.badge"
+msgstr "Zepp OS Companion"
+
+msgid "set.subtitle"
+msgstr "Sincronize água, medicamentos, ciclo menstrual, hábitos e telemetria de saúde com o SparkyFitness."
+
+msgid "set.serverTitle"
+msgstr "Servidor & Autenticação"
+
+msgid "set.serverSub"
+msgstr "Endereço e credenciais de acesso da sua instância."
+
+msgid "set.serverUrl"
+msgstr "URL do servidor"
+
+msgid "set.serverHint"
+msgstr "Ex: https://meu-sparky.local:8000 (com http:// ou https://)"
+
+msgid "set.apiKey"
+msgstr "API key"
+
+msgid "set.apiKeyPlaceholder"
+msgstr "Gerada em Settings > API Keys"
+
+msgid "set.apiKeyHint"
+msgstr "Chave pessoal de autenticação gerada nas configurações do app web"
+
+msgid "set.sensorTitle"
+msgstr "Dados medidos pelo relógio (passos, calorias, distância, FC, sono)"
+
+msgid "set.sensorMode"
+msgstr "Modo de Sincronização"
+
+msgid "set.modeHc"
+msgstr "Via Health Connect"
+
+msgid "set.modeDirect"
+msgstr "Direto pela API"
+
+msgid "set.noticeDirect"
+msgstr "⚠️ Atenção: Modo Direto Ativo"
+
+msgid "set.noticeHc"
+msgstr "ℹ️ Modo Recomendado: Health Connect"
+
+msgid "set.tipsTitle"
+msgstr "Dicas de Sincronização"
+
+msgid "set.tip1"
+msgstr "• Água, remédios e jejum são sincronizados em segundo plano ou manualmente no relógio."
+
+msgid "set.tip2"
+msgstr "• Os registros ficam salvos localmente no relógio mesmo quando desconectado do celular."
+
+msgid "set.footer"
+msgstr "SparkyFitness Zepp OS • Configurações Móveis"
+
+msgid "set.helpDirect"
+msgstr "Envia a cada Sincronizar: passos, calorias ativas, distância, FC e FC de repouso. Não ative também essas métricas no Health Connect do app SparkyFitness, ou os dados aparecem em dobro."
+
+msgid "set.helpHc"
+msgstr "1) App Zepp: permitir passos, FC, sono e calorias no Health Connect. 2) Health Connect: pôr o Zepp à frente nas prioridades. 3) SparkyFitness Android: ativar essas métricas em Sync."

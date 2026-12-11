@@ -3,7 +3,9 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createRequire } from 'node:module'
 import { literals } from './literals.mjs'
+import { load } from './helpers.mjs'
 import { fmt, num, errText } from '../utils/i18n.js'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
@@ -66,15 +68,15 @@ const firstArgs = (src) => {
   return out
 }
 
-const { used, unresolved } = (() => {
+const scan = (files) => {
   const used = new Set()
   const unresolved = []
-  for (const f of jsFiles('.')) {
+  for (const f of files) {
     // Códigos de erro `err.*` viajam como literal (app-side/direct-sync) e viram t(error) em utils/i18n.js.
     for (const m of read(f).matchAll(/'(err\.\w+)'/g)) used.add(m[1])
     for (const arg of firstArgs(read(f))) {
       const lits = [...arg.matchAll(/(['"`])((?:(?!\1).)*)\1/g)].map((x) => x[2])
-      if (!lits.length) { if (f !== 'utils/i18n.js') unresolved.push(`${f}: chave não literal em ${arg}`); continue }
+      if (!lits.length) { if (!/(utils|lib)\/i18n\.js$/.test(f)) unresolved.push(`${f}: chave não literal em ${arg}`); continue }
       for (const lit of lits) {
         if (!lit.includes('${')) { used.add(lit); continue }
         if (!(lit in DYNAMIC)) { unresolved.push(`${f}: chave dinâmica sem lista conhecida: ${lit}`); continue }
@@ -83,7 +85,12 @@ const { used, unresolved } = (() => {
     }
   }
   return { used, unresolved }
-})()
+}
+// legacy/ entra no scanner (tem as mesmas chaves do relógio); legacy/shared é biblioteca da plataforma; strings.js é gerado.
+const LEGACY_DIRS = ['legacy/page', 'legacy/utils', 'legacy/app-side', 'legacy/lib']
+const legacyFiles = LEGACY_DIRS.flatMap(jsFilesAll).filter((f) => !f.endsWith('strings.js'))
+const { used, unresolved } = scan([...jsFiles('.'), ...legacyFiles])
+const legacyUsed = scan(legacyFiles).used
 
 const po = (l) => {
   const src = read(`page/i18n/${l}.po`)
@@ -167,7 +174,7 @@ const ALLOW = {
   'HTTP ': 'mensagem técnica do servidor (HTTP 500 - ...) repassada como veio'
 }
 // Pastas ainda fora da varredura: esvaziadas pelos passos seguintes do plano (configurações do celular e legacy).
-const PENDING_DIRS = ['legacy/page', 'legacy/utils', 'legacy/app-side', 'legacy/setting', 'legacy/lib']
+const PENDING_DIRS = []
 const SCAN_DIRS = ['page', 'secondary-widget', 'app-service', 'app-side', 'utils', 'setting', 'legacy/page', 'legacy/utils', 'legacy/app-side', 'legacy/setting', 'legacy/lib']
   .filter((d) => !PENDING_DIRS.includes(d))
 const visibleText = (l) => /[A-Za-zÀ-ÿ]{3,}/.test(l.text) && (/\s/.test(l.text) || /[À-ÿ]/.test(l.text)) && !/^[a-z]+\.[\w.]+$/.test(l.text)
@@ -175,7 +182,7 @@ const visibleText = (l) => /[A-Za-zÀ-ÿ]{3,}/.test(l.text) && (/\s/.test(l.text
 test('sem texto visível fora do i18n (page, widget, serviço, app-side, utils, setting, legacy)', () => {
   const hits = []
   for (const d of SCAN_DIRS) {
-    for (const f of [...jsFilesAll(d), ...(d === 'page' ? ['app.js'] : [])]) {
+    for (const f of [...jsFilesAll(d), ...(d === 'page' ? ['app.js'] : [])].filter((x) => x !== 'legacy/lib/strings.js')) { // strings.js: gerado dos .po, conferido por teste próprio
       for (const l of literals(read(f))) if (visibleText(l) && !(l.text in ALLOW)) hits.push(`${f}:${l.line} ${JSON.stringify(l.text)}`)
     }
   }
@@ -188,25 +195,69 @@ test('o detector de texto fixo pega português acentuado e frases, e ignora chav
   assert.deepEqual(hits, ['sem rede', 'valor ', ' enviado', 'ação']) // 'Cancelar' (palavra solta sem acento) não é detectável: limite conhecido
 })
 
-// ---- configurações do celular: gettext('set.*') contra setting/i18n/*.po ----
-const SET_LANGS = readdirSync(join(ROOT, 'setting/i18n')).filter((f) => f.endsWith('.po')).map((f) => f.slice(0, -3)).sort()
+// ---- configurações do celular: gettext('set.*') contra <dir>/i18n/*.po (modern e legacy) ----
+const setLangs = (dir) => readdirSync(join(ROOT, dir, 'i18n')).filter((f) => f.endsWith('.po')).map((f) => f.slice(0, -3)).sort()
 const setKeys = (dir) => new Set(jsFilesAll(dir).flatMap((f) => [...read(f).matchAll(/gettext\('([^']+)'\)/g)].map((m) => m[1])))
-const setPo = (l) => [...read(`setting/i18n/${l}.po`).matchAll(/^msgid "(.*)"\nmsgstr "(.*)"$/gm)].map((m) => ({ id: m[1], str: m[2] }))
+const setPo = (dir, l) => [...read(`${dir}/i18n/${l}.po`).matchAll(/^msgid "(.*)"\nmsgstr "(.*)"$/gm)].map((m) => ({ id: m[1], str: m[2] }))
 
-test('setting/i18n tem os mesmos idiomas de page/i18n', () => {
-  assert.deepEqual(SET_LANGS, LANGS)
+for (const dir of ['setting', 'legacy/setting']) {
+  test(`${dir}/i18n tem os mesmos idiomas de page/i18n`, () => assert.deepEqual(setLangs(dir), LANGS))
+
+  for (const l of setLangs(dir)) {
+    test(`${dir} ${l}: toda chave gettext(...) existe, nenhuma sobra e há tradução`, () => {
+      const used = setKeys(dir), have = setPo(dir, l)
+      const ids = have.map((e) => e.id)
+      assert.equal(new Set(ids).size, ids.length, 'msgid duplicado')
+      assert.deepEqual([...used].filter((k) => !ids.includes(k)).sort(), [], 'chave usada sem tradução')
+      assert.deepEqual(ids.filter((k) => !used.has(k)).sort(), [], 'chave sobrando')
+      assert.deepEqual(have.filter((e) => !e.str.trim()).map((e) => e.id), [], 'msgstr vazio')
+      const ph = (x) => [...x.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(',')
+      const base = Object.fromEntries(setPo(dir, DEFAULT).map((e) => [e.id, ph(e.str)]))
+      assert.deepEqual(have.filter((e) => ph(e.str) !== base[e.id]).map((e) => e.id), [], 'placeholders diferentes do pt-BR')
+    })
+  }
+}
+
+// ---- legacy (API 1.0): textos gerados dos mesmos .po do relógio ----
+const require = createRequire(import.meta.url)
+const { gen, CODES } = require('../scripts/legacy-i18n.js')
+
+test('legacy/lib/strings.js é o gerado de page/i18n (rode: node scripts/legacy-i18n.js --write)', () => {
+  assert.equal(read('legacy/lib/strings.js'), gen())
 })
 
-for (const l of SET_LANGS) {
-  test(`setting ${l}: toda chave gettext(...) existe, nenhuma sobra e há tradução`, () => {
-    const used = setKeys('setting'), have = setPo(l)
-    const ids = have.map((e) => e.id)
-    assert.equal(new Set(ids).size, ids.length, 'msgid duplicado')
-    assert.deepEqual([...used].filter((k) => !ids.includes(k)).sort(), [], 'chave usada sem tradução')
-    assert.deepEqual(ids.filter((k) => !used.has(k)).sort(), [], 'chave sobrando')
-    assert.deepEqual(have.filter((e) => !e.str.trim()).map((e) => e.id), [], 'msgstr vazio')
-    const ph = (x) => [...x.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(',')
-    const base = Object.fromEntries(setPo(DEFAULT).map((e) => [e.id, ph(e.str)]))
-    assert.deepEqual(have.filter((e) => ph(e.str) !== base[e.id]).map((e) => e.id), [], 'placeholders diferentes do pt-BR')
-  })
-}
+test('legacy/utils/i18n.js é cópia de utils/i18n.js', () => {
+  assert.equal(read('legacy/utils/i18n.js'), read('utils/i18n.js'))
+})
+
+test('legacy: toda chave que o legacy usa existe nos textos gerados de todo idioma', async () => {
+  const { STRINGS } = await load('legacy/lib/strings.js')
+  assert.deepEqual(Object.keys(STRINGS).sort(), LANGS)
+  for (const l of LANGS) {
+    const missing = [...legacyUsed].filter((k) => !(k in STRINGS[l])).sort()
+    assert.deepEqual(missing, [], `legacy sem texto ${l}: ${missing.join(', ')}`)
+  }
+})
+
+test('legacy: CODES segue a tabela oficial (2 = en-US, 20 = pt-BR) e t() usa hmSetting.getLanguage() numérico', async () => {
+  assert.equal(CODES[2], 'en-US'); assert.equal(CODES[20], 'pt-BR'); assert.equal(CODES.length, 34)
+  const { t } = await load('legacy/lib/i18n.js')
+  const prev = globalThis.hmSetting
+  try {
+    globalThis.hmSetting = { getLanguage: () => 2 }
+    assert.equal(t('dash.sync'), 'Sync')
+    globalThis.hmSetting = { getLanguage: () => 20 }
+    assert.equal(t('dash.sync'), 'Sincronizar')
+    globalThis.hmSetting = { getLanguage: () => 3 } // es-ES sem .po: cai no pt-BR
+    assert.equal(t('dash.sync'), 'Sincronizar')
+    globalThis.hmSetting = undefined // sem hmSetting: pt-BR
+    assert.equal(t('dash.sync'), 'Sincronizar')
+    assert.equal(t('chave.inexistente'), 'chave.inexistente')
+  } finally { globalThis.hmSetting = prev }
+})
+
+test('app.json (modern e legacy) declaram os mesmos idiomas de page/i18n', () => {
+  for (const f of ['app.json', 'legacy/app.json']) {
+    assert.deepEqual(Object.keys(JSON.parse(read(f)).i18n).sort(), LANGS, f)
+  }
+})

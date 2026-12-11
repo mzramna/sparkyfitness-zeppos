@@ -150,6 +150,8 @@ function stage(level, args) {
       return { dir: null, report: { level, tree: "legacy", skipped: "no legacy tree" } };
     }
     copyTree(legacyDir, dir, null);
+    // Textos do legacy vêm de page/i18n (uma fonte só); o commit tem a cópia, o build sempre regera.
+    fs.writeFileSync(path.join(dir, "lib", "strings.js"), require("./legacy-i18n.js").gen());
     return { dir, report: { level, tree: "legacy" } };
   }
 
@@ -224,6 +226,11 @@ function verifyStage(dir) {
         problems.push(`${icon} is ${size.w}x${size.h}, Zepp OS needs at least ${MIN_APP_ICON}x${MIN_APP_ICON}`);
       }
     }
+  }
+  if (json.configVersion === "v2") {
+    // legacy (API 1.0): textos do relógio gerados dos .po e textos do celular por idioma.
+    need("lib/strings.js", "generated watch translations");
+    for (const l of Object.keys(json.i18n || {})) need(`setting/i18n/${l}.po`, `phone settings translations for ${l}`);
   }
   if (json.configVersion === "v3") {
     // Check pages and the widget for image assets

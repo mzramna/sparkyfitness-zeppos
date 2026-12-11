@@ -43,6 +43,19 @@ No app Zepp, em **Prioridade da sincronização**: *Celular primeiro* (padrão, 
 - Para usar só o Wi-Fi, sincronize uma vez pelo celular antes: o relógio precisa receber servidor e chave.
 - Na versão legacy (Zepp OS 1.0) a opção não existe: só celular.
 
+## Idiomas (i18n)
+Relógio e celular seguem o idioma do sistema; hoje há `pt-BR` e `en-US`. Nenhum texto de usuário fica no código (o teste `sem texto visível fora do i18n` falha se voltar). Decimal vem de `fmt.decimal` e a hora é sempre 24 h. Unidades continuam kg/ml (conversão kg/lb e ml/oz é outro plano).
+
+### Adicionar um idioma (sem mexer em código)
+1. Copie `page/i18n/en-US.po` para `page/i18n/<código>.po` (código da [tabela oficial](https://docs.zepp.com/docs/reference/related-resources/language-list/), ex.: `es-ES`) e traduza cada `msgstr`, mantendo os `{placeholders}`.
+2. Idem para `setting/i18n/` e `legacy/setting/i18n/` (textos do app do celular).
+3. Crie `preview_<código>.png` do widget em cada `assets/<alvo>/` (o `--verify` exige).
+4. Acrescente o código em `i18n` de `legacy/app.json` (o `app.json` do modern é gerado dos `.po`) e rode `node scripts/legacy-i18n.js --write` (textos do legacy, API 1.0).
+5. `npm test` (chaves, placeholders, textos fixos) e `node scripts/build.js --api all --verify`.
+6. Valide no relógio com o sistema naquele idioma.
+
+Legacy (API 1.0): os textos são gerados de `page/i18n/*.po` em `legacy/lib/strings.js` e o idioma vem de `hmSetting.getLanguage()` (número da tabela oficial). Não usa `gettext` porque não foi verificado que o build 1.0 empacota/lê `.po`.
+
 ## Pendências
 - `appId` em `app.json` é provisório: o appId definitivo (console Zepp) e a troca estão em [docs/publicacao-loja.md](docs/publicacao-loja.md).
 

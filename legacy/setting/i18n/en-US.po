@@ -1,0 +1,62 @@
+msgid "set.badge"
+msgstr "Zepp OS Companion"
+
+msgid "set.subtitle"
+msgstr "Sync water, medications, menstrual cycle, habits and health telemetry with SparkyFitness."
+
+msgid "set.serverTitle"
+msgstr "Server & Authentication"
+
+msgid "set.serverSub"
+msgstr "Address and access credentials of your instance."
+
+msgid "set.serverUrl"
+msgstr "Server URL"
+
+msgid "set.serverHint"
+msgstr "E.g. https://my-sparky.local:8000 (with http:// or https://)"
+
+msgid "set.apiKey"
+msgstr "API key"
+
+msgid "set.apiKeyPlaceholder"
+msgstr "Created in Settings > API Keys"
+
+msgid "set.apiKeyHint"
+msgstr "Personal authentication key created in the web app settings"
+
+msgid "set.sensorTitle"
+msgstr "Data measured by the watch (steps, calories, distance, heart rate, sleep)"
+
+msgid "set.sensorMode"
+msgstr "Sync Mode"
+
+msgid "set.modeHc"
+msgstr "Via Health Connect"
+
+msgid "set.modeDirect"
+msgstr "Direct through the API"
+
+msgid "set.noticeDirect"
+msgstr "⚠️ Warning: Direct Mode Active"
+
+msgid "set.noticeHc"
+msgstr "ℹ️ Recommended Mode: Health Connect"
+
+msgid "set.tipsTitle"
+msgstr "Sync tips"
+
+msgid "set.tip1"
+msgstr "• Water, medications and fasting are synced in the background or manually on the watch."
+
+msgid "set.tip2"
+msgstr "• Records are stored locally on the watch even when disconnected from the phone."
+
+msgid "set.footer"
+msgstr "SparkyFitness Zepp OS • Mobile Settings"
+
+msgid "set.helpDirect"
+msgstr "Sent on every Sync: steps, active calories, distance, heart rate and resting heart rate. Do not also enable these metrics in the SparkyFitness app Health Connect, or the data shows up twice."
+
+msgid "set.helpHc"
+msgstr "1) Zepp app: allow steps, heart rate, sleep and calories in Health Connect. 2) Health Connect: put Zepp first in the priorities. 3) SparkyFitness Android: enable these metrics in Sync."

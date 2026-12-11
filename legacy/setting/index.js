@@ -1,3 +1,5 @@
+import { gettext } from 'i18n'
+
 const THEME = {
   bg: '#0f172a',
   cardBg: '#1e293b',
@@ -189,39 +191,39 @@ AppSettingsPage({
     const mode = s.getItem('sensorMode') || 'health-connect'
     const isDirect = mode === 'direct'
     const help = isDirect
-      ? 'Envia a cada Sincronizar: passos, calorias ativas, distância, FC e FC de repouso. Não ative também essas métricas no Health Connect do app SparkyFitness, ou os dados aparecem em dobro.'
-      : '1) App Zepp: permitir passos, FC, sono e calorias no Health Connect. 2) Health Connect: pôr o Zepp à frente nas prioridades. 3) SparkyFitness Android: ativar essas métricas em Sync. Veja docs/health-connect.md.'
+      ? gettext('set.helpDirect')
+      : gettext('set.helpHc')
 
     return View({ style: styles.page }, [
       // 1. Header Hero Card
       View({ style: styles.headerCard }, [
         View({ style: styles.headerRow }, [
           Text({ style: styles.headerTitle, bold: true }, '⚡ SparkyFitness'),
-          Text({ style: styles.headerBadge }, 'Zepp OS Companion'),
+          Text({ style: styles.headerBadge }, gettext('set.badge')),
         ]),
-        Text({ style: styles.headerSubtitle }, 'Sincronize água, medicamentos, ciclo menstrual, hábitos e telemetria de saúde com o SparkyFitness.'),
+        Text({ style: styles.headerSubtitle }, gettext('set.subtitle')),
       ]),
 
       // 2. Server & Authentication Card
       View({ style: styles.card }, [
-        Text({ style: styles.cardTitle, bold: true }, 'Servidor & Autenticação'),
-        Text({ style: styles.cardSubtitle }, 'Endereço e credenciais de acesso da sua instância.'),
-        field('URL do servidor', 'server', 'https://sparky.example.com', 'Ex: https://meu-sparky.local:8000 (com http:// ou https://)'),
-        field('API key', 'apiKey', 'Gerada em Settings > API Keys', 'Chave pessoal de autenticação gerada nas configurações do app web', true),
+        Text({ style: styles.cardTitle, bold: true }, gettext('set.serverTitle')),
+        Text({ style: styles.cardSubtitle }, gettext('set.serverSub')),
+        field(gettext('set.serverUrl'), 'server', 'https://sparky.example.com', gettext('set.serverHint')),
+        field(gettext('set.apiKey'), 'apiKey', gettext('set.apiKeyPlaceholder'), gettext('set.apiKeyHint'), true),
       ]),
 
       // 3. Sensor Sync Section
       Section({
-        title: 'Dados medidos pelo relógio (passos, calorias, distância, FC, sono)',
+        title: gettext('set.sensorTitle'),
         style: styles.card,
       }, [
         View({ style: styles.fieldGroup }, [
           Select({
-            label: 'Modo de Sincronização',
+            label: gettext('set.sensorMode'),
             value: mode,
             options: [
-              { name: 'Via Health Connect', value: 'health-connect' },
-              { name: 'Direto pela API', value: 'direct' },
+              { name: gettext('set.modeHc'), value: 'health-connect' },
+              { name: gettext('set.modeDirect'), value: 'direct' },
             ],
             subStyle: styles.select,
             style: styles.select,
@@ -240,18 +242,18 @@ AppSettingsPage({
               color: isDirect ? THEME.accentAmber : THEME.accent,
             },
             bold: true,
-          }, isDirect ? '⚠️ Atenção: Modo Direto Ativo' : 'ℹ️ Modo Recomendado: Health Connect'),
+          }, isDirect ? gettext('set.noticeDirect') : gettext('set.noticeHc')),
           Text({ style: styles.noticeHelp, paragraph: true }, help),
         ]),
       ]),
 
       // 4. Quick Tips & Footer Card
       View({ style: styles.tipsCard }, [
-        Text({ style: styles.cardTitle, bold: true }, 'Dicas de Sincronização'),
-        Text({ style: styles.fieldHint }, '• Água, remédios e jejum são sincronizados em segundo plano ou manualmente no relógio.'),
-        Text({ style: styles.fieldHint }, '• Os registros ficam salvos localmente no relógio mesmo quando desconectado do celular.'),
+        Text({ style: styles.cardTitle, bold: true }, gettext('set.tipsTitle')),
+        Text({ style: styles.fieldHint }, gettext('set.tip1')),
+        Text({ style: styles.fieldHint }, gettext('set.tip2')),
         View({ style: styles.footer }, [
-          Text({ style: styles.footerText }, 'SparkyFitness Zepp OS • Configurações Móveis'),
+          Text({ style: styles.footerText }, gettext('set.footer')),
         ]),
       ]),
     ])
