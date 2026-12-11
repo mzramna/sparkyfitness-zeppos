@@ -11,7 +11,10 @@ mesmos `.po`), formatos (decimal, data, 12/24 h) e testes que impedem texto novo
 ## Estado
 - [x] Plano escrito (Opus).
 - [x] Decisões do usuário: só pt-BR/en-US (estrutura pronta), idioma do sistema, decimal por idioma + 24 h + conversão kg/lb e ml/oz (passo 10 isolado), cuidado bucal entra primeiro.
-- [ ] Passos 1–10 do plano (4 cancelado).
+- [x] Passos 1–9 do plano (4 cancelado), merge de `origin/main` (#44, #45) feito.
+- [ ] Passo 10 (conversão kg/lb e ml/oz): **fora desta branch**, vira plano `feat/unit-conversion` depois do merge (registrado em `docs/plans/README.md` e no plano). Pontos de formatação prontos: `utils/i18n.js` `num`/`fmt.decimal`.
+- Legacy: plano B (textos gerados dos `.po` em `legacy/lib/strings.js`, idioma por `hmSetting.getLanguage()` numérico); ver "Como ficou" no plano.
+- Não feito: `scripts/i18n-check.mjs` separado e teste de largura do texto traduzido (heurística).
 - [ ] Code review (Opus), CI verde, remover este handoff.
 
 ## Pendências e riscos
