@@ -280,3 +280,38 @@ test('legacy: units muda água (painel e lista) e peso do cartão para oz e lb',
   Z.page.build()
   assert.ok(texts().includes('1500 / 2000 ml'), texts().join('|'))
 })
+
+test('legacy: editor de peso em lb (anti-deslize, +0,1 grava 70.03, +1 soma 1 lb) e em kg', async () => {
+  const Z = reset()
+  legacyGlobals(Z)
+  const run = async (T, param, steps = []) => {
+    files.set('today.json', JSON.stringify(T))
+    files.delete('queue.json')
+    await load('legacy/page/list.js')
+    Z.calls.length = 0
+    Z.page.onInit(JSON.stringify({ key: 'weight', ...param }))
+    Z.widgets.length = 0
+    Z.page.build()
+    for (const s of steps) {
+      tap(Z, s)
+      const p = JSON.parse(Z.calls.filter((c) => c[0] === 'reloadPage').at(-1)[1].param)
+      Z.page.onInit(JSON.stringify(p))
+      Z.widgets.length = 0
+      Z.page.build()
+    }
+    const head = Z.widgets.map((w) => w.props.text).find((x) => /(kg|lb)$/.test(x || ''))
+    tap(Z, 'Salvar')
+    return { head, kg: JSON.parse(files.get('queue.json') || '[]').at(-1)?.data.weight_kg }
+  }
+  const lb = { ...fixture(), weight: { value: 70, date: '2026-10-24', last: 70 }, units: { weight: 'lb', water: 'oz' } }
+  assert.deepEqual(await run(lb, {}), { head: '154,3 lb', kg: 70 })
+  assert.equal((await run(lb, {}, ['+ 0,1', '− 0,1'])).kg, 70)
+  assert.deepEqual(await run(lb, {}, ['+ 0,1']), { head: '154,4 lb', kg: 70.03 })
+  assert.equal((await run(lb, {}, ['+ 1'])).kg, 70.44)
+  const kg = { ...lb, units: undefined, weight: { value: 70.25, date: '2026-10-24', last: 70.25 } }
+  assert.equal((await run(kg, { draft: 68.4 })).kg, 68.4)
+  assert.deepEqual(await run(kg, {}), { head: '70,3 kg', kg: 70.25 })
+  const none = { ...lb, weight: null }
+  assert.equal((await run(none, {})).kg, undefined) // sem peso e sem ajuste: salvar bloqueado
+  assert.equal((await run(none, {}, ['+ 0,1'])).kg, 70.03) // parte de 154,3 lb -> 154,4 lb
+})

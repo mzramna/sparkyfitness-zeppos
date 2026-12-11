@@ -14,10 +14,12 @@ export const normUnits = (prefs) => {
 
 export const toDisplayWeight = (kg, unit) => round1(unit === 'lb' ? kg / KG_PER_LB : kg)
 export const fromDisplayWeight = (v, unit) => (unit === 'lb' ? round2(v * KG_PER_LB) : v)
-export const weightText = (kg, unit, t) => {
+// `v` já está na unidade exibida (o editor de peso trabalha assim).
+export const weightShown = (v, unit, t) => {
   const u = unit === 'lb' ? 'lb' : 'kg'
-  return `${num(toDisplayWeight(kg, u), t)} ${t(`unit.${u}`)}`
+  return `${num(v, t)} ${t(`unit.${u}`)}`
 }
+export const weightText = (kg, unit, t) => weightShown(toDisplayWeight(kg, unit), unit, t)
 
 const toDisplayWater = (ml, unit) => (unit === 'oz' ? ml / ML_PER_FLOZ : ml)
 // `sep` separa total e meta: '/' no painel, ' / ' nas listas.

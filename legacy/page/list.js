@@ -4,7 +4,7 @@ import { loadToday, saveToday, push, addWater, addWeight } from '../utils/queue'
 import { markReminderDone } from '../utils/reminders'
 import { doseText } from '../utils/time'
 import { theme } from '../utils/theme'
-import { waterText } from '../utils/units'
+import { waterText, weightShown, toDisplayWeight, fromDisplayWeight } from '../utils/units'
 
 const go = (key, extra) => () =>
   hmApp.gotoPage({ url: 'page/list', param: JSON.stringify({ key, ...extra }) })
@@ -32,18 +32,32 @@ const markDone = (d) => {
 }
 
 const round1 = (n) => Math.round(n * 10) / 10
-// Último peso conhecido; null quando ainda não há check-in (não inventar um valor).
-const lastWeight = (p) => {
-  const draft = Number(p && p.params && p.params.draft)
-  if (Number.isFinite(draft) && draft > 0) return round1(draft)
+const weightUnit = () => {
+  const T = loadToday()
+  return T && T.units && T.units.weight
+}
+// Peso guardado (kg); null quando ainda não há check-in (não inventar um valor).
+const storedKg = () => {
   const T = loadToday()
   const w = T && T.weight
   const n = Number(w && (w.last != null ? w.last : w.value))
-  return Number.isFinite(n) && n > 0 ? round1(n) : null
+  return Number.isFinite(n) && n > 0 ? n : null
+}
+// O editor trabalha na unidade exibida (draft e passos); só ao salvar volta para kg.
+const lastWeight = (p) => {
+  const draft = Number(p && p.params && p.params.draft)
+  if (Number.isFinite(draft) && draft > 0) return round1(draft)
+  const kg = storedKg()
+  return kg == null ? null : toDisplayWeight(kg, weightUnit())
 }
 // Só ponto de partida ao ajustar; salvar sem ajuste continua bloqueado abaixo.
 const WEIGHT_SEED = 70
-const weightNext = (p, delta) => round1((lastWeight(p) ?? WEIGHT_SEED) + delta)
+const weightNext = (p, delta) => round1((lastWeight(p) ?? toDisplayWeight(WEIGHT_SEED, weightUnit())) + delta)
+// Valor exibido igual ao do peso guardado: grava o kg guardado, sem passar pela conversão (70 kg não vira 69,99).
+const weightToSave = (w) => {
+  const kg = storedKg(), u = weightUnit()
+  return kg != null && w === toDisplayWeight(kg, u) ? kg : fromDisplayWeight(w, u)
+}
 
 const SCREENS = {
   water: {
@@ -82,7 +96,7 @@ const SCREENS = {
     icon: 'icons/medkit-outline.png',
     head: (p) => {
       const w = lastWeight(p)
-      return w == null ? t('weight.none') : `${num(w, t)} kg`
+      return w == null ? t('weight.none') : weightShown(w, weightUnit(), t)
     },
     rows: (T, p) => {
       const set = (delta) => () => hmApp.reloadPage({
@@ -96,7 +110,7 @@ const SCREENS = {
         { text: '+ 1', pick: set(1) },
         { text: t('weight.save'), pick: () => {
           const w = lastWeight(p)
-          return w == null ? undefined : addWeight(w)
+          return w == null ? undefined : addWeight(weightToSave(w))
         } }
       ]
     }

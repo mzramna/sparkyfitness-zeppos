@@ -45,7 +45,7 @@ export function remove(ids) {
 }
 
 export function addWeight(kg, d = new Date()) {
-  const value = Math.round(Number(kg) * 10) / 10
+  const value = Math.round(Number(kg) * 100) / 100
   const t = loadToday()
   if (t) {
     t.weight = { value, date: localDate(d), last: value }

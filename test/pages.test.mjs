@@ -1200,3 +1200,50 @@ test('units: o + do dashboard atualiza o total em oz', async () => {
   tap(Z, '+')
   assert.ok(texts(Z).includes('59,2/67,6 oz'), texts(Z).join('|')) // 1750 ml = 59,2 oz
 })
+
+test('units: nenhum " ml"/" kg" fixo nas telas (a unidade vem do .po)', async () => {
+  const { readFileSync } = await import('node:fs')
+  for (const f of ['page/index.js', 'page/list.js', 'secondary-widget/index.js', 'legacy/page/index.js', 'legacy/page/list.js']) {
+    assert.ok(!/ (ml|kg)[`'"]/.test(readFileSync(f, 'utf8')), f)
+  }
+})
+
+// Editor de peso em lb: o draft fica em lb, o servidor continua recebendo kg.
+const weightDay = (kg, units = IMPERIAL) => ({ ...fixture(), weight: { value: kg, date: TODAY, last: kg }, units })
+const savedKg = async (days, params, steps = []) => {
+  const { Z, page } = await open('page/list.js', { days, params: { key: 'weight', ...params } })
+  const head = () => Z.widgets.filter((w) => w.props.text && /(kg|lb)$/.test(w.props.text)).map((w) => w.props.text)
+  for (const s of steps) { tap(Z, s); relaunch(Z, page) }
+  tap(Z, 'weight.save')
+  return { kg: queue(Z).at(-1)?.data.weight_kg, head: head(), Z }
+}
+
+test('units: peso em lb, salvar sem ajuste ou com ajuste desfeito grava o kg guardado (70, não 69,99)', async () => {
+  assert.equal((await savedKg([weightDay(70)], {}, [])).kg, 70)
+  assert.equal((await savedKg([weightDay(70)], {}, ['+ 0,1', '− 0,1'])).kg, 70)
+  assert.deepEqual((await savedKg([weightDay(70)], {})).head, ['154,3 lb'])
+})
+
+test('units: peso em lb, +0,1 mostra 154,4 lb, salva 70.03 e o cache volta 154,4 lb', async () => {
+  const r = await savedKg([weightDay(70)], {}, ['+ 0,1'])
+  assert.equal(r.kg, 70.03)
+  const { Z } = await open('page/list.js', { days: [{ ...weightDay(70), weight: { value: 70.03, date: TODAY, last: 70.03 } }], params: { key: 'weight' } })
+  assert.ok(texts(Z).includes('154,4 lb'), texts(Z).join('|'))
+})
+
+test('units: passo + 1 soma 1 lb; sem peso o primeiro ajuste parte de 154,3 lb; salvar sem ajuste bloqueado', async () => {
+  const r = await savedKg([weightDay(70)], {}, ['+ 1'])
+  assert.equal(r.kg, 70.44) // 155,3 lb
+  const sem = await open('page/list.js', { days: [{ ...weightDay(70), weight: null }], params: { key: 'weight' } })
+  tap(sem.Z, '+ 0,1')
+  assert.equal(JSON.parse(replaces(sem.Z).at(-1).params).draft, 154.4)
+  const before = queue(sem.Z).length
+  tap(sem.Z, 'weight.save')
+  assert.equal(queue(sem.Z).length, before)
+})
+
+test('units: peso em kg inalterado (draft 68,4 vira 68.4; peso guardado sem ajuste segue igual)', async () => {
+  const kgDay = weightDay(70.25, { weight: 'kg', water: 'ml' })
+  assert.equal((await savedKg([kgDay], { draft: 68.4 })).kg, 68.4)
+  assert.equal((await savedKg([kgDay], {})).kg, 70.25)
+})
