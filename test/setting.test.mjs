@@ -49,6 +49,8 @@ const cardOf = (root, name) => {
 }
 // Contrato real do wrapper Select do Zepp: o valor exibido vem de settingsStorage[settingsKey], não de `value`.
 const shownValue = (select, m) => m.get(select.settingsKey)
+// Escolha pelo wrapper real (app-settings do Zepp): chama o nosso onChange e DEPOIS grava a string crua em settingsKey.
+const pick = (select, m, v) => { select.onChange(v); m.set(select.settingsKey, typeof v === 'string' ? v : JSON.stringify(v)) }
 const texts = (root) => findDescendants(root, (n) => n.type === 'Text' && typeof n.children === 'string').map((n) => n.children)
 // Selects na ordem da página: sensor, sincronização, adiamento, meta de vibração.
 const selectNodes = (root) => findDescendants(root, (n) => n.type === 'Select')
@@ -155,8 +157,11 @@ test('meta de vibração da escovação: desligada/1/2/3, padrão 2, valida o va
   sel().onChange('0')
   assert.equal(m.get('oralGoalMinutes'), '0')
   assert.equal(shownValue(sel(), m), '0')
-  sel().onChange('9') // valor fora da faixa nunca é gravado como está
+  sel().onChange('9') // o nosso onChange faz clamp
   assert.equal(m.get('oralGoalMinutes'), '2')
+  pick(sel(), m, '9') // mas o wrapper real regrava cru depois (só se a opção existisse)...
+  assert.equal(m.get('oralGoalMinutes'), '9')
+  assert.equal(shownValue(sel(), m), '2') // ...e o rebuild semeia o padrão de volta
 })
 
 test('estética do tema escuro: cartões estilizados, cabeçalho e dicas', async () => {
@@ -279,6 +284,8 @@ test('prioridade da sincronização: 4 modos, padrão celular primeiro e valida 
   assert.equal(shownValue(sel(), m), 'wifi-only')
   sel().onChange('qualquer')
   assert.equal(m.get('syncRoute'), 'phone-first')
+  pick(sel(), m, 'qualquer') // regravação crua do wrapper é desfeita pelo seed do rebuild
+  assert.equal(shownValue(sel(), m), 'phone-first')
 })
 
 test('sobreposição: rótulo claro acima de cada campo, controle sem label e Select sem altura/padding fixos', async () => {
@@ -327,6 +334,21 @@ test('valor padrão semeado quando a chave não existe e nunca re-semeado nem so
   const antes = new Map(salvo)
   await screen(salvo)
   assert.deepEqual(salvo, antes) // valores válidos já salvos (mesmo fora das opções) ficam como estão
+})
+
+test('regravação crua do wrapper depois do onChange deixa o mesmo valor que o nosso onChange grava, em toda opção', async () => {
+  const opts = selectNodes(await screen(new Map())).map((n) => n.props.options.map((o) => o.value))
+  for (const [i, values] of opts.entries()) {
+    for (const v of values) {
+      const ours = new Map()
+      selectNodes(await screen(ours))[i].props.onChange(v)
+      const real = new Map()
+      const s = selectNodes(await screen(real))[i].props
+      pick(s, real, v)
+      assert.equal(real.get(s.settingsKey), ours.get(s.settingsKey), `${s.settingsKey}=${v}`)
+      assert.equal(shownValue(selectNodes(await screen(real))[i].props, real), v) // rebuild não troca o valor exibido
+    }
+  }
 })
 
 test('adiamento salvo válido fora das opções (7, 1) aparece na caixa como opção extra', async () => {

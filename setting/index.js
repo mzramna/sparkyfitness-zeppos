@@ -186,7 +186,7 @@ AppSettingsPage({
     }
 
     // Rótulo próprio + Select. O wrapper do Zepp só mostra o valor dentro da caixa via `settingsKey` (lê settingsStorage[key]; `value` é descartado)
-    // e, depois do nosso onChange, regrava a string crua da opção escolhida (igual ao valor já com clamp, pois as opções são todas válidas).
+    // e, depois do nosso onChange, regrava a string crua da opção escolhida (igual ao nosso valor, pois as opções são válidas; o seed do rebuild corrige o resto).
     // `style` não está na doc do Select (NÃO verificado, aprovado só por captura): `select.color` clareia o texto do valor, que sai preto no cartão escuro.
     // Sem `title` (repetia o rótulo em preto dentro da caixa); o espaço dessa linha vira `gap` maior no grupo.
     const select = (name, key, options, onChange) => View({ style: { ...styles.fieldGroup, gap: '16px' } }, [
