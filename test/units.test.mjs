@@ -46,6 +46,12 @@ test('água: tabela ml -> exibição', () => {
   assert.equal(waterText(1500, 2000, undefined, pt), '1500/2000 ml')
 })
 
+test('constantes exatas: 1 lb = 0,45359237 kg e 1 fl oz = 29,5735 ml (valores grandes expõem constante errada)', () => {
+  assert.equal(fromDisplayWeight(100000, 'lb'), 45359.24) // 0,453592 daria 45359,2
+  assert.equal(toDisplayWeight(45359.237, 'lb'), 100000) // kg * 2,20462 daria 99999,9
+  assert.equal(waterText(295735, 295735, 'oz', pt), '10000/10000 oz') // 29,57 ou 29,574 sairiam do inteiro
+})
+
 test('normUnits: preferência do servidor -> unidades', () => {
   assert.deepEqual(normUnits({ default_weight_unit: 'lbs', water_display_unit: 'oz' }), { weight: 'lb', water: 'oz' })
   assert.deepEqual(normUnits({ default_weight_unit: 'kg', water_display_unit: 'ml' }), { weight: 'kg', water: 'ml' })
