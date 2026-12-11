@@ -13,19 +13,30 @@ test('app-side define onSettingsChange e ele nunca lança', () => {
   }
 })
 
-// Contrato com o ZML real: o hooks.mjs troca o BaseSideService por um passa-tudo, então só o texto da lib avisa se mudar.
-test('ZML real ainda chama onSettingsChange no onInit quando o launch é settingsChanged', () => {
-  const src = readFileSync(new URL('../node_modules/@zeppos/zml/dist/base/base-side.js', import.meta.url), 'utf8')
-  assert.match(src, /this\.onSettingsChange\?\.bind\(this\)/)
-  assert.match(src, /launchReasons\.settingsChanged&&this\._onSettingsChange\(/)
+// O hooks.mjs troca @zeppos/zml/base-side por um passa-tudo; aqui roda o onInit REAL do arquivo que o
+// package.json do ZML exporta como ./base-side (é o que o celular executa). O ZML lê messaging/Logger já no
+// import, então os globais mínimos do side service entram antes (cada arquivo de teste roda em processo próprio).
+const launchArgs = { key: 'syncRoute' }
+const listeners = []
+Object.assign(globalThis, {
+  transferFile: undefined,
+  getApp: () => ({ port2: 0 }),
+  sideService: { appInfo: { app: { appName: 'sf' } }, launchReasons: { settingsChanged: true }, launchArgs },
+  settings: { settingsStorage: { addListener: (_, fn) => listeners.push(fn), removeListener() {} } },
+  Logger: { getLogger: () => ({ log() {}, error() {}, debug() {} }) },
+  messaging: { peerSocket: { addListener() {}, removeListener() {} } },
 })
+const ZML = new URL('../node_modules/@zeppos/zml/', import.meta.url)
+const entry = JSON.parse(readFileSync(new URL('package.json', ZML), 'utf8')).exports['./base-side']
+const { BaseSideService } = await import(new URL(entry, ZML).href)
 
-// Fake mínimo do trecho de onInit do ZML (não é o ZML): reproduz o TypeError do issue #59.
-const zmlOnInit = (svc, settingsChanged) => {
-  svc._onSettingsChange = svc.onSettingsChange?.bind(svc)
-  if (settingsChanged) svc._onSettingsChange({})
-}
-test('fake do onInit do ZML: sem onSettingsChange lança TypeError, com ele não', () => {
-  assert.throws(() => zmlOnInit({}, true), TypeError)
-  assert.doesNotThrow(() => zmlOnInit({ ...Z.side }, true))
+test('onInit real do ZML com launch settingsChanged não lança e entrega launchArgs ao handler', () => {
+  assert.doesNotThrow(() => BaseSideService({ ...Z.side }).onInit())
+  assert.equal(listeners.length, 1) // também ouve mudanças com o side service já rodando
+  // Contrato: o ZML ainda chama o handler no launch com sideService.launchArgs.
+  let got
+  BaseSideService({ onSettingsChange: (e) => { got = e } }).onInit()
+  assert.equal(got, launchArgs)
+  // Sem o handler, o mesmo onInit reproduz o erro do issue #59.
+  assert.throws(() => BaseSideService({ onRequest() {} }).onInit(), { name: 'TypeError', message: /_onSettingsChange is not a function/ })
 })
