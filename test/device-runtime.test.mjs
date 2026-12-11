@@ -27,7 +27,10 @@ for (const [entry, params] of SCREENS) {
 }
 
 // Issue #58: replace({ url: 'page/index' }) sem parâmetros entrega o TEXTO 'undefined' ao onInit e ao build.
-for (const [label, storage] of [['sem dados', {}], ['com o dia em cache', withDay()]]) {
+// O storage com o texto 'undefined' (setItem de JSON.stringify(undefined)) também não pode lançar no build.
+const U = 'undefined'
+for (const [label, storage] of [['sem dados', {}], ['com o dia em cache', withDay()],
+  ['storage com o texto undefined', { days: U, catalog: U, queue: U, sel: U, config: U }]]) {
   test(`page/index com params 'undefined' (texto) desenha conteúdo no runtime estrito (${label})`, () => {
     const r = run('page/index.js', { storage, params: 'undefined' })
     assert.equal(explain('page/index.js', r), '')
