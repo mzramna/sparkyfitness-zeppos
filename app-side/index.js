@@ -20,6 +20,8 @@ const readConfig = () => ({
 })
 
 AppSideService(BaseSideService({
+  // O ZML chama onSettingsChange quando o Zepp inicia o side service por mudança de configuração; sem ele lança TypeError e o app fecha a tela.
+  onSettingsChange() {},
   async onRequest(req, res) {
     const config = readConfig()
     const params = req.params || {}
