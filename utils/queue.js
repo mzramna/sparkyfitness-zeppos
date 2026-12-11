@@ -80,7 +80,8 @@ export function addWeight(kg, date = selectedDate()) {
 // Escovação concluída: `completed_at` é ISO; o cartão mostra a hora local. Grava também a sessão.
 export function addOral(durationSeconds, completedAt = new Date().toISOString(), date = selectedDate()) {
   const day = loadDay(date)
-  const session = { type: 'brushing', at: hhmm(completedAt), duration: Math.round(Number(durationSeconds) || 0), ts: completedAt }
+  const duration = clampOralSeconds(durationSeconds)
+  const session = { type: 'brushing', at: hhmm(completedAt), duration, ts: completedAt }
   if (day) {
     day.oral = day.oral || { count: 0, last_at: null, sessions: [] }
     day.oral.count = (Number(day.oral.count) || 0) + 1
@@ -88,7 +89,7 @@ export function addOral(durationSeconds, completedAt = new Date().toISOString(),
     day.oral.sessions = [...(day.oral.sessions || []), session]
     saveDay(day)
   }
-  return push('oral', { kind: 'brushing', duration_seconds: durationSeconds, completed_at: completedAt }, date)
+  return push('oral', { kind: 'brushing', duration_seconds: duration, completed_at: completedAt }, date)
 }
 
 // Complemento (fio dental, enxaguante, língua): entrada `oral` própria, sem duração, não mexe na contagem.
