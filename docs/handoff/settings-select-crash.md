@@ -7,7 +7,7 @@ por "settings changed", e `app-side/index.js` não definia `onSettingsChange` ->
 O `legacy/app-side/index.js` não usa `BaseSideService`; não muda.
 
 ## Passos
-1. Testes que falham (`test/side-settings.test.mjs`): handler existe e não lança; contrato com o texto real do ZML; fake do `onInit`.
+1. Testes que falham (`test/side-settings.test.mjs`): handler existe e não lança; `onInit` real do arquivo exportado como `@zeppos/zml/base-side` (`dist/zml-side.js`) com launch `settingsChanged`.
 2. `onSettingsChange` no-op em `app-side/index.js` (o `config` já é lido do `settingsLib` a cada pedido).
 
 ## Pendências
