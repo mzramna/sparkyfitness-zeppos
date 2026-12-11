@@ -135,3 +135,6 @@ msgstr "SparkyFitness para Zepp OS • Configurações"
 
 msgid "set.apiKey"
 msgstr "API key"
+
+msgid "set.minN"
+msgstr "{n} minutos"

@@ -329,6 +329,17 @@ test('valor padrão semeado quando a chave não existe e nunca re-semeado nem so
   assert.deepEqual(salvo, antes) // valores válidos já salvos (mesmo fora das opções) ficam como estão
 })
 
+test('adiamento salvo válido fora das opções (7, 1) aparece na caixa como opção extra', async () => {
+  for (const [v, nome] of [['7', '7 minutos'], ['1', '1 minuto']]) {
+    const m = new Map([['snoozeMinutes', v]])
+    const s = selectNodes(await screen(m))[SNOOZE].props
+    assert.equal(shownValue(s, m), v)
+    // o MUI deixa a caixa vazia quando o valor não está nas opções
+    assert.deepEqual(s.options.find((o) => o.value === v), { name: nome, value: v })
+  }
+  assert.equal(selectNodes(await screen(new Map()))[SNOOZE].props.options.length, 4) // sem extra no caso comum
+})
+
 test('nomes das opções de todos os Selects cabem no popup (até 30 caracteres)', async () => {
   const root = await screen(new Map())
   const nomes = selectNodes(root).flatMap((n) => n.props.options.map((o) => o.name))

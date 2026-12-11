@@ -1,4 +1,5 @@
 import { gettext } from 'i18n'
+import { fmt } from '../utils/i18n'
 import { clampOralGoal } from '../utils/oral-goal'
 import { clampSnooze } from '../utils/snooze'
 import { clampSyncRoute } from '../utils/sync-route'
@@ -275,6 +276,8 @@ AppSettingsPage({
           { name: gettext('set.min10d'), value: '10' },
           { name: gettext('set.min15'), value: '15' },
           { name: gettext('set.min30'), value: '30' },
+          // Valor salvo válido (1..60) fora da lista: vira opção extra, senão a caixa fica vazia.
+          ...(['5', '10', '15', '30'].includes(snooze) ? [] : [{ name: snooze === '1' ? gettext('set.min1') : fmt(gettext('set.minN'), { n: snooze }), value: snooze }]),
         ], (v) => s.setItem('snoozeMinutes', String(v))),
         Text({ style: styles.fieldHint }, gettext('set.snoozeHint')),
       ]),
