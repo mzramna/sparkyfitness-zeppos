@@ -332,3 +332,15 @@ test('legacy: tela de peso lê today.json no máximo 2 vezes por build (build + 
   hmFS.open = open
   assert.ok(n <= 2, `leituras de today.json: ${n}`)
 })
+
+// Issue #58 no legacy: 'null', '5' ou '[1]' viravam params não-objeto e this.params.page lançava no onInit.
+test('legacy: onInit de list nunca lança e this.params é sempre objeto', async () => {
+  const Z = reset()
+  legacyGlobals(Z)
+  await load('legacy/page/list.js')
+  for (const [input, want] of [['undefined', {}], [undefined, {}], [null, {}], ['', {}], ['lixo', {}], ['null', {}], ['5', {}], ['[1]', {}],
+    ['{"page":2}', { page: 2 }], [{ page: 1 }, { page: 1 }], [[1], {}], [5, {}]]) {
+    assert.doesNotThrow(() => Z.page.onInit(input), `entrada ${String(input)}`)
+    assert.deepEqual(Z.page.params, want, `entrada ${String(input)}`)
+  }
+})

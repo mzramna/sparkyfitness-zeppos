@@ -26,6 +26,19 @@ for (const [entry, params] of SCREENS) {
   }
 }
 
+// Issue #58: replace({ url: 'page/index' }) sem parâmetros entrega o TEXTO 'undefined' ao onInit e ao build.
+// O storage com o texto 'undefined' (setItem de JSON.stringify(undefined)) também não pode lançar no build.
+const U = 'undefined'
+for (const [label, storage] of [['sem dados', {}], ['com o dia em cache', withDay()],
+  ['storage com o texto undefined', { days: U, catalog: U, queue: U, sel: U, config: U }]]) {
+  test(`page/index com params 'undefined' (texto) desenha conteúdo no runtime estrito (${label})`, () => {
+    const r = run('page/index.js', { storage, params: 'undefined' })
+    assert.equal(explain('page/index.js', r), '')
+    for (const s of r.steps.slice(1)) assert.ok(s.visible > 0, `painel ficou preto depois de ${s.name}`)
+    r.destroy()
+  })
+}
+
 // utils/units.js empacotado com as telas: dia em lb/oz desenha conteúdo e mostra as unidades convertidas.
 // getText devolve a chave neste runtime: o decimal e a unidade aparecem como chaves.
 const D = (x) => { const [a, b] = x.split(/ ?\/ ?/); const sep = x.includes(' / ') ? ' / ' : '/'; return `${a}fmt.decimal7${sep}${b}fmt.decimal6 unit.oz` }

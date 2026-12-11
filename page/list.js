@@ -7,6 +7,7 @@ import { loadDay, loadCatalog, push, addWater, addWeight, markDone, selectedDate
 import { doseText, dayLabel } from '../utils/time'
 import { fmt, num } from '../utils/i18n'
 import { waterText, weightShown, toDisplayWeight, fromDisplayWeight } from '../utils/units'
+import { readParams } from '../utils/params'
 import { theme, datePill } from '../utils/theme'
 const go = (key, extra) => () => navigate({ url: 'page/list', params: JSON.stringify({ key, ...extra }) })
 const dose = (d) => (d.dose_amount ? `${d.dose_amount}${d.dose_unit || ''}` : '')
@@ -91,7 +92,7 @@ const SCREENS = {
 }
 
 Page(BasePage({
-  onInit(p) { this.params = JSON.parse(p || '{}') },
+  onInit(p) { this.params = readParams(p) },
   build() {
     const s = SCREENS[this.params.key]
     const sel = selectedDate()
