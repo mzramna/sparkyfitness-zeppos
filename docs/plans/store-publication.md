@@ -181,7 +181,7 @@ Esta branch não tem código de produção → sem teste novo. Verificação:
 - [ ] Preparar o texto da política de privacidade (e URL pública, se quiser).
 - [ ] Escolher países/regiões e categoria.
 - [ ] Revisar textos PT-BR/EN e capturas em `docs/store/`.
-- [ ] Gerar a release com o appId novo (tag `v1.1.2`) e conferir os 4 `.zab` anexados.
+- [ ] Gerar a release com o appId novo (tag `v1.1.3`) e conferir os 4 `.zab` anexados.
 - [ ] Resolver as permissões dos sensores (PR #28, branch `fix/sensor-permissions`) antes de enviar à loja.
 - [ ] Enviar o `.zab` (D2), marcar as permissões, "Submit for Approval".
 - [ ] Acompanhar a revisão; se reprovar, corrigir e reenviar.
