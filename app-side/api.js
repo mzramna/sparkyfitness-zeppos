@@ -23,11 +23,11 @@ export function calcVolumeMl(volume, unit, volume_ml) {
 export async function call(method, path, body, headers = {}) {
   const server = (settingsLib.getItem('server') || '').replace(/\/+$/, '')
   const key = settingsLib.getItem('apiKey') || ''
-  if (!server || !key) throw new Error('configure servidor e API key no app Zepp')
+  if (!server || !key) throw new Error('err.noConfig')
   // fetch rejeitado = celular sem rede (não é HTTP): o relógio pode tentar o Wi-Fi.
   const res = await fetch({ url: server + path, method,
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}`, 'x-api-key': key, ...headers },
-    body: body ? JSON.stringify(body) : undefined }).catch((e) => { throw Object.assign(new Error((e && e.message) || 'sem rede'), { offline: true }) })
+    body: body ? JSON.stringify(body) : undefined }).catch((e) => { throw Object.assign(new Error((e && e.message) || 'err.offline'), { offline: true }) })
   if (res.status < 200 || res.status >= 300) {
     let msg = ''
     try {
@@ -106,7 +106,7 @@ export async function fetchCatalog() {
 
 // Um dia só. "Hoje" é o relógio do aparelho; os outros dias são lidos pela data pedida.
 export async function fetchDay(date) {
-  if (!DAY.test(date)) throw new Error('data inválida')
+  if (!DAY.test(date)) throw new Error('err.badDate')
   const isToday = date === dayStr(new Date())
   const [summary, meds, entries, cycle, mood, symptoms, fast, glucose, userPrefs, weight, oral] = await Promise.all([
     call('GET', `/api/daily-summary?date=${date}`),

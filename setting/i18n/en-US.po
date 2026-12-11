@@ -1,0 +1,143 @@
+msgid "set.badge"
+msgstr "Watch app"
+
+msgid "set.subtitle"
+msgstr "Sync water, medications, menstrual cycle, habits and health telemetry with SparkyFitness."
+
+msgid "set.serverTitle"
+msgstr "Server & Authentication"
+
+msgid "set.serverSub"
+msgstr "Address and access credentials of your instance."
+
+msgid "set.serverUrl"
+msgstr "Server URL"
+
+msgid "set.serverHint"
+msgstr "E.g. https://my-sparky.local:8000 (with http:// or https://)"
+
+msgid "set.apiKeyPlaceholder"
+msgstr "Created in Settings > API Keys"
+
+msgid "set.apiKeyHint"
+msgstr "Personal authentication key created in the web app settings"
+
+msgid "set.sensorTitle"
+msgstr "Watch data"
+
+msgid "set.sensorSub"
+msgstr "Steps, calories, distance, heart rate, SpO₂, stress and sleep."
+
+msgid "set.sensorMode"
+msgstr "Sync mode"
+
+msgid "set.modeHc"
+msgstr "Via Health Connect"
+
+msgid "set.modeDirect"
+msgstr "Direct through the API"
+
+msgid "set.noticeDirect"
+msgstr "⚠️ Warning: Direct Mode Active"
+
+msgid "set.noticeHc"
+msgstr "ℹ️ Recommended Mode: Health Connect"
+
+msgid "set.helpDirect"
+msgstr "Sent on every Sync: steps, active calories, distance, heart rate, resting heart rate, SpO₂, stress and sleep. Do not also enable these metrics in the SparkyFitness app Health Connect, or the data shows up twice."
+
+msgid "set.helpHc"
+msgstr "1) Zepp app: allow steps, heart rate, sleep, calories and distance in Health Connect. 2) Health Connect: put Zepp first in the priorities. 3) SparkyFitness Android: enable these metrics in Sync."
+
+msgid "set.routeTitle"
+msgstr "Sync priority"
+
+msgid "set.routeSub"
+msgstr "How the watch sends records: through the phone (Bluetooth) or the watch's own Wi-Fi. \"Phone, then Wi-Fi\" and \"Wi-Fi, then phone\": the second route is only a fallback when the first is unavailable (phone disconnected or watch without Wi-Fi); a server error does not switch routes."
+
+msgid "set.route"
+msgstr "Sync"
+
+msgid "set.routePhoneFirst"
+msgstr "Phone, then Wi-Fi (default)"
+
+msgid "set.routeWifiFirst"
+msgstr "Wi-Fi, then phone"
+
+msgid "set.routePhoneOnly"
+msgstr "Phone only"
+
+msgid "set.routeWifiOnly"
+msgstr "Watch Wi-Fi only"
+
+msgid "set.routeHint"
+msgstr "Wi-Fi only works on watches with Wi-Fi that allow internet access from the app. To use Wi-Fi only, sync once through the phone first so the watch receives the server and the key. The change applies after the next sync."
+
+msgid "set.snoozeTitle"
+msgstr "Medication reminders"
+
+msgid "set.snoozeSub"
+msgstr "How long the notification's Snooze button waits before alerting again. The choice is made here, in the phone app; there is no snooze screen on the watch."
+
+msgid "set.snooze"
+msgstr "Snooze reminder for"
+
+msgid "set.min5"
+msgstr "5 minutes"
+
+msgid "set.min10d"
+msgstr "10 minutes (default)"
+
+msgid "set.min15"
+msgstr "15 minutes"
+
+msgid "set.min30"
+msgstr "30 minutes"
+
+msgid "set.snoozeHint"
+msgstr "The watch applies the new time on the next snoozed reminder, after syncing."
+
+msgid "set.oralTitle"
+msgstr "Oral care"
+
+msgid "set.oralSub"
+msgstr "When the watch vibrates while brushing. The vibration does not stop the recording."
+
+msgid "set.oral"
+msgstr "Vibrate at"
+
+msgid "set.off"
+msgstr "Off"
+
+msgid "set.min1"
+msgstr "1 minute"
+
+msgid "set.min2d"
+msgstr "2 minutes (default)"
+
+msgid "set.min3"
+msgstr "3 minutes"
+
+msgid "set.oralHint"
+msgstr "The watch applies the new goal on the next brushing, after syncing."
+
+msgid "set.tipsTitle"
+msgstr "Sync tips"
+
+msgid "set.tip1"
+msgstr "• Water, medications and fasting are synced in the background or manually on the watch."
+
+msgid "set.tip2"
+msgstr "• Records are stored locally on the watch even when disconnected from the phone."
+
+msgid "set.footer"
+msgstr "SparkyFitness for Zepp OS • Settings"
+
+msgid "set.current"
+msgstr "Current: {v}"
+
+msgid "set.apiKey"
+msgstr "API key"
+
+msgid "set.minN"
+msgstr "{n} minutes"

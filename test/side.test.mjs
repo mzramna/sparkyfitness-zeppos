@@ -78,11 +78,11 @@ test('lembretes sem rede não derrubam a sincronização', async () => {
 
 test('método inválido e sem credenciais', async () => {
   let Z = reset({ settings: S })
-  assert.deepEqual(await run(Z, 'outro'), { error: 'método inválido' })
+  assert.deepEqual(await run(Z, 'outro'), { error: 'err.badMethod' })
   Z = reset({ settings: {} })
   const r = await run(Z, 'sync', { entries: [item('1', 'mood', { mood_value: 3 })] })
   assert.deepEqual(r.synced, [])
-  assert.match(r.error, /configure servidor/)
+  assert.match(r.error, /err.noConfig/)
   assert.equal(r.sensorMode, 'health-connect')
 })
 
@@ -91,12 +91,12 @@ test('day: devolve o dia pedido e erros como {error}', async () => {
   const r = await run(Z, 'day', { date: PAST })
   assert.equal(r.day.date, PAST)
   assert.deepEqual(Object.keys(r), ['day'])
-  assert.deepEqual(await run(reset({ settings: S, routes: routes() }), 'day', { date: 'amanhã' }), { error: 'data inválida' })
-  assert.deepEqual(await run(reset({ settings: S, routes: routes() }), 'day', undefined), { error: 'data inválida' })
+  assert.deepEqual(await run(reset({ settings: S, routes: routes() }), 'day', { date: 'amanhã' }), { error: 'err.badDate' })
+  assert.deepEqual(await run(reset({ settings: S, routes: routes() }), 'day', undefined), { error: 'err.badDate' })
   Z = reset({ settings: S, routes: { ...routes(), [`/api/daily-summary?date=${DAY}`]: { status: 500, body: '' } } })
   assert.match((await run(Z, 'day', { date: DAY })).error, /HTTP 500/)
   Z = reset({ settings: {}, routes: routes() })
-  assert.match((await run(Z, 'day', { date: DAY })).error, /configure servidor/)
+  assert.match((await run(Z, 'day', { date: DAY })).error, /err.noConfig/)
 })
 
 test('sensorMode: direct vem na resposta e no catálogo', async () => {
@@ -155,7 +155,7 @@ test('celular sem internet (fetch rejeita) marca offline; erro HTTP não marca',
   assert.match(r.error, /Failed to fetch/)
   globalThis.fetch = async () => { throw undefined }
   r = await run(Z, 'sync', { entries: [item('1', 'mood', { mood_value: 3 })] })
-  assert.equal(r.error, 'sem rede')
+  assert.equal(r.error, 'err.offline')
   // parcial: grava a 1ª e a rede cai na 2ª (formato do qual a página depende para não duplicar)
   let n = 0
   Z = base()

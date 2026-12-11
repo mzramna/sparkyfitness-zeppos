@@ -5,6 +5,7 @@ import { getText as t } from '@zos/i18n'
 import { BasePage } from '@zeppos/zml/base-page'
 import { loadDay, loadCatalog, push, addWater, addWeight, markDone, selectedDate, dayRelation } from '../utils/queue'
 import { doseText, dayLabel } from '../utils/time'
+import { fmt, num } from '../utils/i18n'
 import { theme, datePill } from '../utils/theme'
 const go = (key, extra) => () => navigate({ url: 'page/list', params: JSON.stringify({ key, ...extra }) })
 const dose = (d) => (d.dose_amount ? `${d.dose_amount}${d.dose_unit || ''}` : '')
@@ -38,13 +39,13 @@ const SCREENS = {
   // Sem teclado no relógio: parte do último peso e ajusta por toque (0,1 e 1 kg).
   weight: { icon: 'icons/medkit-outline.png', head: (p) => {
     const w = lastWeight(p)
-    return w == null ? t('weight.none') : `${w} kg`
+    return w == null ? t('weight.none') : `${num(w, t)} kg`
   }, rows: (D, C, p) => {
     const set = (delta) => () => replace({ url: 'page/list', params: JSON.stringify({ key: 'weight', draft: weightNext(p, delta) }) })
     return [
       { text: '− 1', pick: set(-1) },
-      { text: '− 0,1', pick: set(-0.1) },
-      { text: '+ 0,1', pick: set(0.1) },
+      { text: `− ${num(0.1, t)}`, pick: set(-0.1) },
+      { text: `+ ${num(0.1, t)}`, pick: set(0.1) },
       { text: '+ 1', pick: set(1) },
       { text: t('weight.save'), pick: () => {
         const w = lastWeight(p)
@@ -106,7 +107,7 @@ Page(BasePage({
         click_func: () => {
           const n = r.pick && r.pick()
           if (typeof n !== 'number') return
-          showToast({ content: `${t('list.registered')} (${n})` })
+          showToast({ content: fmt(t('fmt.registered'), { n }) })
           if (this.head) this.head.setProperty(hmUI.prop.TEXT, s.head(this))
           if (s.leaf) replace({ url: 'page/list', params: JSON.stringify({ key: s.leaf }) })
         } })

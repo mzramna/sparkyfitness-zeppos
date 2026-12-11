@@ -61,7 +61,7 @@ export function wifiStatus() {
 // O fetch do relógio não tem timeout documentado: cada pedido ganha prazo próprio.
 export const WIFI_TIMEOUT_MS = 15000
 const withDeadline = (p) => new Promise((resolve, reject) => {
-  const id = setTimeout(() => reject(new Error('tempo esgotado')), WIFI_TIMEOUT_MS)
+  const id = setTimeout(() => reject(new Error('err.timeout')), WIFI_TIMEOUT_MS)
   p.then((v) => { clearTimeout(id); resolve(v) }, (e) => { clearTimeout(id); reject(e) })
 })
 
@@ -115,7 +115,7 @@ async function fetchCatalog(call, sensorMode) {
 }
 
 async function fetchDay(call, date) {
-  if (!DAY.test(date)) throw new Error('data inválida')
+  if (!DAY.test(date)) throw new Error('err.badDate')
   const isToday = date === todayStr()
   const [summary, meds, entries, cycle, mood, symptoms, fast, glucose, userPrefs, weight, oral] = await Promise.all([
     call('GET', `/api/daily-summary?date=${date}`),
@@ -211,7 +211,7 @@ export async function directSync(entries = [], date = todayStr()) {
   const synced = []
   const seen = new Map()
   const sensorMode = cfg.sensorMode || 'health-connect'
-  if (!server || !key) return { synced, error: 'config ausente', sensorMode, config: cfg }
+  if (!server || !key) return { synced, error: 'err.noConfig', sensorMode, config: cfg }
 
   const call = async (method, path, body, headers = {}) => {
     const res = await withDeadline(Promise.resolve().then(() => globalThis.fetch({
@@ -224,7 +224,7 @@ export async function directSync(entries = [], date = todayStr()) {
         ...headers
       },
       body: body ? JSON.stringify(body) : undefined
-    })).catch((e) => { throw Object.assign(new Error((e && e.message) || 'sem rede'), { offline: true }) }))
+    })).catch((e) => { throw Object.assign(new Error((e && e.message) || 'err.offline'), { offline: true }) }))
     if (res.status < 200 || res.status >= 300) {
       let msg = ''
       try {

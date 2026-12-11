@@ -53,9 +53,9 @@ test('oral care: menu de hoje, histórico vazio e dia sem cache', async () => {
   page.onInit(); page.build()
   assert.ok(texts(Z).includes('oral.history'))
   assert.ok(texts(Z).includes('oral.record'))
-  assert.ok(texts(Z).includes('oral.count: 1 · 07:00'))
+  assert.ok(texts(Z).includes('Hoje: 1 · 07:00'))
   tap(Z, 'oral.history')
-  assert.ok(texts(Z).includes('oral.count: 1 · 07:00'))
+  assert.ok(texts(Z).includes('Hoje: 1 · 07:00'))
   assert.ok(texts(Z).includes('oral.back'))
   tap(Z, 'oral.back')
   assert.ok(texts(Z).includes('oral.record'))
@@ -107,7 +107,7 @@ test('oral care: sessão completa com pausa, continuar, parar e complementos', a
   Date.now = () => now
   try {
     page.onInit(); page.build()
-    assert.ok(texts(Z).includes('oral.count: 2 · 07:30'))
+    assert.ok(texts(Z).includes('Hoje: 2 · 07:30'))
     tap(Z, 'oral.record')
     assert.ok(texts(Z).includes('oral.pause'))
     assert.ok(texts(Z).includes('0:00'))

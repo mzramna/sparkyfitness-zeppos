@@ -1,0 +1,143 @@
+msgid "set.badge"
+msgstr "App do relógio"
+
+msgid "set.subtitle"
+msgstr "Sincronize água, medicamentos, ciclo menstrual, hábitos e telemetria de saúde com o SparkyFitness."
+
+msgid "set.serverTitle"
+msgstr "Servidor & Autenticação"
+
+msgid "set.serverSub"
+msgstr "Endereço e credenciais de acesso da sua instância."
+
+msgid "set.serverUrl"
+msgstr "URL do servidor"
+
+msgid "set.serverHint"
+msgstr "Ex: https://meu-sparky.local:8000 (com http:// ou https://)"
+
+msgid "set.apiKeyPlaceholder"
+msgstr "Gerada em Settings > API Keys"
+
+msgid "set.apiKeyHint"
+msgstr "Chave pessoal de autenticação gerada nas configurações do app web"
+
+msgid "set.sensorTitle"
+msgstr "Dados do relógio"
+
+msgid "set.sensorSub"
+msgstr "Passos, calorias, distância, FC, SpO₂, estresse e sono."
+
+msgid "set.sensorMode"
+msgstr "Modo de sincronização"
+
+msgid "set.modeHc"
+msgstr "Via Health Connect"
+
+msgid "set.modeDirect"
+msgstr "Direto pela API"
+
+msgid "set.noticeDirect"
+msgstr "⚠️ Atenção: Modo Direto Ativo"
+
+msgid "set.noticeHc"
+msgstr "ℹ️ Modo Recomendado: Health Connect"
+
+msgid "set.helpDirect"
+msgstr "Envia a cada Sincronizar: passos, calorias ativas, distância, FC, FC de repouso, SpO₂, estresse e sono. Não ative também essas métricas no Health Connect do app SparkyFitness, ou os dados aparecem em dobro."
+
+msgid "set.helpHc"
+msgstr "1) App Zepp: permitir passos, FC, sono, calorias e distância no Health Connect. 2) Health Connect: pôr o Zepp à frente nas prioridades. 3) SparkyFitness Android: ativar essas métricas em Sync."
+
+msgid "set.routeTitle"
+msgstr "Prioridade da sincronização"
+
+msgid "set.routeSub"
+msgstr "Por onde o relógio envia os registros: pelo celular (Bluetooth) ou pelo Wi-Fi do próprio relógio. \"Celular, depois Wi-Fi\" e \"Wi-Fi, depois celular\": a segunda rota só entra de reserva se a primeira estiver indisponível (celular desconectado ou relógio sem Wi-Fi); erro do servidor não troca de rota."
+
+msgid "set.route"
+msgstr "Sincronizar"
+
+msgid "set.routePhoneFirst"
+msgstr "Celular, depois Wi-Fi (padrão)"
+
+msgid "set.routeWifiFirst"
+msgstr "Wi-Fi, depois celular"
+
+msgid "set.routePhoneOnly"
+msgstr "Só celular"
+
+msgid "set.routeWifiOnly"
+msgstr "Só Wi-Fi do relógio"
+
+msgid "set.routeHint"
+msgstr "O Wi-Fi só funciona em relógios com Wi-Fi que permitam acesso à internet pelo app. Para usar só o Wi-Fi, sincronize uma vez pelo celular antes, para o relógio receber o servidor e a chave. A troca vale depois do próximo sync."
+
+msgid "set.snoozeTitle"
+msgstr "Lembretes de remédio"
+
+msgid "set.snoozeSub"
+msgstr "Quanto tempo o botão Adiar da notificação espera antes de avisar de novo. A escolha é feita aqui, no app do celular — não há tela de adiamento no relógio."
+
+msgid "set.snooze"
+msgstr "Adiar lembrete por"
+
+msgid "set.min5"
+msgstr "5 minutos"
+
+msgid "set.min10d"
+msgstr "10 minutos (padrão)"
+
+msgid "set.min15"
+msgstr "15 minutos"
+
+msgid "set.min30"
+msgstr "30 minutos"
+
+msgid "set.snoozeHint"
+msgstr "O relógio aplica o novo tempo no próximo lembrete adiado, depois de sincronizar."
+
+msgid "set.oralTitle"
+msgstr "Cuidado bucal"
+
+msgid "set.oralSub"
+msgstr "Quando o relógio vibra durante a escovação. A vibração não interrompe o registro."
+
+msgid "set.oral"
+msgstr "Vibrar ao atingir"
+
+msgid "set.off"
+msgstr "Desligada"
+
+msgid "set.min1"
+msgstr "1 minuto"
+
+msgid "set.min2d"
+msgstr "2 minutos (padrão)"
+
+msgid "set.min3"
+msgstr "3 minutos"
+
+msgid "set.oralHint"
+msgstr "O relógio aplica a nova meta na próxima escovação, depois de sincronizar."
+
+msgid "set.tipsTitle"
+msgstr "Dicas de Sincronização"
+
+msgid "set.tip1"
+msgstr "• Água, remédios e jejum são sincronizados em segundo plano ou manualmente no relógio."
+
+msgid "set.tip2"
+msgstr "• Os registros ficam salvos localmente no relógio mesmo quando desconectado do celular."
+
+msgid "set.footer"
+msgstr "SparkyFitness para Zepp OS • Configurações"
+
+msgid "set.current"
+msgstr "Atual: {v}"
+
+msgid "set.apiKey"
+msgstr "API key"
+
+msgid "set.minN"
+msgstr "{n} minutos"

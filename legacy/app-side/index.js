@@ -35,7 +35,7 @@ AppSideService({
           today.sensorMode = sensorMode
           ctx.response({ data: { synced, today, alarms, sensorMode, config } })
         } else {
-          ctx.response({ data: { error: 'método inválido', config } })
+          ctx.response({ data: { error: 'err.badMethod', config } })
         }
       } catch (err) {
         const sensorMode = getSetting('sensorMode') || 'health-connect'

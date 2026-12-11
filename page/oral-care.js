@@ -12,6 +12,7 @@ import { theme } from '../utils/theme'
 import { showToast, onGesture, offGesture, onDigitalCrown, offDigitalCrown, GESTURE_RIGHT } from '@zos/interaction'
 import { setPageBrightTime, pauseDropWristScreenOff, resetPageBrightTime, resetDropWristScreenOff } from '@zos/display'
 import { Vibrator, VIBRATOR_SCENE_SHORT_MIDDLE, VIBRATOR_SCENE_DURATION_LONG } from '@zos/sensor'
+import { fmt } from '../utils/i18n'
 
 const HOLD_MS = 3000
 const CROWN_LOCK_MS = 150 // coroa dispara vários eventos por giro: um passo por trava (calibrar no relógio)
@@ -118,7 +119,7 @@ Page({
   text(y, props) { return this.add(hmUI.widget.TEXT, { x: 40, y, w: 400, h: 60, text_size: 24, color: theme.text, align_h: hmUI.align.CENTER_H, ...props }) },
   countLabel(D) {
     if (!D || !D.oral) return t('oral.none')
-    return `${t('oral.count')}: ${D.oral.count}${D.oral.last_at ? ` · ${D.oral.last_at}` : ''}`
+    return fmt(t(D.oral.last_at ? 'fmt.oralLast' : 'fmt.oralCount'), { n: D.oral.count, last: D.oral.last_at })
   },
   renderMenu() {
     const D = loadDay(selectedDate())

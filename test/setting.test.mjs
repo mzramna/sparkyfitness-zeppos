@@ -372,6 +372,17 @@ test('sem caminho de repositório: nenhum texto mostrado ao usuário cita docs/ 
   }
 })
 
+test('configurações seguem o idioma do app (en-US) com os mesmos campos', async () => {
+  const Z = reset()
+  Z.lang = 'en-US'
+  await load('setting/index.js')
+  const root = Z.setting.build({ settingsStorage: { getItem: () => undefined, setItem() {} } })
+  const all = texts(root)
+  assert.ok(all.includes('Server & Authentication'), all.join(' | '))
+  assert.ok(all.includes('Current: Phone, then Wi-Fi (default)'))
+  assert.ok(!all.some((x) => /Servidor|Atual/.test(x)))
+})
+
 // Layout do legacy (API 1.0): só tem servidor, API key e modo dos sensores (sem prioridade, adiamento nem vibração).
 async function legacyScreen(m) {
   const Z = reset()

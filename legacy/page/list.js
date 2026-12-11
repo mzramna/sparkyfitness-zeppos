@@ -1,4 +1,5 @@
 import { t } from '../lib/i18n'
+import { fmt, num, errText } from '../utils/i18n'
 import { loadToday, saveToday, push, addWater, addWeight } from '../utils/queue'
 import { markReminderDone } from '../utils/reminders'
 import { doseText } from '../utils/time'
@@ -80,7 +81,7 @@ const SCREENS = {
     icon: 'icons/medkit-outline.png',
     head: (p) => {
       const w = lastWeight(p)
-      return w == null ? t('weight.none') : `${w} kg`
+      return w == null ? t('weight.none') : `${num(w, t)} kg`
     },
     rows: (T, p) => {
       const set = (delta) => () => hmApp.reloadPage({
@@ -89,8 +90,8 @@ const SCREENS = {
       })
       return [
         { text: '− 1', pick: set(-1) },
-        { text: '− 0,1', pick: set(-0.1) },
-        { text: '+ 0,1', pick: set(0.1) },
+        { text: `− ${num(0.1, t)}`, pick: set(-0.1) },
+        { text: `+ ${num(0.1, t)}`, pick: set(0.1) },
         { text: '+ 1', pick: set(1) },
         { text: t('weight.save'), pick: () => {
           const w = lastWeight(p)
@@ -288,7 +289,7 @@ Page({
         click_func: () => {
           const n = r.pick && r.pick()
           if (typeof n !== 'number') return
-          hmUI.showToast({ text: `${t('list.registered')} (${n})` })
+          hmUI.showToast({ text: fmt(t('fmt.registered'), { n }) })
           if (this.head) this.head.setProperty(hmUI.prop.TEXT, s.head(this))
           if (s.leaf) hmApp.reloadPage({ url: 'page/list', param: JSON.stringify({ key: s.leaf }) })
         }

@@ -186,7 +186,7 @@ test('glicemia/peso/escovação: leituras opcionais ausentes viram null; unidade
 test('data inválida lança sem chamar a rede', async () => {
   for (const bad of [undefined, '', '2026-1-5', '24/10/2026']) {
     const { Z, api } = await setup({ routes: routes() })
-    await assert.rejects(api.fetchDay(bad), /data inválida/)
+    await assert.rejects(api.fetchDay(bad), /err.badDate/)
     assert.equal(Z.fetched.length, 0)
   }
 })
@@ -343,7 +343,7 @@ test('erro HTTP leva a mensagem do servidor e o cabeçalho x-api-key vai em toda
 
 test('credencial ausente, 4xx, corpo vazio e barra final', async () => {
   let { Z, api } = await setup({ settings: {} })
-  await assert.rejects(api.call('GET', '/x'), /configure servidor/)
+  await assert.rejects(api.call('GET', '/x'), /err.noConfig/)
   ;({ api, Z } = await setup({ routes: { '/a': { status: 401, body: '' }, '/b': { status: 204, body: '' }, '/c': { status: 200, body: '' }, '/x': {} } }))
   await assert.rejects(api.call('GET', '/a'), /HTTP 401/)
   assert.equal(await api.call('GET', '/b'), '')

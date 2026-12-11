@@ -27,7 +27,7 @@ function getSetting(key) {
 export async function call(method, path, body) {
   const server = (getSetting('server') || '').replace(/\/+$/, '')
   const key = getSetting('apiKey') || ''
-  if (!server || !key) throw new Error('configure servidor e API key no app Zepp')
+  if (!server || !key) throw new Error('err.noConfig')
   const res = await fetch({
     url: server + path,
     method,

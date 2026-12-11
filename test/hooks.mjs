@@ -5,6 +5,12 @@ import { readFileSync, existsSync } from 'node:fs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { basename, extname } from 'node:path'
 
+// gettext do celular: <dir>/i18n/<Z.lang ou pt-BR>.po real; chave desconhecida volta como veio.
+const gettextFake = (dir) => `import { readFileSync } from 'node:fs'
+    const cache = {}
+    const table = (l) => cache[l] ??= Object.fromEntries([...readFileSync(${JSON.stringify(fileURLToPath(new URL('../' + dir + '/i18n/', import.meta.url)))} + l + '.po', 'utf8').matchAll(/^msgid "(.*)"\\nmsgstr "(.*)"$/gm)].map((m) => [m[1], m[2].replace(/\\\\"/g, '"')]))
+    export const gettext = (k) => table(Z.lang || 'pt-BR')[k] ?? k`
+
 // Os fakes leem globalThis.__zos a cada chamada (Z é um proxy vivo): o módulo é compartilhado entre
 // loads, só o estado muda com reset().
 const FAKE = {
@@ -26,7 +32,13 @@ const FAKE = {
   '@zos/alarm': 'export const set = (o) => Z.alarm.set(o); export const cancel = (id) => Z.alarm.cancel(id); export const getAllAlarms = () => Z.alarm.getAll()',
   '@zos/notification': 'export const notify = (o) => Z.notify(o)',
   '@zos/app-service': 'export const exit = () => Z.calls.push(["exit"])',
-  '@zos/i18n': 'export const getText = (k) => k',
+  // Chaves fmt.* (moldes e separador decimal) vêm do pt-BR.po real; o resto devolve a chave, para os testes lerem `dash.sync` etc.
+  '@zos/i18n': `import { readFileSync } from 'node:fs'
+    const FMT = {}
+    for (const m of readFileSync(${JSON.stringify(fileURLToPath(new URL('../page/i18n/pt-BR.po', import.meta.url)))}, 'utf8').matchAll(/^msgid "(fmt\\.[^"]*)"\\nmsgstr "(.*)"$/gm)) FMT[m[1]] = m[2]
+    export const getText = (k) => FMT[k] ?? k`,
+  'i18n': gettextFake('setting'),
+  'i18n-legacy': gettextFake('legacy/setting'),
   '@zeppos/zml/base-page': 'export const BasePage = (o) => o',
   '@zeppos/zml/base-app': 'export const BaseApp = (o) => ({ ...o, onCreate(...a) { if (Z.mixinThrows) throw new Error(Z.mixinThrows); return o.onCreate.apply(this, a) } })',
   '@zeppos/zml/base-side': 'export const BaseSideService = (o) => o; export const settingsLib = { getItem: (k) => Z.settings.getItem(k), setItem: (k, v) => Z.settings.setItem(k, v) }'
@@ -34,6 +46,7 @@ const FAKE = {
 
 export async function resolve(spec, ctx, next) {
   const [parent, query = ''] = (ctx.parentURL ?? '').split('?')
+  if (spec === 'i18n') return { url: `zos-fake:i18n${parent.includes('/legacy/') ? '-legacy' : ''}`, shortCircuit: true } // gettext do app de configurações (celular)
   const params = new URLSearchParams(query)
   if (/^@(zos|zeppos\/zml)\//.test(spec)) return { url: `zos-fake:${spec}`, shortCircuit: true }
   if (!spec.startsWith('.') || !parent.startsWith('file:')) return next(spec, ctx)

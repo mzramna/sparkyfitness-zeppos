@@ -49,9 +49,6 @@ msgstr "Proteína"
 msgid "dash.remaining"
 msgstr "Restantes"
 
-msgid "dash.sent"
-msgstr "enviados"
-
 msgid "dash.remindersStale"
 msgstr "lembretes não atualizados"
 
@@ -204,9 +201,6 @@ msgstr "Escovação"
 
 msgid "oral.none"
 msgstr "Sem escovação neste dia"
-
-msgid "oral.count"
-msgstr "Hoje"
 
 msgid "oral.brushing"
 msgstr "Escovação"
@@ -399,3 +393,36 @@ msgstr "Wi-Fi do relógio indisponível neste modelo"
 
 msgid "dash.wifiNoConfig"
 msgstr "Sem servidor no relógio: sincronize uma vez pelo celular"
+
+msgid "err.noConfig"
+msgstr "Configure servidor e API key no app Zepp"
+
+msgid "err.offline"
+msgstr "Sem rede"
+
+msgid "err.timeout"
+msgstr "Tempo esgotado"
+
+msgid "err.badDate"
+msgstr "Data inválida"
+
+msgid "err.badMethod"
+msgstr "Método inválido"
+
+msgid "fmt.dayLabel"
+msgstr "{wd}, {d} {mo}"
+
+msgid "fmt.sent"
+msgstr "Enviados: {n} ({via})"
+
+msgid "fmt.registered"
+msgstr "Registrado ({n})"
+
+msgid "fmt.oralCount"
+msgstr "Hoje: {n}"
+
+msgid "fmt.oralLast"
+msgstr "Hoje: {n} · {last}"
+
+msgid "fmt.decimal"
+msgstr ","

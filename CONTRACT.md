@@ -15,6 +15,8 @@ Resposta: `{ synced: string[], catalog?: Catalog, day?: Day, alarms?: Dose[] | n
 ### `day` — `{ date: string }`
 Busca um dia ao navegar. Resposta: `{ day: Day }` ou `{ error }`.
 
+`error` (em `sync`, `day` e `directSync`) é um **código** `err.*` (`err.noConfig`, `err.offline`, `err.timeout`, `err.badDate`; `err.badMethod` só vem do `app-side`, nunca do `directSync`) **ou** texto cru que não é nosso (`GET /x: HTTP 500 - ...`, mensagem do `fetch`). O relógio mostra `getText(error)` quando começa com `err.` e o texto como veio nos demais casos (`utils/i18n.js` `errText`). O celular não manda frase: quem traduz é o relógio. `err.offline` só aparece quando o `fetch` rejeita SEM mensagem; se rejeita COM mensagem (em geral em inglês, do runtime), essa mensagem crua passa como veio, sem tradução. Relógio e `app-side` vão no mesmo pacote: não há mistura suportada entre versões; um relógio antigo com celular novo mostraria o código cru (`Erro: err.noConfig`), e o inverso (celular antigo) mostra a frase em português como veio.
+
 ### `config` — `{}`
 Só lê as preferências, sem chamar a API. Resposta: `{ config: Config }`. É o que o sync direto por Wi‑Fi usa para buscar as preferências (adiamento, `syncRoute`...), já que o envio não passa pelo `app-side`. O relógio o pede em todos os modos quando o celular não entrou na rota.
 

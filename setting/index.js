@@ -1,3 +1,5 @@
+import { gettext } from 'i18n'
+import { fmt } from '../utils/i18n'
 import { clampOralGoal } from '../utils/oral-goal'
 import { clampSnooze } from '../utils/snooze'
 import { clampSyncRoute } from '../utils/sync-route'
@@ -190,7 +192,7 @@ AppSettingsPage({
       return View({ style: { ...styles.fieldGroup, gap: '16px' } }, [
         Text({ style: styles.fieldLabel, bold: true }, name),
         Select({ value, options, onChange, style: { width: '100%' } }),
-        Text({ style: styles.fieldHint }, `Atual: ${opt ? opt.name : `${value} ${value === '1' ? 'minuto' : 'minutos'}`}`),
+        Text({ style: styles.fieldHint }, fmt(gettext('set.current'), { v: opt ? opt.name : value === '1' ? gettext('set.min1') : fmt(gettext('set.minN'), { n: value }) })),
       ])
     }
 
@@ -201,34 +203,34 @@ AppSettingsPage({
     const syncRoute = clampSyncRoute(s.getItem('syncRoute'))
     const oralGoal = String(clampOralGoal(s.getItem('oralGoalMinutes')))
     const help = isDirect
-      ? 'Envia a cada Sincronizar: passos, calorias ativas, distância, FC, FC de repouso, SpO₂, estresse e sono. Não ative também essas métricas no Health Connect do app SparkyFitness, ou os dados aparecem em dobro.'
-      : '1) App Zepp: permitir passos, FC, sono, calorias e distância no Health Connect. 2) Health Connect: pôr o Zepp à frente nas prioridades. 3) SparkyFitness Android: ativar essas métricas em Sync.'
+      ? gettext('set.helpDirect')
+      : gettext('set.helpHc')
 
     return View({ style: styles.page }, [
       // 1. Header Hero Card
       View({ style: styles.headerCard }, [
         View({ style: styles.headerRow }, [
           Text({ style: styles.headerTitle, bold: true }, '⚡ SparkyFitness'),
-          Text({ style: styles.headerBadge }, 'App do relógio'),
+          Text({ style: styles.headerBadge }, gettext('set.badge')),
         ]),
-        Text({ style: styles.headerSubtitle }, 'Sincronize água, medicamentos, ciclo menstrual, hábitos e telemetria de saúde com o SparkyFitness.'),
+        Text({ style: styles.headerSubtitle }, gettext('set.subtitle')),
       ]),
 
       // 2. Server & Authentication Card
       View({ style: styles.card }, [
-        Text({ style: styles.cardTitle, bold: true }, 'Servidor & Autenticação'),
-        Text({ style: styles.cardSubtitle }, 'Endereço e credenciais de acesso da sua instância.'),
-        field('URL do servidor', 'server', 'https://sparky.example.com', 'Ex: https://meu-sparky.local:8000 (com http:// ou https://)'),
-        field('API key', 'apiKey', 'Gerada em Settings > API Keys', 'Chave pessoal de autenticação gerada nas configurações do app web', true),
+        Text({ style: styles.cardTitle, bold: true }, gettext('set.serverTitle')),
+        Text({ style: styles.cardSubtitle }, gettext('set.serverSub')),
+        field(gettext('set.serverUrl'), 'server', 'https://sparky.example.com', gettext('set.serverHint')),
+        field(gettext('set.apiKey'), 'apiKey', gettext('set.apiKeyPlaceholder'), gettext('set.apiKeyHint'), true),
       ]),
 
       // 3. Sensor Sync Card
       View({ style: styles.card }, [
-        Text({ style: styles.cardTitle, bold: true }, 'Dados do relógio'),
-        Text({ style: styles.cardSubtitle }, 'Passos, calorias, distância, FC, SpO₂, estresse e sono.'),
-        select('Modo de sincronização', mode, [
-          { name: 'Via Health Connect', value: 'health-connect' },
-          { name: 'Direto pela API', value: 'direct' },
+        Text({ style: styles.cardTitle, bold: true }, gettext('set.sensorTitle')),
+        Text({ style: styles.cardSubtitle }, gettext('set.sensorSub')),
+        select(gettext('set.sensorMode'), mode, [
+          { name: gettext('set.modeHc'), value: 'health-connect' },
+          { name: gettext('set.modeDirect'), value: 'direct' },
         ], (v) => s.setItem('sensorMode', v)),
         View({
           style: {
@@ -242,57 +244,57 @@ AppSettingsPage({
               color: isDirect ? THEME.accentAmber : THEME.accent,
             },
             bold: true,
-          }, isDirect ? '⚠️ Atenção: Modo Direto Ativo' : 'ℹ️ Modo Recomendado: Health Connect'),
+          }, isDirect ? gettext('set.noticeDirect') : gettext('set.noticeHc')),
           Text({ style: styles.noticeHelp, paragraph: true }, help),
         ]),
       ]),
 
       // 3b. Prioridade da sincronização (configurado no celular; o relógio só lê)
       View({ style: styles.card }, [
-        Text({ style: styles.cardTitle, bold: true }, 'Prioridade da sincronização'),
-        Text({ style: styles.cardSubtitle }, 'Por onde o relógio envia os registros: pelo celular (Bluetooth) ou pelo Wi-Fi do próprio relógio. "Celular, depois Wi-Fi" e "Wi-Fi, depois celular": a segunda rota só entra de reserva se a primeira estiver indisponível (celular desconectado ou relógio sem Wi-Fi); erro do servidor não troca de rota.'),
-        select('Sincronizar', syncRoute, [
-          { name: 'Celular, depois Wi-Fi (padrão)', value: 'phone-first' },
-          { name: 'Wi-Fi, depois celular', value: 'wifi-first' },
-          { name: 'Só celular', value: 'phone-only' },
-          { name: 'Só Wi-Fi do relógio', value: 'wifi-only' },
+        Text({ style: styles.cardTitle, bold: true }, gettext('set.routeTitle')),
+        Text({ style: styles.cardSubtitle }, gettext('set.routeSub')),
+        select(gettext('set.route'), syncRoute, [
+          { name: gettext('set.routePhoneFirst'), value: 'phone-first' },
+          { name: gettext('set.routeWifiFirst'), value: 'wifi-first' },
+          { name: gettext('set.routePhoneOnly'), value: 'phone-only' },
+          { name: gettext('set.routeWifiOnly'), value: 'wifi-only' },
         ], (v) => s.setItem('syncRoute', clampSyncRoute(v))),
-        Text({ style: styles.fieldHint }, 'O Wi-Fi só funciona em relógios com Wi-Fi que permitam acesso à internet pelo app. Para usar só o Wi-Fi, sincronize uma vez pelo celular antes, para o relógio receber o servidor e a chave. A troca vale depois do próximo sync.'),
+        Text({ style: styles.fieldHint }, gettext('set.routeHint')),
       ]),
 
       // 4. Medication Reminders Card (configurado no celular; o relógio só lê)
       View({ style: styles.card }, [
-        Text({ style: styles.cardTitle, bold: true }, 'Lembretes de remédio'),
-        Text({ style: styles.cardSubtitle }, 'Quanto tempo o botão Adiar da notificação espera antes de avisar de novo. A escolha é feita aqui, no app do celular — não há tela de adiamento no relógio.'),
-        select('Adiar lembrete por', snooze, [
-          { name: '5 minutos', value: '5' },
-          { name: '10 minutos (padrão)', value: '10' },
-          { name: '15 minutos', value: '15' },
-          { name: '30 minutos', value: '30' },
+        Text({ style: styles.cardTitle, bold: true }, gettext('set.snoozeTitle')),
+        Text({ style: styles.cardSubtitle }, gettext('set.snoozeSub')),
+        select(gettext('set.snooze'), snooze, [
+          { name: gettext('set.min5'), value: '5' },
+          { name: gettext('set.min10d'), value: '10' },
+          { name: gettext('set.min15'), value: '15' },
+          { name: gettext('set.min30'), value: '30' },
         ], (v) => s.setItem('snoozeMinutes', String(v))),
-        Text({ style: styles.fieldHint }, 'O relógio aplica o novo tempo no próximo lembrete adiado, depois de sincronizar.'),
+        Text({ style: styles.fieldHint }, gettext('set.snoozeHint')),
       ]),
 
       // 5. Oral care goal (configurado no celular; o relógio só lê)
       View({ style: styles.card }, [
-        Text({ style: styles.cardTitle, bold: true }, 'Cuidado bucal'),
-        Text({ style: styles.cardSubtitle }, 'Quando o relógio vibra durante a escovação. A vibração não interrompe o registro.'),
-        select('Vibrar ao atingir', oralGoal, [
-          { name: 'Desligada', value: '0' },
-          { name: '1 minuto', value: '1' },
-          { name: '2 minutos (padrão)', value: '2' },
-          { name: '3 minutos', value: '3' },
+        Text({ style: styles.cardTitle, bold: true }, gettext('set.oralTitle')),
+        Text({ style: styles.cardSubtitle }, gettext('set.oralSub')),
+        select(gettext('set.oral'), oralGoal, [
+          { name: gettext('set.off'), value: '0' },
+          { name: gettext('set.min1'), value: '1' },
+          { name: gettext('set.min2d'), value: '2' },
+          { name: gettext('set.min3'), value: '3' },
         ], (v) => s.setItem('oralGoalMinutes', String(clampOralGoal(v)))),
-        Text({ style: styles.fieldHint }, 'O relógio aplica a nova meta na próxima escovação, depois de sincronizar.'),
+        Text({ style: styles.fieldHint }, gettext('set.oralHint')),
       ]),
 
       // 6. Quick Tips & Footer Card
       View({ style: styles.tipsCard }, [
-        Text({ style: styles.cardTitle, bold: true }, 'Dicas de Sincronização'),
-        Text({ style: styles.fieldHint }, '• Água, remédios e jejum são sincronizados em segundo plano ou manualmente no relógio.'),
-        Text({ style: styles.fieldHint }, '• Os registros ficam salvos localmente no relógio mesmo quando desconectado do celular.'),
+        Text({ style: styles.cardTitle, bold: true }, gettext('set.tipsTitle')),
+        Text({ style: styles.fieldHint }, gettext('set.tip1')),
+        Text({ style: styles.fieldHint }, gettext('set.tip2')),
         View({ style: styles.footer }, [
-          Text({ style: styles.footerText }, 'SparkyFitness para Zepp OS • Configurações'),
+          Text({ style: styles.footerText }, gettext('set.footer')),
         ]),
       ]),
     ])

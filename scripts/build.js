@@ -117,6 +117,9 @@ function resolveVariants(dir, level) {
   return [...best.keys()].map((f) => path.relative(dir, f));
 }
 
+// Códigos de idioma = nomes dos .po de <dir>/page/i18n.
+const poLangs = (dir) => fs.readdirSync(path.join(dir, "page", "i18n")).filter((f) => f.endsWith(".po")).map((f) => f.slice(0, -3)).sort();
+
 function appJson(profile, args, features) {
   const json = JSON.parse(fs.readFileSync(path.join(ROOT, "app.template.json"), "utf8"));
   json.configVersion = profile.configVersion;
@@ -126,6 +129,11 @@ function appJson(profile, args, features) {
   const target = json.targets.common;
   target.platforms = args.shape ? args.shape.map((s) => SHAPES[s]) : profile.platforms;
   if (!features.appService) delete target.module["app-service"];
+  // Idiomas = arquivos de page/i18n: um idioma novo entra no app.json sem editar o template (copia o texto do padrão: o nome é a marca).
+  for (const l of poLangs(ROOT)) {
+    json.i18n[l] ??= { ...json.i18n[json.defaultLanguage] };
+    for (const w of target.module["secondary-widget"].widgets) w.i18n[l] ??= { ...w.i18n[json.defaultLanguage] };
+  }
   return json;
 }
 
@@ -142,6 +150,8 @@ function stage(level, args) {
       return { dir: null, report: { level, tree: "legacy", skipped: "no legacy tree" } };
     }
     copyTree(legacyDir, dir, null);
+    // Textos do legacy vêm de page/i18n (uma fonte só); o commit tem a cópia, o build sempre regera.
+    fs.writeFileSync(path.join(dir, "lib", "strings.js"), require("./legacy-i18n.js").gen());
     return { dir, report: { level, tree: "legacy" } };
   }
 
@@ -217,6 +227,11 @@ function verifyStage(dir) {
       }
     }
   }
+  if (json.configVersion === "v2") {
+    // legacy (API 1.0): textos do relógio gerados dos .po e textos do celular por idioma.
+    need("lib/strings.js", "generated watch translations");
+    for (const l of Object.keys(json.i18n || {})) need(`setting/i18n/${l}.po`, `phone settings translations for ${l}`);
+  }
   if (json.configVersion === "v3") {
     // Check pages and the widget for image assets
     const srcs = new Set();
@@ -234,8 +249,9 @@ function verifyStage(dir) {
         for (const s of srcs) need(`${a}/${s}`, `image used in page/ or secondary-widget/ for platform ${p.st}`);
       }
     }
-    need("page/i18n/en-US.po", "default watch translations");
-    need("page/i18n/pt-BR.po", "pt-BR watch translations");
+    // Todo idioma do relógio precisa de textos do celular e da prévia do widget (esta já vem de json.i18n, derivado dos .po).
+    need(`page/i18n/${json.defaultLanguage}.po`, "default watch translations");
+    for (const l of poLangs(dir)) need(`setting/i18n/${l}.po`, `phone settings translations for ${l}`);
   }
   const walk = (d) =>
     fs.readdirSync(d, { withFileTypes: true }).flatMap((e) =>

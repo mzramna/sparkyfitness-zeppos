@@ -1,4 +1,5 @@
 import { t } from '../lib/i18n'
+import { fmt, num, errText } from '../utils/i18n'
 import { load, remove, loadToday, saveToday, addWater } from '../utils/queue'
 import { saveConfig } from '../utils/direct-sync'
 import { theme } from '../utils/theme'
@@ -170,7 +171,7 @@ Page({
       const next = (T.doses || []).filter((d) => !d.done).sort((a, b) => a.scheduled_for.localeCompare(b.scheduled_for))[0]
       const cards = [
         [`${t('dash.meds')}: ${next ? doseText(next.scheduled_for, next.label) : t('dash.noDoses')}`, 'icons/medkit-outline.png', go('meds')],
-        [`${t('dash.weight')}: ${T.weight && T.weight.value != null ? `${T.weight.value} kg` : '-'}`, 'icons/medkit-outline.png', go('weight')],
+        [`${t('dash.weight')}: ${T.weight && T.weight.value != null ? `${num(T.weight.value, t)} kg` : '-'}`, 'icons/medkit-outline.png', go('weight')],
         [`${t('dash.cycle')}: ${T.cycle ? `${T.cycle.phase} ${T.cycle.cycleDay}` : '-'}`, 'icons/leaf-outline.png', go('cycle')],
         [t('dash.mood'), 'icons/happy-outline.png', go('mood')],
         [t('dash.symptom'), 'icons/medkit-outline.png', go('symptom')],
@@ -219,7 +220,7 @@ Page({
         }
         const stale = alarms === null ? ` (${t('dash.remindersStale')})` : ''
         hmUI.showToast({
-          text: error ? `${t('dash.error')}: ${error}` : `${(synced || []).length} ${t('dash.sent')}${stale}`
+          text: error ? `${t('dash.error')}: ${errText(error, t)}` : `${fmt(t('fmt.sent'), { n: (synced || []).length, via: t('dash.viaPhone') })}${stale}`
         })
         if (today) {
           hmApp.reloadPage({ url: 'page/index' })
