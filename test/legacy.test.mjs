@@ -259,3 +259,24 @@ test('legacy: fetchToday traz units da preferência do servidor; falha ou ausên
   globalThis.fetch = mk(null)
   assert.deepEqual((await fetchToday(new Date(2026, 9, 24, 10))).units, { weight: 'kg', water: 'ml' })
 })
+
+test('legacy: units muda água (painel e lista) e peso do cartão para oz e lb', async () => {
+  const Z = reset()
+  legacyGlobals(Z)
+  const T = { ...fixture(), water: { ml: 1500, goal_ml: 2000 }, weight: { value: 70, date: '2026-10-24', last: 70 } }
+  files.set('today.json', JSON.stringify({ ...T, units: { weight: 'lb', water: 'oz' } }))
+  await load('legacy/page/index.js')
+  Z.page.build()
+  const texts = () => Z.widgets.map((w) => w.props.text).filter(Boolean)
+  assert.ok(texts().includes('50,7/67,6 oz'), texts().join('|'))
+  assert.ok(texts().some((x) => x.endsWith('154,3 lb')), texts().join('|'))
+  Z.widgets.length = 0
+  await load('legacy/page/list.js')
+  Z.page.onInit(JSON.stringify({ key: 'water' }))
+  Z.page.build()
+  assert.ok(texts().includes('50,7 / 67,6 oz'), texts().join('|'))
+  files.set('today.json', JSON.stringify(T))
+  Z.widgets.length = 0
+  Z.page.build()
+  assert.ok(texts().includes('1500 / 2000 ml'), texts().join('|'))
+})

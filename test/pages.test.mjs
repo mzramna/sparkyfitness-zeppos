@@ -1180,3 +1180,23 @@ test('sync: relógio sem fetch: wifi-first age como celular primeiro; wifi-only 
     assert.equal(queue(r.Z).length, 2)
   } finally { globalThis.fetch = keep }
 })
+
+const IMPERIAL = { weight: 'lb', water: 'oz' }
+
+test('units: dashboard e lista de água mostram oz; peso do cartão em lb; sem units segue ml/kg', async () => {
+  const D = { ...fixture(), water: { ml: 1500, goal_ml: 2000 }, weight: { value: 70, date: TODAY, last: 70 }, units: IMPERIAL }
+  let { Z } = await open('page/index.js', { days: [D] })
+  assert.ok(texts(Z).includes('50,7/67,6 oz'), texts(Z).join('|'))
+  assert.ok(texts(Z).includes('dash.weight: 154,3 lb'))
+  ;({ Z } = await open('page/list.js', { days: [D], params: { key: 'water' } }))
+  assert.ok(texts(Z).includes('50,7 / 67,6 oz'))
+  const plain = { ...D, units: undefined }
+  ;({ Z } = await open('page/index.js', { days: [plain] }))
+  assert.ok(texts(Z).includes('1500/2000 ml') && texts(Z).includes('dash.weight: 70 kg'))
+})
+
+test('units: o + do dashboard atualiza o total em oz', async () => {
+  const { Z } = await open('page/index.js', { days: [{ ...fixture(), water: { ml: 1500, goal_ml: 2000 }, units: IMPERIAL }] })
+  tap(Z, '+')
+  assert.ok(texts(Z).includes('59,2/67,6 oz'), texts(Z).join('|')) // 1750 ml = 59,2 oz
+})

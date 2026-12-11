@@ -4,14 +4,15 @@ import { loadToday, saveToday, push, addWater, addWeight } from '../utils/queue'
 import { markReminderDone } from '../utils/reminders'
 import { doseText } from '../utils/time'
 import { theme } from '../utils/theme'
+import { waterText } from '../utils/units'
 
 const go = (key, extra) => () =>
   hmApp.gotoPage({ url: 'page/list', param: JSON.stringify({ key, ...extra }) })
 
 const dose = (d) => (d.dose_amount ? `${d.dose_amount}${d.dose_unit || ''}` : '')
 const waterTotal = () => {
-  const w = loadToday().water
-  return `${w.ml} / ${w.goal_ml} ml`
+  const T = loadToday()
+  return waterText(T.water.ml, T.water.goal_ml, T.units && T.units.water, t, ' / ')
 }
 
 const markDone = (d) => {

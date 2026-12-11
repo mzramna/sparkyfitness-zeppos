@@ -6,6 +6,7 @@ import { getText as t } from '@zos/i18n'
 import { loadDay, todayStr } from '../utils/queue'
 import { theme } from '../utils/theme'
 import { doseText } from '../utils/time'
+import { waterText } from '../utils/units'
 
 const W = 480, H = 480
 
@@ -23,6 +24,7 @@ function summarize(day) {
     eaten: cal.eaten || 0,
     burned: cal.burned || 0,
     water,
+    waterUnit: day.units && day.units.water,
     waterPct: Math.min(1, (water.ml || 0) / (water.goal_ml || 1)),
     dose: next ? `${t('dash.meds')}: ${doseText(next.scheduled_for, next.label)}` : `${t('dash.meds')}: ${t('dash.noDoses')}`
   }
@@ -73,7 +75,7 @@ function body(s) {
   text({ x: 250, y: 268, w: 190, h: 28, text: `${t('dash.burned')} ${s.burned}` })
 
   add(hmUI.widget.IMG, { x: 62, y: 306, src: 'icons/water.png' })
-  text({ x: 104, y: 308, w: 314, h: 28, text: `${s.water.ml}/${s.water.goal_ml} ml`, color: theme.water })
+  text({ x: 104, y: 308, w: 314, h: 28, text: waterText(s.water.ml, s.water.goal_ml, s.waterUnit, t), color: theme.water })
   add(hmUI.widget.FILL_RECT, { x: 70, y: 340, w: 340, h: 8, radius: 4, color: theme.track })
   add(hmUI.widget.FILL_RECT, { x: 70, y: 340, w: Math.round(340 * s.waterPct), h: 8, radius: 4, color: theme.water })
 

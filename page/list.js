@@ -6,6 +6,7 @@ import { BasePage } from '@zeppos/zml/base-page'
 import { loadDay, loadCatalog, push, addWater, addWeight, markDone, selectedDate, dayRelation } from '../utils/queue'
 import { doseText, dayLabel } from '../utils/time'
 import { fmt, num } from '../utils/i18n'
+import { waterText, weightText } from '../utils/units'
 import { theme, datePill } from '../utils/theme'
 const go = (key, extra) => () => navigate({ url: 'page/list', params: JSON.stringify({ key, ...extra }) })
 const dose = (d) => (d.dose_amount ? `${d.dose_amount}${d.dose_unit || ''}` : '')
@@ -26,7 +27,7 @@ const weightNext = (p, delta) => round1((lastWeight(p) ?? WEIGHT_SEED) + delta)
 // rows(D, C, p): D = Day do dia selecionado, C = catálogo, p.sel = data selecionada (todo registro vai para ela).
 // pick devolve o tamanho da fila quando registra algo; leaf: tela que volta a abrir depois do registro.
 const SCREENS = {
-  water: { icon: 'icons/water.png', head: (p) => { const w = loadDay(p.sel)?.water; return w ? `${w.ml} / ${w.goal_ml} ml` : '' },
+  water: { icon: 'icons/water.png', head: (p) => { const d = loadDay(p.sel); const w = d?.water; return w ? waterText(w.ml, w.goal_ml, d.units?.water, t, ' / ') : '' },
     rows: (D, C, p) => C.containers.flatMap((c) => [1, -1].map((ch) => (
       { text: `${ch > 0 ? '+' : '−'} ${c.name} ${c.volume}${c.unit}`, pick: () => addWater(c, ch, p.sel) }))) },
   meds: { icon: 'icons/medkit-outline.png', rows: (D, C, p) => [
