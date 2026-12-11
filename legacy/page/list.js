@@ -200,11 +200,10 @@ const PAGE_SIZE = 5
 
 Page({
   onInit(p) {
-    try {
-      this.params = typeof p === 'string' ? JSON.parse(p || '{}') : (p || {})
-    } catch (e) {
-      this.params = {}
-    }
+    let v = p
+    try { if (typeof p === 'string') v = JSON.parse(p) } catch (e) { v = null }
+    // Só objeto simples (como utils/params.js do modern): 'null', '5' ou '[1]' fariam this.params.page lançar (#58).
+    this.params = v && typeof v === 'object' && !Array.isArray(v) ? v : {}
     this.page = Number(this.params.page) || 0
     this.navigating = false // a trava da coroa vale por um giro: cada entrada na página libera
   },
