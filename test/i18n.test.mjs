@@ -12,7 +12,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const read = (p) => readFileSync(join(ROOT, p), 'utf8')
 const SKIP = new Set(['node_modules', 'test', 'build', 'dist', 'coverage', 'legacy'])
 // Todo .js do projeto, sem depender de quem importa @zos/i18n.
-const jsFilesAll = (d) => { try { return readdirSync(join(ROOT, d)).filter((f) => f.endsWith('.js')).map((f) => join(d, f)) } catch { return [] } }
+const jsFilesAll = (d) => { try { return readdirSync(join(ROOT, d), { withFileTypes: true }).flatMap((e) => e.isDirectory() ? jsFilesAll(join(d, e.name)) : e.name.endsWith('.js') ? [join(d, e.name)] : []) } catch { return [] } }
 const jsFiles = (d) => readdirSync(join(ROOT, d), { withFileTypes: true }).flatMap((e) => {
   const p = join(d, e.name)
   if (e.isDirectory()) return SKIP.has(e.name) || e.name.startsWith('.') ? [] : jsFiles(p)
@@ -157,6 +157,13 @@ test('fmt troca placeholders e deixa os desconhecidos visíveis; num usa o decim
   const t = (k) => ({ 'fmt.decimal': ',', 'err.offline': 'Sem rede' }[k])
   assert.equal(num(72.5, t), '72,5')
   assert.equal(num(70, t), '70')
+  assert.equal(num(0.1 + 0.2, t), '0,3')
+  assert.equal(num(12.34, t), '12,3')
+  assert.equal(num(1e21, t), '-')
+  assert.equal(num(NaN, t), '-')
+  const en = (k) => ({ 'fmt.decimal': '.' }[k])
+  assert.equal(num(5.6, en), '5.6') // en-US: glicemia em mmol/L
+  assert.equal(num(5.6, t), '5,6')
   assert.equal(errText('err.offline', t), 'Sem rede')
   assert.equal(errText('HTTP 500 - x', t), 'HTTP 500 - x')
   assert.equal(errText(undefined, t), undefined)
@@ -182,7 +189,7 @@ const visibleText = (l) => /[A-Za-zÀ-ÿ]{3,}/.test(l.text) && (/\s/.test(l.text
 test('sem texto visível fora do i18n (page, widget, serviço, app-side, utils, setting, legacy)', () => {
   const hits = []
   for (const d of SCAN_DIRS) {
-    for (const f of [...jsFilesAll(d), ...(d === 'page' ? ['app.js'] : [])].filter((x) => x !== 'legacy/lib/strings.js')) { // strings.js: gerado dos .po, conferido por teste próprio
+    for (const f of [...jsFilesAll(d), ...(d === 'page' ? ['app.js', 'legacy/app.js'] : [])].filter((x) => x !== 'legacy/lib/strings.js')) { // strings.js: gerado dos .po, conferido por teste próprio
       for (const l of literals(read(f))) if (visibleText(l) && !(l.text in ALLOW)) hits.push(`${f}:${l.line} ${JSON.stringify(l.text)}`)
     }
   }
@@ -241,19 +248,28 @@ test('legacy: toda chave que o legacy usa existe nos textos gerados de todo idio
 
 test('legacy: CODES segue a tabela oficial (2 = en-US, 20 = pt-BR) e t() usa hmSetting.getLanguage() numérico', async () => {
   assert.equal(CODES[2], 'en-US'); assert.equal(CODES[20], 'pt-BR'); assert.equal(CODES.length, 34)
-  const { t } = await load('legacy/lib/i18n.js')
+  const { t, resetLanguage } = await load('legacy/lib/i18n.js')
   const prev = globalThis.hmSetting
   try {
+    resetLanguage()
     globalThis.hmSetting = { getLanguage: () => 2 }
     assert.equal(t('dash.sync'), 'Sync')
+    resetLanguage()
     globalThis.hmSetting = { getLanguage: () => 20 }
     assert.equal(t('dash.sync'), 'Sincronizar')
-    globalThis.hmSetting = { getLanguage: () => 3 } // es-ES sem .po: cai no pt-BR
+    resetLanguage()
+    globalThis.hmSetting = { getLanguage: () => CODES.findIndex((c) => !LANGS.includes(c)) } // código da tabela sem .po: cai no pt-BR
     assert.equal(t('dash.sync'), 'Sincronizar')
+    resetLanguage()
     globalThis.hmSetting = undefined // sem hmSetting: pt-BR
     assert.equal(t('dash.sync'), 'Sincronizar')
     assert.equal(t('chave.inexistente'), 'chave.inexistente')
-  } finally { globalThis.hmSetting = prev }
+    resetLanguage()
+    let calls = 0
+    globalThis.hmSetting = { getLanguage: () => { calls++; return 2 } }
+    for (let i = 0; i < 5; i++) t('dash.sync')
+    assert.equal(calls, 1) // idioma lido uma vez
+  } finally { globalThis.hmSetting = prev; resetLanguage() }
 })
 
 test('app.json (modern e legacy) declaram os mesmos idiomas de page/i18n', () => {
