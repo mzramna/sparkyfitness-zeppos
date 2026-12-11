@@ -5,7 +5,7 @@ Handoff de cada branch: `docs/handoff/<slug>.md` (apagado no último commit do P
 Regras de trabalho: `CLAUDE.md`. Contrato relógio↔celular↔servidor: `CONTRACT.md`.
 
 ## Versão
-- `app.template.json` e `app.json`: `1.1.2`, código `112` (também `legacy/app.json`).
+- `app.template.json` e `app.json`: `1.1.3`, código `113` (também `legacy/app.json`).
 - Perfis de build (`build.config.js`): `1.0` (árvore `legacy/`, API 1.0), `3.0`, `3.6` (padrão) e `4.0` (árvore modern); 3.0 e 3.6 têm o mesmo `apiVersion` (target 3.7.0).
 - Release v1.1.2 publicada no GitHub com 4 pacotes anexados (conferido com `gh release view v1.1.2`); o workflow de release anexa os pacotes (PR #22).
 
