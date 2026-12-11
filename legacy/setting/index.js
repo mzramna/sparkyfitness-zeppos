@@ -83,6 +83,11 @@ const styles = {
     minWidth: '0',
     overflow: 'hidden',
   },
+  fieldLabel: {
+    color: THEME.textPrimary,
+    fontSize: '13px',
+    fontWeight: '600',
+  },
   fieldHint: {
     color: THEME.textSecondary,
     fontSize: '11px',
@@ -103,17 +108,6 @@ const styles = {
     overflow: 'hidden',
     whiteSpace: 'nowrap',
     textOverflow: 'ellipsis',
-  },
-  select: {
-    borderRadius: '10px',
-    padding: '10px 12px',
-    backgroundColor: THEME.inputBg,
-    color: THEME.textPrimary,
-    border: `1px solid ${THEME.inputBorder}`,
-    fontSize: '14px',
-    height: '44px',
-    width: '100%',
-    boxSizing: 'border-box',
   },
   notice: {
     borderRadius: '10px',
@@ -169,11 +163,10 @@ AppSettingsPage({
       const raw = s.getItem(key) || ''
       const shown = secret ? maskSecret(raw) : raw
       return View({ style: styles.fieldGroup }, [
+        Text({ style: styles.fieldLabel, bold: true }, label),
         TextInput({
-          label,
           placeholder,
           value: shown,
-          subStyle: styles.input,
           style: styles.input,
           onChange: (v) => {
             const t = String(v == null ? '' : v).trim()
@@ -185,12 +178,22 @@ AppSettingsPage({
       ])
     }
 
+    // Rótulo próprio + Select só com largura (`style` não está na doc do Select: NÃO verificado, aprovado só por captura) + linha "Atual" com o valor salvo; sem `title` (repetia o rótulo dentro da caixa), o espaço vira `gap`.
+    const select = (name, value, options, onChange) => {
+      const opt = options.find((o) => o.value === value)
+      return View({ style: { ...styles.fieldGroup, gap: '16px' } }, [
+        Text({ style: styles.fieldLabel, bold: true }, name),
+        Select({ value, options, onChange, style: { width: '100%' } }),
+        Text({ style: styles.fieldHint }, `Atual: ${opt.name}`),
+      ])
+    }
+
     // Padrão: Health Connect. A ajuda muda com a escolha (build roda de novo a cada mudança no storage).
-    const mode = s.getItem('sensorMode') || 'health-connect'
+    const mode = s.getItem('sensorMode') === 'direct' ? 'direct' : 'health-connect'
     const isDirect = mode === 'direct'
     const help = isDirect
-      ? 'Envia a cada Sincronizar: passos, calorias ativas, distância, FC e FC de repouso. Não ative também essas métricas no Health Connect do app SparkyFitness, ou os dados aparecem em dobro.'
-      : '1) App Zepp: permitir passos, FC, sono e calorias no Health Connect. 2) Health Connect: pôr o Zepp à frente nas prioridades. 3) SparkyFitness Android: ativar essas métricas em Sync. Veja docs/health-connect.md.'
+      ? 'Envia a cada Sincronizar: passos, calorias ativas, distância e FC de repouso. Não ative também essas métricas no Health Connect do app SparkyFitness, ou os dados aparecem em dobro.'
+      : '1) App Zepp: permitir passos, FC, sono e calorias no Health Connect. 2) Health Connect: pôr o Zepp à frente nas prioridades. 3) SparkyFitness Android: ativar essas métricas em Sync.'
 
     return View({ style: styles.page }, [
       // 1. Header Hero Card
@@ -210,24 +213,14 @@ AppSettingsPage({
         field('API key', 'apiKey', 'Gerada em Settings > API Keys', 'Chave pessoal de autenticação gerada nas configurações do app web', true),
       ]),
 
-      // 3. Sensor Sync Section
-      Section({
-        title: 'Dados medidos pelo relógio (passos, calorias, distância, FC, sono)',
-        style: styles.card,
-      }, [
-        View({ style: styles.fieldGroup }, [
-          Select({
-            label: 'Modo de Sincronização',
-            value: mode,
-            options: [
-              { name: 'Via Health Connect', value: 'health-connect' },
-              { name: 'Direto pela API', value: 'direct' },
-            ],
-            subStyle: styles.select,
-            style: styles.select,
-            onChange: (v) => s.setItem('sensorMode', v),
-          }),
-        ]),
+      // 3. Sensor Sync Card
+      View({ style: styles.card }, [
+        Text({ style: styles.cardTitle, bold: true }, 'Dados do relógio'),
+        Text({ style: styles.cardSubtitle }, 'Passos, calorias, distância e FC (sono só via Health Connect).'),
+        select('Modo de sincronização', mode, [
+          { name: 'Via Health Connect', value: 'health-connect' },
+          { name: 'Direto pela API', value: 'direct' },
+        ], (v) => s.setItem('sensorMode', v)),
         View({
           style: {
             ...styles.notice,
