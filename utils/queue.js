@@ -2,6 +2,7 @@
 // Datas são 'YYYY-MM-DD' locais: comparar como string dá a ordem certa.
 import { localStorage } from '@zos/storage'
 import { hhmm } from './time'
+import { clampOralSeconds } from './oral-goal'
 
 const MAX_DAYS = 15
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k, '')) ?? d } catch (e) { return d } }
@@ -79,7 +80,8 @@ export function addWeight(kg, date = selectedDate()) {
 // Escovação concluída: `completed_at` é ISO; o cartão mostra a hora local. Grava também a sessão.
 export function addOral(durationSeconds, completedAt = new Date().toISOString(), date = selectedDate()) {
   const day = loadDay(date)
-  const session = { type: 'brushing', at: hhmm(completedAt), duration: Math.round(Number(durationSeconds) || 0), ts: completedAt }
+  const duration = clampOralSeconds(durationSeconds)
+  const session = { type: 'brushing', at: hhmm(completedAt), duration, ts: completedAt }
   if (day) {
     day.oral = day.oral || { count: 0, last_at: null, sessions: [] }
     day.oral.count = (Number(day.oral.count) || 0) + 1
@@ -87,7 +89,7 @@ export function addOral(durationSeconds, completedAt = new Date().toISOString(),
     day.oral.sessions = [...(day.oral.sessions || []), session]
     saveDay(day)
   }
-  return push('oral', { kind: 'brushing', duration_seconds: durationSeconds, completed_at: completedAt }, date)
+  return push('oral', { kind: 'brushing', duration_seconds: duration, completed_at: completedAt }, date)
 }
 
 // Complemento (fio dental, enxaguante, língua): entrada `oral` própria, sem duração, não mexe na contagem.
@@ -153,7 +155,7 @@ export function setOralDuration(date, session, seconds) {
   const q = load()
   const item = oralItem(q, date, 'brushing', session.ts)
   if (!item && session.id == null) return false
-  const value = Math.min(3600, Math.max(1, Math.round(Number(seconds) || 0)))
+  const value = clampOralSeconds(seconds)
   writeOral(date, (oral) => { const x = oral.sessions?.find((o) => (session.id != null ? o.id === session.id : o.type === 'brushing' && sameTs(o.ts, session.ts))); if (x) x.duration = value })
   if (item && session.id == null) { item.data.duration_seconds = value; write('queue', q); return true }
   // Com id, o servidor já tem a sessão: a conferência pularia o POST do item, então a mudança vai no PUT.

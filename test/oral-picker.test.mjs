@@ -30,6 +30,10 @@ test('oral picker: OK fica acima da barra nativa (y<=375) e dentro do círculo',
   for (const [px, py] of [[x, y], [x + w, y], [x, y + h], [x + w, y + h]]) assert.ok(inCircle(px, py))
 })
 
+test('oral picker: onInit prende adj fora da faixa em 1..3600', async () => {
+  for (const [adj, esperado] of [['x', 1], [99999, 3600]]) assert.equal((await open({ ...ctx, adj })).page.orig, esperado)
+})
+
 test('oral picker: OK volta por replace com a tela de ajuste do mesmo registro e os segundos escolhidos', async () => {
   const { Z, picker } = await open()
   picker.props.picker_cb(picker, 2, 0, 7); picker.props.picker_cb(picker, 2, 1, 30)

@@ -7,7 +7,7 @@ import { replace } from '@zos/router'
 import { getText as t } from '@zos/i18n'
 import { loadDay, setSel, addOral, addOralExtra, selectedDate, dayRelation, oralGroups, deleteOralSession, setOralDuration, setOralExtra } from '../utils/queue'
 import { localStorage } from '@zos/storage'
-import { ORAL_GOAL_DEFAULT, clampOralGoal, clampOralSeconds as clamp } from '../utils/oral-goal'
+import { ORAL_GOAL_DEFAULT, clampOralGoal, clampOralSeconds } from '../utils/oral-goal'
 import { theme } from '../utils/theme'
 import { showToast, onGesture, offGesture, onDigitalCrown, offDigitalCrown, GESTURE_RIGHT } from '@zos/interaction'
 import { setPageBrightTime, pauseDropWristScreenOff, resetPageBrightTime, resetDropWristScreenOff } from '@zos/display'
@@ -64,7 +64,7 @@ Page({
       // Hoje fica como seleção nula (como no index); se virou a meia-noite no seletor, a data antiga vira seleção explícita.
       if (/^\d{4}-\d{2}-\d{2}$/.test(back.date) && back.date !== selectedDate()) setSel(dayRelation(back.date) === 'today' ? null : back.date)
       this.target = back.target
-      this.adj = clamp(back.seconds)
+      this.adj = clampOralSeconds(back.seconds)
       // Registro pode ter sumido do cache (sync, troca de dia); refresca id/ts após sync.
       const row = this.current()
       if (row) this.target = row.session
@@ -105,7 +105,7 @@ Page({
   onCrown(degree) {
     if (this.screen !== 'adjust' || this.crownLock || !degree) return
     this.crownLock = setTimeout(() => { this.crownLock = null }, CROWN_LOCK_MS)
-    this.adj = clamp(this.adj + (degree > 0 ? 1 : -1))
+    this.adj = clampOralSeconds(this.adj + (degree > 0 ? 1 : -1))
     if (this.adjTxt) this.adjTxt.setProperty(hmUI.prop.TEXT, clock(this.adj))
   },
   clear() {
@@ -234,7 +234,7 @@ Page({
     this.holdCancel()
     this.stopTimer()
     releaseScreen()
-    const secs = Math.min(3600, Math.max(1, Math.round(this.seconds())))
+    const secs = clampOralSeconds(this.seconds())
     const at = new Date().toISOString()
     this.running = false
     this.startedAt = null
@@ -352,7 +352,7 @@ Page({
         this.btn(110 + i * 58, `${have ? '✓ ' : ''}${t(TYPES[x.kind] || 'oral.brushing')}`, have ? theme.success : theme.card,
           () => (have ? this.askDelete(have, 'detail') : this.toggleSaved(s, x.kind)), { x: 70, w: 340, h: 50 })
       })
-      if (!s.ext) this.btn(284, t('oral.adjust'), theme.card, () => { this.adj = clamp(s.duration); this.open('adjust') }, { h: 46 })
+      if (!s.ext) this.btn(284, t('oral.adjust'), theme.card, () => { this.adj = clampOralSeconds(s.duration); this.open('adjust') }, { h: 46 })
       y = s.ext ? 284 : 336
     }
     this.btn(y, t('oral.delete'), theme.danger, () => this.askDelete(s, 'history'), { h: 46 })

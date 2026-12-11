@@ -402,6 +402,13 @@ test('oral: sessão local guarda ts igual ao completed_at do item da fila', asyn
   assert.deepEqual(out.oral.sessions.map((s) => s.ts), [T1, T1])
 })
 
+test('oral: addOral prende a duração em 1..3600 na sessão e na fila', async () => {
+  const q = await setup(day(TODAY))
+  q.addOral(9999, T1, TODAY); q.addOral(NaN, T2, TODAY)
+  assert.deepEqual(sess(q).map((s) => s.duration), [3600, 1])
+  assert.deepEqual(queue().map((e) => e.data.duration_seconds), [3600, 1])
+})
+
 test('oral: oralGroups junta complementos do mesmo instante à escovação e deixa os outros soltos', async () => {
   const q = await setup()
   const b = { type: 'brushing', ts: T1 }, f = { type: 'flossing', ts: T1 }, m = { type: 'mouthwash', ts: T2 }

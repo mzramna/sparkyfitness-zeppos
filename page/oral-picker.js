@@ -6,7 +6,7 @@ import { replace } from '@zos/router'
 import { getText as t } from '@zos/i18n'
 import { onGesture, offGesture, showToast, GESTURE_RIGHT } from '@zos/interaction'
 import { theme } from '../utils/theme'
-import { clampOralSeconds as clamp } from '../utils/oral-goal'
+import { clampOralSeconds } from '../utils/oral-goal'
 
 const nums = (n) => Array.from({ length: n }, (_, i) => String(i))
 
@@ -16,7 +16,7 @@ Page({
     try { c = (typeof params === 'string' ? JSON.parse(params) : params) || {} } catch (e) {}
     this.ctx = c
     this.leaving = false
-    this.orig = clamp(c.adj)
+    this.orig = clampOralSeconds(c.adj)
     this.pick = [Math.floor(this.orig / 60), this.orig % 60]
   },
   build() {
@@ -45,7 +45,7 @@ Page({
     if (this.leaving) return
     this.leaving = true
     const { date, target } = this.ctx
-    replace({ url: 'page/oral-care', params: JSON.stringify({ date, target, seconds: clamp(seconds) }) })
+    replace({ url: 'page/oral-care', params: JSON.stringify({ date, target, seconds: clampOralSeconds(seconds) }) })
   },
   // Deslizar à direita sai sem alterar os segundos.
   onSwipe(e) {
