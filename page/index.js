@@ -8,7 +8,7 @@ import { saveConfig, loadConfig, wifiStatus, directSync } from '../utils/direct-
 import { clampSyncRoute, routeOrder, runSync } from '../utils/sync-route'
 import { theme, datePill } from '../utils/theme'
 import { collectHealth } from '../utils/sensors'
-import { scheduleReminders } from '../utils/reminders'
+import { scheduleReminders, topUpReminders, MAX_ALARMS } from '../utils/reminders'
 import { doseText, dayLabel } from '../utils/time'
 import { fmt, num, errText } from '../utils/i18n'
 import { waterText, weightText } from '../utils/units'
@@ -18,7 +18,12 @@ const MACROS = ['protein', 'carbs', 'fat', 'fiber']
 
 // Layout em px (tela redonda de 480): o cabeçalho de dias fica em y 56..120, onde o círculo ainda cabe ‹ e › de 64 px.
 Page(BasePage({
-  onInit(p) { this.params = readParams(p) },
+  onInit(p) {
+    this.params = readParams(p)
+    // Completa a janela de lembretes com os horários do catálogo: vale sem rede. A guarda de
+    // 6 h dentro de topUpReminders evita IPC a cada abertura do painel.
+    try { topUpReminders(new Date(), MAX_ALARMS) } catch (e) {}
+  },
   build() {
     const sel = selectedDate()
     const rel = dayRelation(sel)

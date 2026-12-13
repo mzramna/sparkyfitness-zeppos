@@ -138,6 +138,8 @@ test('directSync envia entradas por Wi-Fi e monta o today do servidor', async ()
   assert.equal(res.catalog.containers[2].volume_ml, 240)
   assert.equal(res.catalog.containers[3].volume_ml, 200)
   assert.equal(res.catalog.medications[1].dose_amount, 10)
+  assert.deepEqual(res.catalog.medications[0].schedules.map((s) => s.id), ['s1'])
+  assert.deepEqual([res.catalog.medications[0].is_active, res.catalog.medications[1].schedules], [true, []])
   // paridade com app-side/api.js: catálogo no sync, doses/ciclo só do dia pedido
   assert.equal(res.day.doses.length, 1) // só o dia (a fixture traz a dose de hoje)
   assert.equal(res.day.doses[0].done, true)

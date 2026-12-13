@@ -1,7 +1,7 @@
 import { t } from '../lib/i18n'
 import { fmt, num, errText } from '../utils/i18n'
 import { loadToday, saveToday, push, addWater, addWeight } from '../utils/queue'
-import { markReminderDone } from '../utils/reminders'
+import { markReminderDone, refreshReminders } from '../utils/reminders'
 import { doseText } from '../utils/time'
 import { theme } from '../utils/theme'
 import { waterText, weightShown, toDisplayWeight, fromDisplayWeight } from '../utils/units'
@@ -215,6 +215,8 @@ Page({
           if (vib && vib.start) vib.start()
         }
       } catch (e) {}
+      // A página aberta pelo alarme é o gatilho do API 1.0: completa a janela sem sync.
+      try { refreshReminders() } catch (e) {}
     }
     if (typeof hmUI !== 'undefined' && hmUI.setLayerScrolling) {
       hmUI.setLayerScrolling(true)

@@ -279,3 +279,99 @@ test('cobertura: med_reminder notifica, adia, toma, pula e ignora param inválid
   assert.equal(Z.calls.filter((c) => c[0] === 'exit').length, 9)
   assert.equal(JSON.parse(Z.storage.getItem('queue')).length, 2)
 })
+
+// ---- janela offline (plano offline-reminder-window) ----
+
+const medCat = (o = {}) => ({ medications: [{ id: 'm', name: 'Med', dose_amount: 5, dose_unit: 'mg', is_active: true,
+  schedules: [{ id: 's', schedule_type_id: 'daily', time_of_day: '12:00:00' }], ...o }] })
+const withCat = (Z, cat = medCat()) => Z.storage.setItem('catalog', JSON.stringify(cat))
+
+test('localDoses: 7 dias pelo catálogo; feito no servidor, no cache do dia ou na fila não volta', async () => {
+  const Z = reset()
+  const { localDoses } = await load('utils/reminders.js')
+  assert.equal(localDoses(NOW), null) // sem catálogo: só a lista do servidor
+  withCat(Z)
+  const all = localDoses(NOW)
+  assert.deepEqual(all.map((d) => d.scheduled_for), [at(12), at(12, 25), at(12, 26), at(12, 27), at(12, 28), at(12, 29), at(12, 30)])
+  assert.equal(localDoses(NOW, 1).length, 1)
+  Z.storage.setItem('days', JSON.stringify({ '2026-10-24': { date: '2026-10-24', doses: [{ ...dose(), done: true }] } }))
+  assert.equal(localDoses(NOW).length, 6)
+  Z.storage.setItem('queue', JSON.stringify([{ id: 'q1', type: 'meds', date: '2026-10-25', data: { ...all[1], status: 'skipped' } }]))
+  assert.equal(localDoses(NOW).length, 5)
+  Z.storage.setItem('queue', '[]')
+  Z.storage.setItem('serverDoses', JSON.stringify([{ ...all[2], done: true }]))
+  assert.equal(localDoses(NOW).length, 5)
+  // Storage corrompido e catálogo sem horários são tolerados.
+  Z.storage.setItem('days', '{ruim')
+  Z.storage.setItem('serverDoses', '{ruim')
+  assert.equal(localDoses(NOW).length, 7)
+  withCat(Z, { medications: [{ id: 'x' }] })
+  assert.equal(localDoses(NOW), null)
+  Z.storage.setItem('catalog', '{ruim')
+  assert.equal(localDoses(NOW), null)
+})
+
+test('scheduleReminders: sem sync, agenda a janela do catálogo e respeita o done do servidor', async () => {
+  const Z = reset()
+  withCat(Z)
+  const { scheduleReminders } = await load('utils/reminders.js')
+  assert.equal(scheduleReminders([], NOW).length, 7)
+  const plan = JSON.parse(Z.storage.getItem('plan'))
+  assert.equal(plan.length, 7)
+  assert.ok(plan.every((p) => p.id && p.key.startsWith('m|s|')))
+  assert.equal(scheduleReminders([{ ...dose(), done: true }], NOW).length, 6)
+  assert.equal(JSON.parse(Z.storage.getItem('serverDoses')).length, 1)
+  assert.equal(JSON.parse(Z.storage.getItem('alarms')).length, 6)
+})
+
+test('topUpReminders: completa o que falta, com teto, sem duplicar e sem ressuscitar alarme já disparado', async () => {
+  const Z = reset()
+  withCat(Z)
+  const { topUpReminders } = await load('utils/reminders.js')
+  assert.equal(topUpReminders(NOW, 2), 2)
+  assert.equal(topUpReminders(NOW, 2), 0) // guarda de 6 h
+  assert.equal(topUpReminders(NOW, 2, { force: true }), 2)
+  assert.equal(topUpReminders(NOW, 30, { force: true }), 3)
+  assert.equal(Z.alarm._map.size, 7)
+  const id = [...Z.alarm._map.keys()][0]
+  Z.alarm.cancel(id)
+  Z.storage.setItem('alarms', JSON.stringify([...Z.alarm._map.keys()]))
+  assert.equal(topUpReminders(NOW, 1, { force: true }), 1) // o id morto sai do plano
+  assert.equal(Z.alarm._map.size, 7)
+  Z.alarm.getAll = () => { throw new Error('indisponível') }
+  assert.equal(topUpReminders(NOW, 30, { force: true }), 0) // sem getAllAlarms confia no plano
+})
+
+test('topUpReminders: dose adiada não ganha alarme novo; storage antigo migra só quando permitido', async () => {
+  let Z = reset()
+  withCat(Z)
+  let { topUpReminders, localDoses } = await load('utils/reminders.js')
+  const first = localDoses(NOW)[0]
+  Z.storage.setItem('snoozes', JSON.stringify([{ id: 50, time: NOW.getTime() / 1000 + 600, dose: first }]))
+  Z.alarm._map.set(50, {})
+  assert.equal(topUpReminders(NOW, 30, { force: true }), 6)
+
+  Z = reset()
+  withCat(Z)
+  Z.storage.setItem('alarms', JSON.stringify([99]))
+  Z.alarm._map.set(99, {})
+  ;({ topUpReminders } = await load('utils/reminders.js'))
+  assert.equal(topUpReminders(NOW, 2, { force: true, migrate: false }), 0)
+  assert.equal(Z.alarm._map.has(99), true)
+  assert.equal(topUpReminders(NOW, 2, { force: true }), 7) // scheduleReminders da migração
+  assert.equal(Z.alarm._map.has(99), false)
+  // plano e ids válidos: nada a migrar; plano corrompido vira lista vazia
+  Z.storage.setItem('plan', '{ruim')
+  Z.storage.setItem('alarms', '{ruim')
+  assert.equal(topUpReminders(NOW, 1, { force: true }), 1)
+})
+
+test('serviço: o disparo completa a janela pelo catálogo, sem sync', async () => {
+  const Z = reset({ now: new Date(2026, 9, 24, 12, 1) })
+  withCat(Z)
+  await load('app-service/med_reminder.js')
+  Z.service.onInit(JSON.stringify(dose())) // 12:00 já passou: agenda as próximas
+  assert.equal(Z.notified.length, 1)
+  assert.equal(Z.alarm._map.size, 6)
+  assert.ok([...Z.alarm._map.values()].every((a) => a.url === 'app-service/med_reminder'))
+})
