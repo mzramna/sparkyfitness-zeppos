@@ -22,6 +22,10 @@ test('catálogo: containers, remédios, tipos, alimentos sem duplicata, sintomas
   const c = await api.fetchCatalog()
   assert.deepEqual(c.containers, [{ id: 3, name: 'Copo', volume: 250, unit: 'ml', volume_ml: 250, is_primary: true }])
   assert.deepEqual(c.medications.map((m) => m.id), ['m1', 'm2'])
+  // Horários no catálogo: o relógio completa a janela de lembretes sem sync.
+  assert.deepEqual(c.medications[0].schedules.map((s) => [s.id, s.time_of_day, s.dose_amount]),
+    [['s1', '08:00:00', null], ['s2', '20:00:00', 250]])
+  assert.deepEqual([c.medications[0].is_active, c.medications[0].created_at, c.medications[1].schedules], [true, null, []])
   assert.deepEqual(c.mealTypes, [{ id: 'b', name: 'Breakfast' }]) // o oculto fica de fora
   assert.deepEqual(c.foods.map((f) => f.food_id), ['f1', 'f3']) // f1 aparece em favoritos e recentes; f2 não tem variante
   assert.deepEqual(c.symptoms, [{ id: 'sy1', name: 'Dor de cabeça' }])

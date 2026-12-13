@@ -116,11 +116,18 @@ export async function fetchToday(now = new Date()) {
       is_primary
     })),
     doses: dueDoses(meds, entries, now),
-    medications: meds.map(({ id, name, dose_amount, dose_unit, strength_value, strength_unit }) => ({
+    // Horários junto do catálogo: a página completa a janela de lembretes sem sync.
+    medications: meds.map(({ id, name, dose_amount, dose_unit, strength_value, strength_unit, is_active, created_at, schedules }) => ({
       id,
       name,
       dose_amount: dose_amount ?? strength_value ?? null,
-      dose_unit: dose_unit ?? strength_unit ?? null
+      dose_unit: dose_unit ?? strength_unit ?? null,
+      is_active: is_active !== false,
+      created_at: created_at ?? null,
+      schedules: (schedules || []).map((s) => ({ id: s.id, schedule_type_id: s.schedule_type_id,
+        time_of_day: s.time_of_day ?? null, days_of_week: s.days_of_week ?? null, interval_days: s.interval_days ?? null,
+        day_of_month: s.day_of_month ?? null, cycle_on_days: s.cycle_on_days ?? null, cycle_off_days: s.cycle_off_days ?? null,
+        start_date: s.start_date ?? null, end_date: s.end_date ?? null, active: s.active !== false, dose_amount: s.dose_amount ?? null }))
     })),
     cycle: cycle && cycle.settings ? { phase: cycle.phase, cycleDay: cycle.cycleDay, isLate: !!(cycle.late && cycle.late.isLate) } : null,
     flowLevels: FLOW_LEVELS,

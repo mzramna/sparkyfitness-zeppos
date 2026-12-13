@@ -10,6 +10,7 @@ Resposta: `{ synced: string[], catalog?: Catalog, day?: Day, alarms?: Dose[] | n
 - `offline`: só junto de `error`; o `fetch` do celular rejeitou (sem internet), não é erro HTTP. O relógio só usa a rota reserva (Wi‑Fi) com `offline`; erro do servidor não troca de rota. NÃO VERIFICADO: que o `fetch` do Side Service rejeita (e não resolve) quando o celular está sem internet; a docs.zepp.com não diz isso de forma explícita. Risco aceito: a entrada em voo quando o `fetch` rejeita pode ter sido gravada e é reenviada pela reserva (possível duplicata de 1 registro).
 - `synced`: ids confirmados pelo servidor + ids de `health` descartados fora do modo `direct` (o relógio os tira da fila).
 - `alarms`: doses dos **próximos 7 dias** (hoje + 6) para os lembretes, independente de `date`. Só vem junto com `day`. **`null`** = a busca de remédios ou de entradas falhou: o relógio não mexe nos alarmes existentes e avisa no toast (`dash.remindersStale`); `[]` = não há doses (cancela). O relógio agenda no máximo 30 alarmes (`MAX_ALARMS`), os mais próximos. No `legacy/` a resposta do sync também traz `alarms` (mesmo formato); `today.doses` segue hoje+amanhã para a lista.
+- A janela de 7 dias é completada no relógio com `catalog.medications[].schedules` (modern) e `today.medications[].schedules` (legacy): o alarme é local e continua disparando sem rede e sem celular; Tomado/Pular fica na fila até o próximo sync. Detalhes em `docs/plans/offline-reminder-window.md`.
 - `sensorMode` e `config` vêm também na resposta de erro.
 
 ### `day` — `{ date: string }`
@@ -51,7 +52,10 @@ Regras de `oral`, `oral_edit` e `oral_delete`:
 ```
 {
   containers: [{ id, name, volume, unit, volume_ml, is_primary }],
-  medications: [{ id, name, dose_amount, dose_unit }],   // ativos, para registro avulso (PRN)
+  medications: [{ id, name, dose_amount, dose_unit, is_active, created_at,
+                  schedules: [{ id, schedule_type_id, time_of_day, days_of_week, interval_days, day_of_month,
+                                cycle_on_days, cycle_off_days, start_date, end_date, active, dose_amount }] }],
+                                                          // ativos, para PRN e para a janela de lembretes sem sync
   mealTypes: [{ id, name }],
   foods: [{ food_id, name, variant_id, quantity, unit }], // favoritos, recentes, mais usados (sem duplicar)
   symptoms: [{ id, name }],

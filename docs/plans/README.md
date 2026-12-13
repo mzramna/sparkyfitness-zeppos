@@ -26,6 +26,7 @@ a tabela abaixo cita o arquivo pelo nome, e plano de branch ainda não mergeada 
 
 | Plano | Feature | Origem no SparkyFitness | Branch | Status |
 |---|---|---|---|---|
+| `offline-reminder-window.md` | Lembretes sem sync: janela de 7 dias recalculada pelo catálogo no relógio (modern e legacy) | pedido do usuário | `feat/offline-reminder-window` | implementado (pendente de validação no relógio) |
 | `med-reminder-snooze.md` | Adiar o lembrete de remédio no relógio | v1.11 — `feat(mobile): add configurable "Remind in" medication snooze` (#3005) | `feat/med-reminder-snooze` | implementado |
 | `configurable-snooze.md` | Tempo do adiamento configurável (5/10/15/30 min) | v1.11 — follow-up do "Remind in" (#3005) | `feat/configurable-snooze` | implementado |
 | `symptom-severity.md` | Severidade do sintoma (1–5) | v1.11 — `feat(symptoms): track impact over time next to severity` (#3031) | `feat/symptom-severity` | implementado |

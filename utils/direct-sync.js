@@ -99,9 +99,15 @@ async function fetchCatalog(call, sensorMode) {
       id: c.id, name: c.name, volume: Number(c.volume), unit: c.unit,
       volume_ml: calcVolumeMl(c.volume, c.unit, c.volume_ml), is_primary: c.is_primary
     })),
+    // Horários junto do catálogo: o relógio completa a janela de lembretes sem sync.
     medications: (meds || []).map((m) => ({
       id: m.id, name: m.name,
-      dose_amount: m.dose_amount ?? m.strength_value ?? null, dose_unit: m.dose_unit ?? m.strength_unit ?? null
+      dose_amount: m.dose_amount ?? m.strength_value ?? null, dose_unit: m.dose_unit ?? m.strength_unit ?? null,
+      is_active: m.is_active !== false, created_at: m.created_at ?? null,
+      schedules: (m.schedules || []).map((s) => ({ id: s.id, schedule_type_id: s.schedule_type_id,
+        time_of_day: s.time_of_day ?? null, days_of_week: s.days_of_week ?? null, interval_days: s.interval_days ?? null,
+        day_of_month: s.day_of_month ?? null, cycle_on_days: s.cycle_on_days ?? null, cycle_off_days: s.cycle_off_days ?? null,
+        start_date: s.start_date ?? null, end_date: s.end_date ?? null, active: s.active !== false, dose_amount: s.dose_amount ?? null }))
     })),
     mealTypes: (mealTypes || []).filter((m) => m.is_visible !== false).map(({ id, name }) => ({ id, name })),
     foods: foodList,

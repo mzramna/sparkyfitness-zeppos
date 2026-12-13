@@ -344,3 +344,69 @@ test('legacy: onInit de list nunca lança e this.params é sempre objeto', async
     assert.deepEqual(Z.page.params, want, `entrada ${String(input)}`)
   }
 })
+
+// ---- janela offline (plano offline-reminder-window) ----
+
+const legacyMeds = () => [{ id: 'm1', name: 'Med', dose_amount: 5, dose_unit: 'mg', is_active: true,
+  schedules: [{ id: 's1', schedule_type_id: 'daily', time_of_day: '12:00:00' }] }]
+const legacyToday = (T = fixture()) => JSON.stringify({ ...T, medications: legacyMeds(), doses: [] })
+
+test('legacy: localDoses usa os horários do today; catálogo sem horários devolve null', async () => {
+  const Z = reset()
+  legacyGlobals(Z)
+  const now = new Date(2026, 9, 24, 10)
+  files.set('today.json', legacyToday())
+  const { localDoses } = await load('legacy/utils/reminders.js')
+  const all = localDoses(now)
+  assert.equal(all.length, 7)
+  assert.equal(localDoses(now, 1).length, 1)
+  files.set('today.json', JSON.stringify({ ...fixture(), medications: legacyMeds(), doses: [{ ...all[0], done: true }] }))
+  assert.equal(localDoses(now).length, 6)
+  files.set('today.json', JSON.stringify({ ...fixture(), medications: [{ id: 'x' }], doses: [] }))
+  assert.equal(localDoses(now), null)
+  files.set('today.json', JSON.stringify({ ...fixture(), medications: [{ id: 'm', name: 'M',
+    schedules: [{ id: 's', schedule_type_id: 'daily', time_of_day: 5 }] }], doses: [] }))
+  assert.equal(localDoses(now), null) // horário inválido não derruba o sync
+})
+
+test('legacy: scheduleReminders completa a janela local e refreshReminders a reagenda', async () => {
+  const Z = reset()
+  legacyGlobals(Z)
+  const now = new Date(2026, 9, 24, 10)
+  files.set('today.json', legacyToday())
+  const { scheduleReminders, refreshReminders } = await load('legacy/utils/reminders.js')
+  assert.equal(scheduleReminders([], now).length, 7)
+  assert.equal(JSON.parse(files.get('alarm_doses.json')).length, 7)
+  Z.alarm._map.clear()
+  assert.equal(refreshReminders(now).length, 7)
+})
+
+test('legacy: página aberta pelo alarme completa a janela sem sync', async () => {
+  const Z = reset()
+  legacyGlobals(Z)
+  files.set('today.json', legacyToday())
+  await load('legacy/page/list.js')
+  Z.page.onInit(JSON.stringify({ key: 'dose', dose: FUTURE, reminder: true }))
+  Z.page.build()
+  assert.equal(JSON.parse(files.get('alarms.json')).length, 7)
+  assert.equal(JSON.parse(files.get('alarm_doses.json')).length, 7)
+})
+
+test('legacy: fetchToday guarda os horários dos remédios no catálogo', async () => {
+  const Z = reset()
+  legacyGlobals(Z)
+  globalThis.settings = { settingsStorage: { getItem: (k) => ({ server: 'https://sf.test', apiKey: 'k' })[k] } }
+  const meds = [{ id: 'm1', name: 'Med', is_active: true,
+    schedules: [{ id: 's1', schedule_type_id: 'daily', time_of_day: '08:00:00', active: true }] }]
+  globalThis.fetch = async ({ url }) => ({ status: 200, body: JSON.stringify(
+    url.includes('daily-summary') ? { goals: {}, calorieBalance: {}, foodEntries: [] }
+      : url.includes('/medications/entries') ? []
+        : url.includes('/medications') ? meds
+          : url.includes('water-containers') ? []
+            : url.includes('favorites') || url.includes('/foods') ? {}
+              : url.includes('user-preferences') ? null : []) })
+  const { fetchToday } = await load('legacy/app-side/api.js')
+  const day = await fetchToday(new Date(2026, 9, 24, 10))
+  assert.deepEqual(day.medications[0].schedules.map((s) => [s.id, s.time_of_day]), [['s1', '08:00:00']])
+  assert.equal(day.medications[0].is_active, true)
+})
