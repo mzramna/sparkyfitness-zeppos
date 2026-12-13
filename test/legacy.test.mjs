@@ -410,3 +410,17 @@ test('legacy: fetchToday guarda os horários dos remédios no catálogo', async 
   assert.deepEqual(day.medications[0].schedules.map((s) => [s.id, s.time_of_day]), [['s1', '08:00:00']])
   assert.equal(day.medications[0].is_active, true)
 })
+
+test('legacy: coroa no jejum muda as horas e deriva o fasting_type enviado', async () => {
+  const Z = reset()
+  legacyGlobals(Z)
+  files.set('today.json', JSON.stringify({ ...fixture(), fasting: null, fastingPrefs: { fasting_type: '16:8', hours: 16 } }))
+  await load('legacy/page/fasting.js')
+  Z.page.build()
+  Z.crown(0, 1)
+  Z.crown(0, 1)
+  tap(Z, 'Iniciar')
+  const q = JSON.parse(files.get('queue.json'))
+  assert.equal(q.at(-1).data.fasting_type, '18:6')
+  assert.equal(JSON.parse(files.get('today.json')).fasting.fasting_type, '18:6')
+})
