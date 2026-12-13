@@ -217,73 +217,81 @@ test('legacy: sync agenda alarms (7 dias) e com alarms null preserva os alarmes 
   // Sem stubs: um 2º grafo (?stubs=) do mesmo arquivo dilui a cobertura do legacy (#51); troca só o request.
   const { messageBuilder } = await load('legacy/utils/message.js')
   messageBuilder.request = async () => globalThis.__resp
-  await load('legacy/page/index.js')
-  files.set('alarms.json', '[]')
-  globalThis.__resp = { synced: [], today: fixture(), alarms: [FUTURE] }
-  Z.page.build()
-  Z.page.sync()
-  await new Promise((r) => setTimeout(r, 20))
-  assert.equal(Z.alarm._map.size, 1)
-  globalThis.__resp = { synced: [], today: fixture(), alarms: null }
-  Z.page.sync()
-  await new Promise((r) => setTimeout(r, 20))
-  assert.equal(Z.alarm._map.size, 1, 'alarms null não cancela nada')
-  assert.ok(Z.calls.some((c) => c[0] === 'toast' && /lembretes não atualizados/.test(c[1])))
-  delete globalThis.__resp
-  delete messageBuilder.request
+  try {
+    await load('legacy/page/index.js')
+    files.set('alarms.json', '[]')
+    globalThis.__resp = { synced: [], today: fixture(), alarms: [FUTURE] }
+    Z.page.build()
+    Z.page.sync()
+    await new Promise((r) => setTimeout(r, 20))
+    assert.equal(Z.alarm._map.size, 1)
+    globalThis.__resp = { synced: [], today: fixture(), alarms: null }
+    Z.page.sync()
+    await new Promise((r) => setTimeout(r, 20))
+    assert.equal(Z.alarm._map.size, 1, 'alarms null não cancela nada')
+    assert.ok(Z.calls.some((c) => c[0] === 'toast' && /lembretes não atualizados/.test(c[1])))
+  } finally { delete globalThis.__resp; delete messageBuilder.request }
 })
 
 test('legacy: sync em andamento: 2º toque não reenvia a fila (#69) e a trava sai no fim, com sucesso ou erro', async () => {
   const Z = reset()
   legacyGlobals(Z)
   files.set('today.json', JSON.stringify(fixture()))
-  globalThis.__sent = []
-  const stubs = { message: 'export const messageBuilder = { request: (m) => { globalThis.__sent.push(m); return new Promise((ok, no) => { globalThis.__rel = { ok, no } }) } }' }
-  await load('legacy/page/index.js', stubs)
-  Z.page.build()
-  const toasts = () => Z.calls.filter((c) => c[0] === 'toast').map((c) => c[1])
-  const first = Z.page.sync()
-  await new Promise((r) => setTimeout(r, 5))
-  await Z.page.sync()
-  assert.equal(globalThis.__sent.length, 1, 'um único pedido com o primeiro ainda pendente')
-  assert.equal(toasts().filter((x) => x === 'Sincronizando...').length, 2, 'o 2º toque repete o aviso de sincronizando')
-  globalThis.__rel.ok({ synced: [] })
-  await first
-  // Erro de conexão também libera: o próximo toque envia de novo.
-  const second = Z.page.sync()
-  await new Promise((r) => setTimeout(r, 5))
-  assert.equal(globalThis.__sent.length, 2)
-  globalThis.__rel.no(new Error('ble'))
-  await second
-  Z.page.sync()
-  await new Promise((r) => setTimeout(r, 5))
-  assert.equal(globalThis.__sent.length, 3, 'depois do erro, sincroniza de novo')
-  globalThis.__rel.ok({ synced: [] })
-  await new Promise((r) => setTimeout(r, 5))
-  delete globalThis.__sent; delete globalThis.__rel
+  // Sem stubs: um 2º grafo (?stubs=) dilui a cobertura do legacy (#51); troca só o request.
+  const sent = []
+  let rel
+  const { messageBuilder } = await load('legacy/utils/message.js')
+  messageBuilder.request = (m) => { sent.push(m); return new Promise((ok, no) => { rel = { ok, no } }) }
+  try {
+    await load('legacy/page/index.js')
+    Z.page.build()
+    const toasts = () => Z.calls.filter((c) => c[0] === 'toast').map((c) => c[1])
+    const first = Z.page.sync()
+    await new Promise((r) => setTimeout(r, 5))
+    await Z.page.sync()
+    assert.equal(sent.length, 1, 'um único pedido com o primeiro ainda pendente')
+    assert.equal(toasts().filter((x) => x === 'Sincronizando...').length, 2, 'o 2º toque repete o aviso de sincronizando')
+    rel.ok({ synced: [] })
+    await first
+    // Erro de conexão também libera: o próximo toque envia de novo.
+    const second = Z.page.sync()
+    await new Promise((r) => setTimeout(r, 5))
+    assert.equal(sent.length, 2)
+    rel.no(new Error('ble'))
+    await second
+    Z.page.sync()
+    await new Promise((r) => setTimeout(r, 5))
+    assert.equal(sent.length, 3, 'depois do erro, sincroniza de novo')
+    rel.ok({ synced: [] })
+    await new Promise((r) => setTimeout(r, 5))
+  } finally { delete messageBuilder.request }
 })
 
 test('legacy: a trava de sync fica no app e vale para a página recarregada no meio do sync', async () => {
   const globalData = {}
   globalThis.getApp = () => ({ _options: { globalData } })
+  // Sem stubs (#51): o módulo fica compartilhado; a página é re-registrada e o globalData do app é conferido.
+  const sent = []
+  let rel
+  const { messageBuilder } = await load('legacy/utils/message.js')
+  messageBuilder.request = (m) => { sent.push(m); return new Promise((ok) => { rel = ok }) }
   try {
     const Z = reset()
     legacyGlobals(Z)
     files.set('today.json', JSON.stringify(fixture()))
-    globalThis.__sent = []
-    const stubs = { message: 'export const messageBuilder = { request: (m) => { globalThis.__sent.push(m); return new Promise((ok) => { globalThis.__rel = ok }) } }' }
-    await load('legacy/page/index.js', stubs)
+    await load('legacy/page/index.js')
     Z.page.build()
     Z.page.sync()
     await new Promise((r) => setTimeout(r, 5))
-    await load('legacy/page/index.js', stubs) // reloadPage: página (e módulos) novos, pedido antigo em voo
+    assert.ok(globalData.syncingAt > 0, 'a trava está no globalData do app')
+    await load('legacy/page/index.js') // reloadPage: página nova, pedido antigo em voo
     Z.page.build()
     await Z.page.sync()
-    assert.equal(globalThis.__sent.length, 1, 'a página nova não reenvia a fila')
-    globalThis.__rel({ synced: [] })
+    assert.equal(sent.length, 1, 'a página nova não reenvia a fila')
+    rel({ synced: [] })
     await new Promise((r) => setTimeout(r, 5))
     assert.equal(globalData.syncingAt, 0)
-  } finally { delete globalThis.getApp; delete globalThis.__sent; delete globalThis.__rel }
+  } finally { delete globalThis.getApp; delete messageBuilder.request }
 })
 
 test('legacy: tela da dose (Tomei) reagenda a janela guardada inteira menos a dose feita', async () => {

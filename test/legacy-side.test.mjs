@@ -146,7 +146,7 @@ test('legacy app-side: sync envia a fila (saúde só no modo direto), método de
   delete globalThis.settings
   globalThis.settingsStorage = { getItem: (k) => ({ sensorMode: 'direct' })[k] }
   r = await ask({ method: 'sync', params: { entries: [] } })
-  assert.deepEqual(r, { error: 'err.noConfig', config: { server: '', apiKey: '', sensorMode: 'direct' } })
+  assert.deepEqual(r, { synced: [], error: 'err.noConfig', config: { server: '', apiKey: '', sensorMode: 'direct' } })
   delete globalThis.settingsStorage
   r = await ask({ method: 'sync', params: { entries: [] } })
   assert.deepEqual(r.config, { server: '', apiKey: '', sensorMode: 'health-connect' })

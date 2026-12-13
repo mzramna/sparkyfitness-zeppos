@@ -96,7 +96,7 @@ test('legacy queue: lê e grava JSON, ignora arquivo vazio ou inválido e sem hm
   q.addWater({ id: 'c', volume: 300 }, 1); assert.equal(q.loadToday().water.ml, 300)
   q.addWater({ id: 'c' }, 1); assert.equal(q.loadToday().water.ml, 300)
   q.saveToday({}); q.addWater({ id: 'c', volume_ml: 250 }, 1)
-  assert.equal(q.load().length, 6)
+  assert.deepEqual(q.load().map((x) => x.type), ['weight', 'weight', 'water', 'water', 'water', 'water'])
   const fs = globalThis.hmFS
   try {
     delete globalThis.hmFS

@@ -78,7 +78,10 @@ test('legacy jejum ativo: arco, tempo decorrido/restante que atualiza, coroa nã
     assert.ok(texts(Z).includes('2:00'))
     Z.clock.advance(60000); timers[0]()
     assert.ok(texts(Z).includes('2:01'))
+    const [shown, queued] = [texts(Z).join('|'), files.get('queue.json')]
     Z.crown(0, 1)
+    assert.equal(texts(Z).join('|'), shown, 'coroa não mexe na tela')
+    assert.equal(files.get('queue.json'), queued, 'coroa não enfileira')
     tap(Z, 'Encerrar')
     assert.equal(JSON.parse(files.get('queue.json'))[0].type, 'fast_end')
     assert.equal(JSON.parse(files.get('today.json')).fasting, null)
@@ -146,23 +149,24 @@ test('legacy dashboard sync: config salva, erro traduzido, sem today atualiza o 
   const asked = []
   let resp
   messageBuilder.request = async (p) => { asked.push(p); if (resp instanceof Error) throw resp; return resp }
-  resp = { synced: ['a'], error: 'err.noConfig', config: { server: 's' } }
-  await Z.page.sync(); await tick()
-  assert.equal(asked[0].params.entries.length, 2)
-  assert.deepEqual(JSON.parse(files.get('sp:config')), { server: 's' })
-  assert.ok(toasts(Z).at(-1).startsWith('Erro: '))
-  assert.ok(!toasts(Z).at(-1).includes('err.'))
-  assert.ok(texts(Z).some((x) => x === 'Sincronizar (1)'))
-  resp = undefined
-  await Z.page.sync(); await tick()
-  assert.equal(toasts(Z).at(-1), t('fmt.sent').replace('{n}', 0).replace('{via}', t('dash.viaPhone')))
-  resp = { synced: null, today: fixture(), alarms: 'x' }
-  await Z.page.sync(); await tick()
-  assert.deepEqual(reloads(Z).at(-1), { url: 'page/index' })
-  resp = new Error('ble')
-  await Z.page.sync(); await tick()
-  assert.equal(toasts(Z).at(-1), 'Celular desconectado')
-  delete messageBuilder.request
+  try {
+    resp = { synced: ['a'], error: 'err.noConfig', config: { server: 's' } }
+    await Z.page.sync(); await tick()
+    assert.equal(asked[0].params.entries.length, 2)
+    assert.deepEqual(JSON.parse(files.get('sp:config')), { server: 's' })
+    assert.ok(toasts(Z).at(-1).startsWith('Erro: '))
+    assert.ok(!toasts(Z).at(-1).includes('err.'))
+    assert.ok(texts(Z).some((x) => x === 'Sincronizar (1)'))
+    resp = undefined
+    await Z.page.sync(); await tick()
+    assert.equal(toasts(Z).at(-1), t('fmt.sent').replace('{n}', 0).replace('{via}', t('dash.viaPhone')))
+    resp = { synced: null, today: fixture(), alarms: 'x' }
+    await Z.page.sync(); await tick()
+    assert.deepEqual(reloads(Z).at(-1), { url: 'page/index' })
+    resp = new Error('ble')
+    await Z.page.sync(); await tick()
+    assert.equal(toasts(Z).at(-1), 'Celular desconectado')
+  } finally { delete messageBuilder.request }
 })
 
 test('legacy dashboard sync: alarmes que falham ao agendar não derrubam o sync; sem syncBtn não lança', async () => {
@@ -251,7 +255,7 @@ test('legacy lista: vazia, sem cache, chave desconhecida, abas em volta e coroa 
   assert.ok(texts(Z).includes(t('dash.syncToDownload')))
 })
 
-test('legacy lista aberta pelo alarme vibra e completa a janela; sensor que falha não lança', async () => {
+test('legacy lista aberta pelo alarme vibra; sensor que falha não lança (janela: ver legacy.test.mjs)', async () => {
   const T = fixture()
   const Z = fresh(T)
   await load('legacy/page/list.js')
