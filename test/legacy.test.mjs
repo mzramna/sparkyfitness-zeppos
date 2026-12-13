@@ -243,18 +243,44 @@ test('legacy: sync em andamento: 2º toque não reenvia a fila (#69) e a trava s
   await new Promise((r) => setTimeout(r, 5))
   await Z.page.sync()
   assert.equal(globalThis.__sent.length, 1, 'um único pedido com o primeiro ainda pendente')
-  assert.equal(toasts().filter((x) => x === toasts()[0]).length, 2, 'o 2º toque repete o aviso de sincronizando')
+  assert.equal(toasts().filter((x) => x === 'Sincronizando...').length, 2, 'o 2º toque repete o aviso de sincronizando')
   globalThis.__rel.ok({ synced: [] })
   await first
-  assert.equal(Z.page.syncing, false)
   // Erro de conexão também libera: o próximo toque envia de novo.
   const second = Z.page.sync()
   await new Promise((r) => setTimeout(r, 5))
   assert.equal(globalThis.__sent.length, 2)
   globalThis.__rel.no(new Error('ble'))
   await second
-  assert.equal(Z.page.syncing, false)
+  Z.page.sync()
+  await new Promise((r) => setTimeout(r, 5))
+  assert.equal(globalThis.__sent.length, 3, 'depois do erro, sincroniza de novo')
+  globalThis.__rel.ok({ synced: [] })
+  await new Promise((r) => setTimeout(r, 5))
   delete globalThis.__sent; delete globalThis.__rel
+})
+
+test('legacy: a trava de sync fica no app e vale para a página recarregada no meio do sync', async () => {
+  const globalData = {}
+  globalThis.getApp = () => ({ _options: { globalData } })
+  try {
+    const Z = reset()
+    legacyGlobals(Z)
+    files.set('today.json', JSON.stringify(fixture()))
+    globalThis.__sent = []
+    const stubs = { message: 'export const messageBuilder = { request: (m) => { globalThis.__sent.push(m); return new Promise((ok) => { globalThis.__rel = ok }) } }' }
+    await load('legacy/page/index.js', stubs)
+    Z.page.build()
+    Z.page.sync()
+    await new Promise((r) => setTimeout(r, 5))
+    await load('legacy/page/index.js', stubs) // reloadPage: página (e módulos) novos, pedido antigo em voo
+    Z.page.build()
+    await Z.page.sync()
+    assert.equal(globalThis.__sent.length, 1, 'a página nova não reenvia a fila')
+    globalThis.__rel({ synced: [] })
+    await new Promise((r) => setTimeout(r, 5))
+    assert.equal(globalData.syncingAt, 0)
+  } finally { delete globalThis.getApp; delete globalThis.__sent; delete globalThis.__rel }
 })
 
 test('legacy: tela da dose (Tomei) reagenda a janela guardada inteira menos a dose feita', async () => {

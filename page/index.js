@@ -13,6 +13,7 @@ import { doseText, dayLabel } from '../utils/time'
 import { fmt, num, errText } from '../utils/i18n'
 import { waterText, weightText } from '../utils/units'
 import { readParams } from '../utils/params'
+import { withSyncLock } from '../utils/sync-lock'
 
 const MACROS = ['protein', 'carbs', 'fat', 'fiber']
 
@@ -162,11 +163,9 @@ Page(BasePage({
       }, () => { showToast({ content: t('dash.disconnected') }); show(true) })
   },
   // Trava (#69): o pedido leva até 60 s e cada toque reenviaria a fila inteira, duplicando registros no
-  // servidor. Com um sync em andamento, o toque só repete o aviso. A trava sai no fim, com erro ou não.
-  async sync() {
-    if (this.syncing) { showToast({ content: t('dash.syncing') }); return }
-    this.syncing = true
-    try { await this.syncOnce() } finally { this.syncing = false }
+  // servidor. Com um sync em andamento (mesmo iniciado por outra instância da página), o toque só repete o aviso.
+  sync() {
+    return withSyncLock(() => this.syncOnce(), () => showToast({ content: t('dash.syncing') }))
   },
   async syncOnce() {
     showToast({ content: t('dash.syncing') })

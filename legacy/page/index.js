@@ -5,6 +5,7 @@ import { load, remove, loadToday, saveToday, addWater } from '../utils/queue'
 import { saveConfig } from '../utils/direct-sync'
 import { theme } from '../utils/theme'
 import { collectHealth } from '../utils/sensors'
+import { withSyncLock } from '../utils/sync-lock'
 import { scheduleReminders } from '../utils/reminders'
 import { doseText } from '../utils/time'
 import { messageBuilder } from '../utils/message'
@@ -200,17 +201,8 @@ Page({
     text({ x: 0, y: y + 70, w: 480, h: 60, text: '' })
   },
   // Trava (#69): igual ao modern; um 2º toque durante o pedido (até 60 s) reenviaria a fila e duplicaria registros.
-  async sync() {
-    if (this.syncing) {
-      hmUI.showToast({ text: t('dash.syncing') })
-      return
-    }
-    this.syncing = true
-    try {
-      await this.syncOnce()
-    } finally {
-      this.syncing = false
-    }
+  sync() {
+    return withSyncLock(() => this.syncOnce(), () => hmUI.showToast({ text: t('dash.syncing') }))
   },
   async syncOnce() {
     hmUI.showToast({ text: t('dash.syncing') })
