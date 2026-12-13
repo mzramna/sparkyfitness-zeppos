@@ -410,3 +410,47 @@ test('legacy: fetchToday guarda os horários dos remédios no catálogo', async 
   assert.deepEqual(day.medications[0].schedules.map((s) => [s.id, s.time_of_day]), [['s1', '08:00:00']])
   assert.equal(day.medications[0].is_active, true)
 })
+
+// ---- issue #67: humor e jejum gravados no servidor pelo pacote 1.0 ----
+
+test('legacy: humor vai para o servidor na escala 10..90 (2 -> 30, 5 -> 90)', async () => {
+  const Z = reset()
+  legacyGlobals(Z)
+  globalThis.settings = { settingsStorage: { getItem: (k) => ({ server: 'https://sf.test', apiKey: 'k' })[k] } }
+  const bodies = []
+  globalThis.fetch = async ({ url, body }) => { bodies.push([url, JSON.parse(body)]); return { status: 200, body: '{}' } }
+  const { sendEntry } = await load('legacy/app-side/api.js')
+  for (const v of [1, 2, 3, 4, 5]) await sendEntry({ type: 'mood', date: '2026-10-24', data: { mood_value: v } })
+  assert.ok(bodies.every(([url]) => url === 'https://sf.test/api/mood'))
+  assert.deepEqual(bodies.map(([, b]) => b), [10, 30, 50, 70, 90].map((mood_value) => ({ mood_value, entry_date: '2026-10-24' })))
+})
+
+test('legacy: coroa do jejum muda horas e fasting_type juntos; o envio usa os dois', async () => {
+  const Z = reset()
+  legacyGlobals(Z)
+  files.set('today.json', JSON.stringify(fixture())) // sem jejum ativo, prefs 16:8
+  await load('legacy/page/fasting.js')
+  Z.page.build()
+  for (let i = 0; i < 4; i++) Z.crown(0, 1) // 16 -> 20 h
+  const protocolo = Z.widgets.find((w) => String(w.props.text).includes('(20h)'))
+  assert.ok(protocolo, 'texto mostra o protocolo novo')
+  assert.ok(protocolo.props.text.includes('20:4'))
+  tap(Z, 'Iniciar jejum')
+  const item = JSON.parse(files.get('queue.json')).at(-1)
+  assert.equal(item.type, 'fast_start')
+  assert.equal(item.data.fasting_type, '20:4')
+  const h = (Date.parse(item.data.target_end_time) - Date.now()) / 3600e3
+  assert.ok(Math.abs(h - 20) < 0.01)
+  const T = JSON.parse(files.get('today.json'))
+  assert.equal(T.fasting.fasting_type, '20:4')
+  assert.equal(T.fastingPrefs.fasting_type, '20:4')
+
+  // limite de 48 h: o tipo não fica com horas negativas de janela
+  Z.calls.length = 0
+  Z.widgets.length = 0 // tap acha o primeiro botão: descarta os da tela anterior
+  files.set('today.json', JSON.stringify({ ...fixture(), fastingPrefs: { fasting_type: '16:8', hours: 47 } }))
+  Z.page.build()
+  Z.crown(0, 1); Z.crown(0, 1)
+  tap(Z, 'Iniciar jejum')
+  assert.equal(JSON.parse(files.get('queue.json')).at(-1).data.fasting_type, '48:0')
+})

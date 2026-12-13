@@ -165,7 +165,8 @@ const SENDERS = {
     const { name, ...d } = e.data
     return call('POST', '/api/food-entries/', { ...d, entry_date: e.date, entry_time: e.time })
   },
-  mood: (e) => call('POST', '/api/mood', { mood_value: e.data.mood_value, entry_date: e.date }),
+  // Relógio usa 1..5; o servidor guarda 10..100 (CONTRACT.md): mesma conta do app-side moderno.
+  mood: (e) => call('POST', '/api/mood', { mood_value: e.data.mood_value * 20 - 10, entry_date: e.date }),
   weight: (e) => call('POST', '/api/measurements/check-in', { entry_date: e.date, weight: e.data.weight_kg }),
   symptom: (e) => call('POST', '/api/v2/symptoms/entries', { symptom_id: e.data.symptom_id,
     symptom_name_snapshot: e.data.name, entry_date: e.date, logged_at: e.ts, source: SOURCE,
