@@ -214,8 +214,10 @@ test('legacy: sync agenda alarms (7 dias) e com alarms null preserva os alarmes 
   const Z = reset()
   legacyGlobals(Z)
   files.set('today.json', JSON.stringify(fixture()))
-  const stubs = { message: 'export const messageBuilder = { request: async () => globalThis.__resp }' }
-  await load('legacy/page/index.js', stubs)
+  // Sem stubs: um 2º grafo (?stubs=) do mesmo arquivo dilui a cobertura do legacy (#51); troca só o request.
+  const { messageBuilder } = await load('legacy/utils/message.js')
+  messageBuilder.request = async () => globalThis.__resp
+  await load('legacy/page/index.js')
   files.set('alarms.json', '[]')
   globalThis.__resp = { synced: [], today: fixture(), alarms: [FUTURE] }
   Z.page.build()
@@ -228,6 +230,7 @@ test('legacy: sync agenda alarms (7 dias) e com alarms null preserva os alarmes 
   assert.equal(Z.alarm._map.size, 1, 'alarms null não cancela nada')
   assert.ok(Z.calls.some((c) => c[0] === 'toast' && /lembretes não atualizados/.test(c[1])))
   delete globalThis.__resp
+  delete messageBuilder.request
 })
 
 test('legacy: tela da dose (Tomei) reagenda a janela guardada inteira menos a dose feita', async () => {
