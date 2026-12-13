@@ -8,6 +8,7 @@ import { hhmm, dayLabel } from '../utils/time'
 import { theme, datePill } from '../utils/theme'
 
 const hm = (ms) => { const m = Math.max(0, Math.floor(ms / 60000)); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}` }
+const CROWN_LOCK_MS = 150 // coroa dispara vários eventos por giro: uma ação (e uma gravação) por trava
 const ARC = { x: 110, y: 64, w: 260, h: 260, start_angle: -90, end_angle: 270, line_width: 24 }
 
 Page(BasePage({
@@ -48,7 +49,8 @@ Page(BasePage({
     // Sem jejum ativo a coroa escolhe as horas do protocolo, gravando no catálogo (só muda no sync).
     onDigitalCrown?.({
       callback: (key, degree) => {
-        if (f) return
+        if (f || this.crownLock || !degree) return
+        this.crownLock = setTimeout(() => { this.crownLock = null }, CROWN_LOCK_MS)
         const hours = Math.max(1, Math.min(48, (Number(prefs.hours) || 16) + (degree > 0 ? 1 : -1)))
         prefs.hours = hours
         prefs.fasting_type = `${hours}:${Math.max(0, 24 - hours)}`
@@ -72,6 +74,8 @@ Page(BasePage({
   },
   onDestroy() {
     clearInterval(this.timer)
+    clearTimeout(this.crownLock)
+    this.crownLock = null
     offDigitalCrown?.()
   }
 }))
