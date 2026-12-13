@@ -463,3 +463,89 @@ test('legacy: fetchToday guarda os horários dos remédios no catálogo', async 
   assert.deepEqual(day.medications[0].schedules.map((s) => [s.id, s.time_of_day]), [['s1', '08:00:00']])
   assert.equal(day.medications[0].is_active, true)
 })
+
+// Issue #73: a dose vai com o dia dela, não com o dia do toque; a lista marca a dose de amanhã.
+const at = (days, h) => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate() + days, h, 0) }
+const ymdOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
+test('legacy: Tomei na dose de amanhã grava o dia da dose (#73)', async () => {
+  const Z = reset()
+  legacyGlobals(Z)
+  const tomorrow = { ...ldose(1), scheduled_for: at(1, 8).toISOString() }
+  files.set('today.json', JSON.stringify({ ...fixture(), doses: [{ ...ldose(0), scheduled_for: at(0, 8).toISOString() }, tomorrow] }))
+  await load('legacy/page/list.js')
+  Z.page.onInit(JSON.stringify({ key: 'dose', dose: tomorrow }))
+  Z.page.build()
+  tap(Z, 'Tomei')
+  const [e] = JSON.parse(files.get('queue.json'))
+  assert.equal(e.date, ymdOf(at(1, 8)), 'entry_date = dia da dose')
+  assert.equal(e.data.schedule_id, 's1')
+  assert.equal(e.data.status, 'taken')
+  assert.equal(new Date(e.ts).toDateString(), new Date().toDateString(), 'ts continua o momento do toque')
+})
+
+test('legacy: Pular dose sem horário cai no dia do toque (#73)', async () => {
+  const Z = reset()
+  legacyGlobals(Z)
+  const d = { ...ldose(2), scheduled_for: undefined }
+  files.set('today.json', JSON.stringify({ ...fixture(), doses: [d] }))
+  await load('legacy/page/list.js')
+  Z.page.onInit(JSON.stringify({ key: 'dose', dose: d }))
+  Z.page.build()
+  tap(Z, 'Pulei')
+  assert.equal(JSON.parse(files.get('queue.json'))[0].date, ymdOf(new Date()))
+})
+
+test('legacy: aba de remédios distingue a dose de amanhã da de hoje (#73)', async () => {
+  const Z = reset()
+  legacyGlobals(Z)
+  files.set('today.json', JSON.stringify({ ...fixture(), doses: [
+    { ...ldose(0), label: 'Dipirona', scheduled_for: at(0, 8).toISOString() },
+    { ...ldose(1), label: 'Dipirona', scheduled_for: at(1, 8).toISOString() }] }))
+  await load('legacy/page/list.js')
+  Z.page.onInit(JSON.stringify({ key: 'meds' }))
+  Z.page.build()
+  const texts = Z.widgets.map((w) => w.props.text).filter((x) => typeof x === 'string')
+  assert.ok(texts.includes('08:00 Dipirona'), texts.join(' | '))
+  assert.ok(texts.includes('Amanhã 08:00 Dipirona'), texts.join(' | '))
+})
+
+test('legacy/utils/time: doseDate e doseDay (#73)', async () => {
+  const { doseDate, doseDay } = await import('../legacy/utils/time.js')
+  const now = new Date(2026, 11, 31, 23, 30)
+  const tr = (k) => ({ 'day.tomorrow': 'Amanhã' })[k]
+  assert.equal(doseDate(new Date(2027, 0, 1, 8).toISOString(), now), '2027-01-01')
+  assert.equal(doseDate(undefined, now), '2026-12-31')
+  assert.equal(doseDate('lixo', now), '2026-12-31')
+  assert.equal(doseDay(new Date(2026, 11, 31, 8).toISOString(), now, tr), '')
+  assert.equal(doseDay(new Date(2027, 0, 1, 8).toISOString(), now, tr), 'Amanhã')
+  assert.equal(doseDay(new Date(2027, 0, 3, 8).toISOString(), now, tr), '03/01')
+  assert.equal(doseDay(new Date(2026, 11, 30, 8).toISOString(), now, tr), '30/12')
+})
+
+test('legacy/utils/queue: push aceita o dia do registro separado do momento', async () => {
+  const Z = reset()
+  legacyGlobals(Z)
+  const { push } = await import('../legacy/utils/queue.js')
+  const d = new Date(2026, 4, 10, 23, 59)
+  push('meds', { x: 1 }, d, '2026-05-11')
+  push('mood', { x: 2 }, d)
+  const [a, b] = JSON.parse(files.get('queue.json'))
+  assert.equal(a.date, '2026-05-11')
+  assert.equal(a.time, '23:59')
+  assert.equal(b.date, '2026-05-10')
+})
+
+test('legacy: dose de ontem 23:30 aberta pelo alarme depois da meia-noite grava ontem (#73)', async () => {
+  const Z = reset()
+  legacyGlobals(Z)
+  const late = { ...ldose(3), scheduled_for: new Date(at(-1, 23).getTime() + 30 * 6e4).toISOString() }
+  files.set('today.json', JSON.stringify({ ...fixture(), doses: [late] }))
+  await load('legacy/page/list.js')
+  Z.page.onInit(JSON.stringify({ key: 'dose', dose: late, reminder: true }))
+  Z.page.build()
+  tap(Z, 'Tomei')
+  const [e] = JSON.parse(files.get('queue.json'))
+  assert.equal(e.date, ymdOf(at(-1, 23)))
+  assert.equal(e.data.scheduled_for, late.scheduled_for)
+})
