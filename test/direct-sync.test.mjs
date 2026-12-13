@@ -288,7 +288,7 @@ test('directSync: fast_end com GET do jejum atual falhando fica na fila (HTTP, s
     return { res: await directSync(queue), sent }
   }
 
-  for (const status of [500, 401]) {
+  for (const status of [500, 401, 404]) { // 404 também fica na fila: o servidor não usa 404 para "sem jejum"
     const { res, sent } = await run(async () => ({ status, body: '' }))
     assert.deepEqual(res.synced, ['w']) // o que veio antes já foi; fast_end e o resto ficam
     assert.match(res.error, new RegExp(`^HTTP ${status}`))
