@@ -1259,3 +1259,27 @@ test('units: tela de peso lê o cache de dias no máximo 2 vezes por build (buil
     assert.ok(n <= 2, `leituras de days: ${n}`)
   }
 })
+
+test('jejum: coroa muda as horas uma vez por giro (trava) e grava o catálogo só nesse passo', async () => {
+  const locks = new Map()
+  let n = 1
+  const st = globalThis.setTimeout, ct = globalThis.clearTimeout
+  globalThis.setTimeout = (fn) => { const id = n++; locks.set(id, fn); return id }
+  globalThis.clearTimeout = (id) => { locks.delete(id) }
+  try {
+    const r = await open('page/fasting.js', { days: [fixture()] })
+    const crown = (d) => r.Z.crown.callback(0, d)
+    const hours = () => r.Q.loadCatalog().fastingPrefs.hours
+    const h0 = hours()
+    crown(1); crown(1); crown(1) // vários eventos do mesmo giro
+    assert.equal(hours(), h0 + 1)
+    assert.equal(locks.size, 1)
+    ;[...locks.values()].forEach((fn) => fn()); locks.clear() // giro terminou: libera
+    crown(0); assert.equal(locks.size, 0) // giro 0 não age nem arma a trava
+    crown(-1); assert.equal(hours(), h0)
+    assert.equal(locks.size, 1)
+    r.page.onDestroy()
+    assert.equal(locks.size, 0)
+    assert.equal(r.page.crownLock, null)
+  } finally { globalThis.setTimeout = st; globalThis.clearTimeout = ct }
+})
