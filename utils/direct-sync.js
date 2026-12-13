@@ -306,7 +306,9 @@ export async function directSync(entries = [], date = todayStr()) {
           start_time: e.ts, target_end_time: e.data.target_end_time, fasting_type: e.data.fasting_type
         })
       } else if (e.type === 'fast_end') {
-        const cur = await call('GET', '/api/fasting/current').catch(() => null)
+        // Sem jejum ativo o servidor responde 200 null: já terminou (ex.: no app). Falha no GET (rede,
+        // prazo, 4xx/5xx) sobe e o item fica na fila, como no app-side (#71).
+        const cur = await call('GET', '/api/fasting/current')
         if (cur) await call('POST', '/api/fasting/end', { id: cur.id, start_time: cur.start_time, end_time: e.ts })
       } else if (e.type === 'health') {
         await call('POST', '/api/health-data', [{ ...e.data, date: e.date, source: SOURCE }])

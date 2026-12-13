@@ -268,6 +268,52 @@ test('directSync em modo health-connect não envia health mas inclui no synced',
   assert.equal(sent.some((s) => s.url.includes('/api/health-data')), false)
 })
 
+// #71: falha no GET do jejum atual não pode tirar o fim do jejum da fila sem o POST /api/fasting/end.
+test('directSync: fast_end com GET do jejum atual falhando fica na fila (HTTP, sem rede, prazo)', async () => {
+  reset()
+  const { saveConfig, directSync } = await load('utils/direct-sync.js')
+  saveConfig({ server: 'https://sparky.test', apiKey: 'k' })
+  const queue = [
+    { id: 'w', type: 'water', date: '2026-10-25', data: { ml: 250 } },
+    { id: 'f', type: 'fast_end', ts: '2026-10-25T12:00:00Z', data: {} },
+    { id: 'm', type: 'mood', date: '2026-10-25', data: { mood_value: 3 } }
+  ]
+  const run = async (current) => {
+    const sent = []
+    globalThis.fetch = async ({ url, method }) => {
+      sent.push(`${method} ${url}`)
+      if (method === 'GET' && url.endsWith('/api/fasting/current')) return current()
+      return { status: 200, body: '{}' }
+    }
+    return { res: await directSync(queue), sent }
+  }
+
+  for (const status of [500, 401]) {
+    const { res, sent } = await run(async () => ({ status, body: '' }))
+    assert.deepEqual(res.synced, ['w']) // o que veio antes já foi; fast_end e o resto ficam
+    assert.match(res.error, new RegExp(`^HTTP ${status}`))
+    assert.equal(res.offline, undefined)
+    assert.equal(sent.some((s) => s.includes('/api/fasting/end')), false)
+    assert.equal(sent.some((s) => s.includes('/api/mood')), false)
+  }
+
+  const off = await run(async () => { throw new Error('network down') })
+  assert.deepEqual(off.res.synced, ['w'])
+  assert.equal(off.res.offline, true)
+
+  const realTimeout = globalThis.setTimeout
+  globalThis.setTimeout = (fn) => realTimeout(fn, 0) // prazo do sync estoura na hora
+  try {
+    const late = await run(() => new Promise(() => {}))
+    assert.deepEqual(late.res.synced, ['w'])
+    assert.ok(late.res.error)
+  } finally { globalThis.setTimeout = realTimeout }
+
+  const ok = await run(async () => ({ status: 200, body: JSON.stringify({ id: 7, start_time: '2026-10-24T20:00:00Z' }) }))
+  assert.deepEqual(ok.res.synced, ['w', 'f', 'm'])
+  assert.ok(ok.sent.includes('POST https://sparky.test/api/fasting/end'))
+})
+
 test('directSync: fast_end sem jejum ativo, erros sem corpo e respostas vazias', async () => {
   reset()
   const { saveConfig, directSync } = await load('utils/direct-sync.js')
@@ -275,6 +321,7 @@ test('directSync: fast_end sem jejum ativo, erros sem corpo e respostas vazias',
   const sent = []
   globalThis.fetch = async ({ url, method }) => {
     sent.push(`${method} ${url}`)
+    if (url.endsWith('/api/fasting/current')) return { status: 200, body: 'null' } // servidor: 200 null sem jejum
     if (url.includes('/api/fasting/')) return { status: 404, body: '' }
     if (url.includes('/api/daily-summary')) return { status: 200, body: { foodEntries: [{ protein: 10, quantity: 2 }] } }
     if (url.includes('/api/v2/symptoms') || url.includes('/api/meal-types')) return { status: 200, body: '[]' }
