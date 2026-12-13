@@ -158,9 +158,19 @@ export function topUpReminders(now = new Date(), limit = SERVICE_ALARMS, { force
 export function snoozeReminder(dose, minutes = configuredSnoozeMinutes(), now = new Date()) {
   if (!dose || dose.done) return 0
   const time = Math.floor(now.getTime() / 1000) + minutes * 60
+  let alarms = readAlarms()
+  let snoozes = readAlarms('snoozes')
+  // Teto de MAX_ALARMS vale também aqui: no limite, o adiado mais antigo (primeiro da lista) cede lugar.
+  // Sem adiado para cancelar, nada é removido: set() decide (devolve 0 se o sistema recusar).
+  if (alarms.length >= MAX_ALARMS && snoozes.length) {
+    const old = snoozes[0]
+    cancel(old.id)
+    alarms = alarms.filter((a) => a !== old.id)
+    snoozes = snoozes.slice(1)
+  }
   const id = set({ ...alarmOption(dose), time })
   if (!id) return 0
-  localStorage.setItem('alarms', JSON.stringify([...readAlarms(), id]))
-  localStorage.setItem('snoozes', JSON.stringify([...readAlarms('snoozes'), { id, time, dose }]))
+  localStorage.setItem('alarms', JSON.stringify([...alarms, id]))
+  localStorage.setItem('snoozes', JSON.stringify([...snoozes, { id, time, dose }]))
   return id
 }
