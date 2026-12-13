@@ -427,6 +427,7 @@ test('legacy: sendEntry de humor converte 1-5 para a escala 10-90 do servidor (c
   // sem validação, igual ao modern: valor inválido não vira cru
   await sendEntry({ type: 'mood', date: '2026-10-24', data: { mood_value: 0 } })
   assert.equal(bodies.at(-1).mood_value, -10)
+})
 
 test('legacy: coroa no jejum muda as horas e deriva o fasting_type enviado', async () => {
   const Z = reset()
@@ -440,6 +441,7 @@ test('legacy: coroa no jejum muda as horas e deriva o fasting_type enviado', asy
   const q = JSON.parse(files.get('queue.json'))
   assert.equal(q.at(-1).data.fasting_type, '18:6')
   assert.equal(JSON.parse(files.get('today.json')).fasting.fasting_type, '18:6')
+})
 
 test('legacy: sync reaplica o que foi registrado durante a espera (água, dose, peso); recipiente desconhecido não muda', async () => {
   const Z = reset()
@@ -450,8 +452,10 @@ test('legacy: sync reaplica o que foi registrado durante a espera (água, dose, 
   files.set('today.json', JSON.stringify(fixture()))
   files.set('queue.json', JSON.stringify([q('old', 'water', { container_id: 3, change: 1 })]))
   // O registro chega enquanto o pedido está em voo: o servidor já confirmou 'old' mas não conhece os novos.
-  const stubs = { message: 'export const messageBuilder = { request: async () => { globalThis.__during(); return globalThis.__resp } }' }
-  await load('legacy/page/index.js', stubs)
+  // Sem stubs (2º grafo dilui a cobertura do legacy, #51): troca só o request.
+  const { messageBuilder } = await load('legacy/utils/message.js')
+  messageBuilder.request = async () => { globalThis.__during(); return globalThis.__resp }
+  await load('legacy/page/index.js')
   globalThis.__during = () => files.set('queue.json', JSON.stringify([
     q('old', 'water', { container_id: 3, change: 1 }),
     q('w1', 'water', { container_id: 3, change: 1 }),
@@ -469,7 +473,7 @@ test('legacy: sync reaplica o que foi registrado durante a espera (água, dose, 
   assert.equal(T.doses[1].done, true)
   assert.deepEqual(T.weight, { value: 71.5, date: D, last: 71.5 })
   assert.equal(JSON.parse(files.get('queue.json')).length, 5)
-  delete globalThis.__resp; delete globalThis.__during
+  delete globalThis.__resp; delete globalThis.__during; delete messageBuilder.request
 })
 
 test('legacy: applyPending reaplica início e fim de jejum da fila', async () => {
