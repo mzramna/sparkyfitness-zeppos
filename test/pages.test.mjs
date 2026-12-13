@@ -454,6 +454,17 @@ test('dashboard sem doses pendentes e sem ciclo mostra placeholders', async () =
   assert.ok(t.includes('dash.fasting: -'))
 })
 
+test('dashboard: ciclo sem dia omite o dia e sem fase mostra -', async () => {
+  for (const [cycle, want] of [
+    [{ phase: 'unknown', cycleDay: null }, 'dash.cycle: phase.unknown'],
+    [{ phase: 'luteal' }, 'dash.cycle: phase.luteal'],
+    [{ phase: null, cycleDay: 3 }, 'dash.cycle: - 3']
+  ]) {
+    const { Z } = await open('page/index.js', { days: [{ ...fixture(), cycle }] })
+    assert.ok(texts(Z).includes(want), texts(Z).join('|'))
+  }
+})
+
 // ---- listas (list.js) ----
 
 test('lista sem cache de cada tela: hoje pede sincronia, outro dia diz sem dados, nenhum botão', async () => {
