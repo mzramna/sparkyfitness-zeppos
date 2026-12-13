@@ -364,6 +364,9 @@ test('legacy: localDoses usa os horários do today; catálogo sem horários devo
   assert.equal(localDoses(now).length, 6)
   files.set('today.json', JSON.stringify({ ...fixture(), medications: [{ id: 'x' }], doses: [] }))
   assert.equal(localDoses(now), null)
+  files.set('today.json', JSON.stringify({ ...fixture(), medications: [{ id: 'm', name: 'M',
+    schedules: [{ id: 's', schedule_type_id: 'daily', time_of_day: 5 }] }], doses: [] }))
+  assert.equal(localDoses(now), null) // horário inválido não derruba o sync
 })
 
 test('legacy: scheduleReminders completa a janela local e refreshReminders a reagenda', async () => {

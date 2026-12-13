@@ -34,17 +34,22 @@ export const MAX_ALARMS = 30
 // Doses dos próximos `days` dias pelo catálogo em cache (`today.medications[].schedules`).
 // `null` = catálogo sem horários (versão antiga): quem chama usa só a lista do servidor.
 export function localDoses(now = new Date(), days = REMINDER_DAYS) {
-  const today = loadToday()
-  const meds = today && Array.isArray(today.medications) ? today.medications : []
-  if (!meds.some((m) => Array.isArray(m.schedules) && m.schedules.length)) return null
-  const done = new Set()
-  readJson('alarm_doses.json').forEach((d) => { if (d && d.done) done.add(doseKey(d)) })
-  ;(today.doses || []).forEach((d) => { if (d && d.done) done.add(doseKey(d)) })
-  load().forEach((e) => {
-    const d = e && e.data
-    if (e && e.type === 'meds' && d && (d.status === 'taken' || d.status === 'skipped')) done.add(doseKey(d))
-  })
-  return dueDoses(meds, [], now, days).filter((d) => !done.has(doseKey(d)))
+  try {
+    const today = loadToday()
+    const meds = today && Array.isArray(today.medications) ? today.medications : []
+    if (!meds.some((m) => Array.isArray(m.schedules) && m.schedules.length)) return null
+    const done = new Set()
+    readJson('alarm_doses.json').forEach((d) => { if (d && d.done) done.add(doseKey(d)) })
+    ;(today.doses || []).forEach((d) => { if (d && d.done) done.add(doseKey(d)) })
+    load().forEach((e) => {
+      const d = e && e.data
+      if (e && e.type === 'meds' && d && (d.status === 'taken' || d.status === 'skipped')) done.add(doseKey(d))
+    })
+    return dueDoses(meds, [], now, days).filter((d) => !done.has(doseKey(d)))
+  } catch (e) {
+    // Catálogo com horário inválido não pode derrubar o sync: fica só a lista do servidor.
+    return null
+  }
 }
 
 // A dose do servidor vence a local: ela sabe o que foi feito noutro aparelho.

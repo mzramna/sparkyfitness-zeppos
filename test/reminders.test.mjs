@@ -307,6 +307,8 @@ test('localDoses: 7 dias pelo catálogo; feito no servidor, no cache do dia ou n
   assert.equal(localDoses(NOW).length, 7)
   withCat(Z, { medications: [{ id: 'x' }] })
   assert.equal(localDoses(NOW), null)
+  withCat(Z, { medications: [{ id: 'm', name: 'M', schedules: [{ id: 's', schedule_type_id: 'daily', time_of_day: 5 }] }] })
+  assert.equal(localDoses(NOW), null) // horário inválido não derruba o sync
   Z.storage.setItem('catalog', '{ruim')
   assert.equal(localDoses(NOW), null)
 })

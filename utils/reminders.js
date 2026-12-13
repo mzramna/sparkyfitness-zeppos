@@ -60,18 +60,23 @@ function doneKeys() {
 // Doses dos próximos `days` dias a partir do catálogo em cache. `null` = catálogo sem horários
 // (versão antiga) ou sem remédios: quem chama mantém só a lista do servidor.
 export function localDoses(now = new Date(), days = REMINDER_DAYS) {
-  const cat = readJson('catalog', null)
-  const meds = cat && Array.isArray(cat.medications) ? cat.medications : []
-  if (!meds.some((m) => Array.isArray(m.schedules) && m.schedules.length)) return null
-  const done = doneKeys()
-  const today = todayStr(now)
-  const out = []
-  for (let i = 0; i < days; i++) {
-    for (const d of dueDoses(meds, [], shiftDate(today, i))) {
-      if (!done.has(doseKey(d))) out.push(d)
+  try {
+    const cat = readJson('catalog', null)
+    const meds = cat && Array.isArray(cat.medications) ? cat.medications : []
+    if (!meds.some((m) => Array.isArray(m.schedules) && m.schedules.length)) return null
+    const done = doneKeys()
+    const today = todayStr(now)
+    const out = []
+    for (let i = 0; i < days; i++) {
+      for (const d of dueDoses(meds, [], shiftDate(today, i))) {
+        if (!done.has(doseKey(d))) out.push(d)
+      }
     }
+    return out
+  } catch (e) {
+    // Catálogo com horário inválido não pode derrubar o sync: fica só a lista do servidor.
+    return null
   }
-  return out
 }
 
 // A dose do servidor vence a local: ela sabe o que foi feito noutro aparelho.
