@@ -199,12 +199,25 @@ Page({
     this.syncBtn = card(y, syncLabel(load().length), 'icons/sync.png', () => this.sync(), theme.brand)
     text({ x: 0, y: y + 70, w: 480, h: 60, text: '' })
   },
+  // Trava (#69): igual ao modern; um 2º toque durante o pedido (até 60 s) reenviaria a fila e duplicaria registros.
   async sync() {
+    if (this.syncing) {
+      hmUI.showToast({ text: t('dash.syncing') })
+      return
+    }
+    this.syncing = true
+    try {
+      await this.syncOnce()
+    } finally {
+      this.syncing = false
+    }
+  },
+  async syncOnce() {
     hmUI.showToast({ text: t('dash.syncing') })
     try {
       await collectHealth()
     } catch (e) {}
-    messageBuilder
+    return messageBuilder
       .request({ method: 'sync', params: { entries: load() } }, { timeout: 60000 })
       .then((res = {}) => {
         const { synced = [], today, alarms, error, config } = res

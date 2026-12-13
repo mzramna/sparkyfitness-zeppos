@@ -161,7 +161,14 @@ Page(BasePage({
         show(!day)
       }, () => { showToast({ content: t('dash.disconnected') }); show(true) })
   },
+  // Trava (#69): o pedido leva até 60 s e cada toque reenviaria a fila inteira, duplicando registros no
+  // servidor. Com um sync em andamento, o toque só repete o aviso. A trava sai no fim, com erro ou não.
   async sync() {
+    if (this.syncing) { showToast({ content: t('dash.syncing') }); return }
+    this.syncing = true
+    try { await this.syncOnce() } finally { this.syncing = false }
+  },
+  async syncOnce() {
     showToast({ content: t('dash.syncing') })
     // Falha de sensor não pode impedir o envio do que já está na fila.
     try { await collectHealth() } catch (e) {}
