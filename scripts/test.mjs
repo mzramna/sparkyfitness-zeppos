@@ -6,7 +6,10 @@ import { readdirSync } from 'node:fs'
 const MIN_LINES = 90, MIN_BRANCHES = 80
 const files = readdirSync('test').filter((f) => f.endsWith('.test.mjs')).map((f) => `test/${f}`)
 const r = spawnSync(process.execPath, ['--test', '--experimental-test-coverage',
-  ...['app-side', 'app-service', 'page', 'secondary-widget', 'utils', 'setting'].map((d) => `--test-coverage-include=${d}/**`), ...files],
+  ...['app-side', 'app-service', 'page', 'secondary-widget', 'utils', 'setting', 'legacy', 'scripts/legacy-i18n.js']
+    .map((d) => `--test-coverage-include=${d.endsWith('.js') ? d : `${d}/**`}`),
+  // legacy/shared/** é cópia vendorizada do runtime 1.0 (DeviceRuntimeCore), não código nosso: fica fora do gate.
+  '--test-coverage-exclude=legacy/shared/**', ...files],
 { encoding: 'utf8' })
 process.stdout.write(r.stdout)
 process.stderr.write(r.stderr)

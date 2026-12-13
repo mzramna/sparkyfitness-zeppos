@@ -64,7 +64,7 @@ Legacy (API 1.0): os textos são gerados de `page/i18n/*.po` em `legacy/lib/stri
 - Não testado em dispositivo/simulador nem contra uma instância real.
 
 ## Testes
-`npm test` roda `node:test` (sem dependências) com cobertura e exige ≥90% de linhas e ≥80% de branches **por arquivo** do app (`scripts/test.mjs`). Os módulos reais são importados com `@zos/*` trocados por fakes (`test/hooks.mjs`, `test/helpers.mjs`). Contrato relógio ⇄ celular em `CONTRACT.md`.
+`npm test` roda `node:test` (sem dependências) com cobertura e exige ≥90% de linhas e ≥80% de branches **por arquivo** do app, inclusive `legacy/` (menos `legacy/shared/`, cópia vendorizada do runtime 1.0) e `scripts/legacy-i18n.js` (`scripts/test.mjs`). Os módulos reais são importados com `@zos/*` trocados por fakes (`test/hooks.mjs`, `test/helpers.mjs`). Contrato relógio ⇄ celular em `CONTRACT.md`.
 Não coberto: layout em pixels no relógio, BLE real e disparo real de alarme/notificação.
 
 ## Ícone e licença
