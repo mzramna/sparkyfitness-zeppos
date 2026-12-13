@@ -1,7 +1,7 @@
 import { t } from '../lib/i18n'
 import { fmt, num, errText } from '../utils/i18n'
 import { waterText, weightText } from '../utils/units'
-import { load, remove, loadToday, saveToday, addWater } from '../utils/queue'
+import { load, remove, loadToday, saveToday, addWater, applyPending } from '../utils/queue'
 import { saveConfig } from '../utils/direct-sync'
 import { theme } from '../utils/theme'
 import { collectHealth } from '../utils/sensors'
@@ -216,7 +216,7 @@ Page({
         if (config) saveConfig(config)
         remove(synced || [])
         if (today) {
-          saveToday(today)
+          saveToday(applyPending(today))
           // alarms null = busca falhou: os alarmes existentes ficam
           if (Array.isArray(alarms)) {
             try {

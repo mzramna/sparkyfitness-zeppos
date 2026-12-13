@@ -549,3 +549,46 @@ test('legacy: dose de ontem 23:30 aberta pelo alarme depois da meia-noite grava 
   assert.equal(e.date, ymdOf(at(-1, 23)))
   assert.equal(e.data.scheduled_for, late.scheduled_for)
 })
+
+test('legacy: sync reaplica o que foi registrado durante a espera (água, dose, peso); recipiente desconhecido não muda', async () => {
+  const Z = reset()
+  legacyGlobals(Z)
+  const D = fixture().date
+  const dose = fixture().doses[1]
+  const q = (id, type, data) => ({ id, type, data, ts: D + 'T10:00:00.000Z', date: D, time: '10:00' })
+  files.set('today.json', JSON.stringify(fixture()))
+  files.set('queue.json', JSON.stringify([q('old', 'water', { container_id: 3, change: 1 })]))
+  // O registro chega enquanto o pedido está em voo: o servidor já confirmou 'old' mas não conhece os novos.
+  const stubs = { message: 'export const messageBuilder = { request: async () => { globalThis.__during(); return globalThis.__resp } }' }
+  await load('legacy/page/index.js', stubs)
+  globalThis.__during = () => files.set('queue.json', JSON.stringify([
+    q('old', 'water', { container_id: 3, change: 1 }),
+    q('w1', 'water', { container_id: 3, change: 1 }),
+    q('w2', 'water', { container_id: 99, change: 1 }),
+    q('m1', 'meds', { medication_id: dose.medication_id, status: 'taken', schedule_id: dose.schedule_id, scheduled_for: dose.scheduled_for }),
+    q('k1', 'weight', { weight_kg: 71.5, unit: 'kg' }),
+    { ...q('x', 'water', { container_id: 3, change: 1 }), date: '2000-01-01' }
+  ]))
+  globalThis.__resp = { synced: ['old'], today: fixture(), alarms: null }
+  Z.page.build()
+  Z.page.sync()
+  await new Promise((r) => setTimeout(r, 20))
+  const T = JSON.parse(files.get('today.json'))
+  assert.equal(T.water.ml, 750, 'só w1 (250 ml) reaplicado')
+  assert.equal(T.doses[1].done, true)
+  assert.deepEqual(T.weight, { value: 71.5, date: D, last: 71.5 })
+  assert.equal(JSON.parse(files.get('queue.json')).length, 5)
+  delete globalThis.__resp; delete globalThis.__during
+})
+
+test('legacy: applyPending reaplica início e fim de jejum da fila', async () => {
+  const Z = reset()
+  legacyGlobals(Z)
+  const { applyPending } = await load('legacy/utils/queue.js')
+  const D = fixture().date
+  const start = { id: 's', type: 'fast_start', data: { fasting_type: '18:6', target_end_time: 'T2' }, ts: 'T1', date: D }
+  assert.deepEqual(applyPending({ ...fixture(), fasting: null }, [start]).fasting,
+    { start_time: 'T1', target_end_time: 'T2', fasting_type: '18:6', status: 'active' })
+  const end = { id: 'e', type: 'fast_end', data: {}, ts: 'T3', date: D }
+  assert.equal(applyPending({ ...fixture(), fasting: { status: 'active' } }, [end]).fasting, null); delete globalThis.__during
+})
