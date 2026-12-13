@@ -188,7 +188,7 @@ test('dashboard completo: textos, cores e navegação', async () => {
   const t = texts(Z)
   for (const x of ['800', 'dash.remaining', 'dash.eaten 1200', 'dash.burned 300', '80/150', '500/2000 ml']) assert.ok(t.includes(x), x)
   assert.ok(t.some((x) => x.startsWith('dash.meds: ') && x.includes('Vitamina D')))
-  assert.ok(t.includes('dash.cycle: luteal 21'))
+  assert.ok(t.includes('dash.cycle: phase.luteal 21'))
   const ring = Z.widgets.find((w) => w.type === 'ARC_PROGRESS')
   assert.equal(ring.props.level, 60)
   assert.equal(ring.props.color, 0x8792e3)

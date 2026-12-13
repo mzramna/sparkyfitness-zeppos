@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
 import { literals } from './literals.mjs'
 import { load } from './helpers.mjs'
-import { fmt, num, errText } from '../utils/i18n.js'
+import { fmt, num, errText, phaseText, CYCLE_PHASES } from '../utils/i18n.js'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const read = (p) => readFileSync(join(ROOT, p), 'utf8')
@@ -48,6 +48,7 @@ const DYNAMIC = {
   'day.${key}': ['day.today', 'day.yesterday', 'day.tomorrow'], // utils/time.js dayLabel
   'day.${WD[d.getUTCDay()]}': WEEKDAYS.map((w) => `day.${w}`),
   'month.${MON[d.getUTCMonth()]}': MONTHS.map((m) => `month.${m}`),
+  'phase.${p}': CYCLE_PHASES.map((p) => `phase.${p}`), // utils/i18n.js phaseText
 }
 
 // Argumento 1 de cada getText(...) / t(...), inclusive ternários e templates.
@@ -168,6 +169,15 @@ test('fmt troca placeholders e deixa os desconhecidos visíveis; num usa o decim
   assert.equal(errText('err.offline', t), 'Sem rede')
   assert.equal(errText('HTTP 500 - x', t), 'HTTP 500 - x')
   assert.equal(errText(undefined, t), undefined)
+})
+
+test('phaseText traduz as fases do ciclo do servidor e deixa valor novo como veio', () => {
+  // CyclePhase em shared/src/cycle/types.ts do SparkyFitness (CodeWithCJ/SparkyFitness 7a710f8)
+  assert.deepEqual(CYCLE_PHASES, ['menstrual', 'follicular', 'fertile', 'ovulation', 'luteal', 'unknown'])
+  const t = (k) => ({ 'phase.luteal': 'Lútea', 'phase.unknown': 'Desconhecida' }[k])
+  assert.equal(phaseText('luteal', t), 'Lútea')
+  assert.equal(phaseText('unknown', t), 'Desconhecida')
+  assert.equal(phaseText('nova_fase', t), 'nova_fase')
 })
 
 // ---- nenhum texto visível fora do i18n ----

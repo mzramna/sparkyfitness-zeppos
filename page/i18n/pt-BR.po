@@ -178,6 +178,24 @@ msgstr "Sem peso ainda"
 msgid "list.symptom_severity"
 msgstr "Intensidade"
 
+msgid "phase.menstrual"
+msgstr "Menstruação"
+
+msgid "phase.follicular"
+msgstr "Folicular"
+
+msgid "phase.fertile"
+msgstr "Fértil"
+
+msgid "phase.ovulation"
+msgstr "Ovulação"
+
+msgid "phase.luteal"
+msgstr "Lútea"
+
+msgid "phase.unknown"
+msgstr "Desconhecida"
+
 msgid "severity.1"
 msgstr "Leve"
 
