@@ -424,4 +424,17 @@ test('legacy: sendEntry de humor converte 1-5 para a escala 10-90 do servidor (c
   // sem validação, igual ao modern: valor inválido não vira cru
   await sendEntry({ type: 'mood', date: '2026-10-24', data: { mood_value: 0 } })
   assert.equal(bodies.at(-1).mood_value, -10)
+
+test('legacy: coroa no jejum muda as horas e deriva o fasting_type enviado', async () => {
+  const Z = reset()
+  legacyGlobals(Z)
+  files.set('today.json', JSON.stringify({ ...fixture(), fasting: null, fastingPrefs: { fasting_type: '16:8', hours: 16 } }))
+  await load('legacy/page/fasting.js')
+  Z.page.build()
+  Z.crown(0, 1)
+  Z.crown(0, 1)
+  tap(Z, 'Iniciar')
+  const q = JSON.parse(files.get('queue.json'))
+  assert.equal(q.at(-1).data.fasting_type, '18:6')
+  assert.equal(JSON.parse(files.get('today.json')).fasting.fasting_type, '18:6')
 })
