@@ -315,6 +315,75 @@ test('sync: erro do servidor, falha do lembrete e celular desconectado', async (
   assert.ok(toasts(Z).includes('dash.disconnected'))
 })
 
+test('sync em andamento: 2º toque não reenvia a fila (#69) e a trava sai no fim, com sucesso ou erro', async () => {
+  const sent = []
+  let release
+  const cat = catalog()
+  const { Z, page, Q } = await open('page/index.js', { days: [fixture()], cat, request: (m) => {
+    sent.push(m)
+    return new Promise((resolve, reject) => { release = { resolve, reject } })
+  } })
+  Q.addWater(cat.containers[0], 1)
+  Q.addWater(cat.containers[0], 1)
+  tap(Z, 'dash.sync ('); await tick(); await tick()
+  Z.clock.advance(1000) // passa a trava de 300 ms do cartão: só a trava do sync segura
+  tap(Z, 'dash.sync ('); await tick(); await tick()
+  assert.equal(sent.length, 1, 'um único pedido com o primeiro ainda pendente')
+  assert.equal(toasts(Z).filter((x) => x === 'dash.syncing').length, 2, 'o 2º toque repete o aviso')
+  release.resolve({ synced: sent[0].params.entries.map((e) => e.id), day: fixture() })
+  await tick(); await tick()
+  assert.equal(queue(Z).length, 0)
+  // Depois do fim, um novo toque sincroniza de novo; erro (celular caído) também libera a trava.
+  Q.addWater(cat.containers[0], 1)
+  Z.clock.advance(1000)
+  tap(Z, 'dash.sync ('); await tick(); await tick()
+  assert.equal(sent.length, 2)
+  release.reject(new Error('ble'))
+  await tick(); await tick()
+  assert.ok(toasts(Z).includes('dash.disconnected'))
+  // Exceção depois da resposta (aqui: gravar o catálogo) também libera.
+  const store = Z.storage.setItem
+  Z.storage.setItem = (k, v) => { if (k === 'catalog') throw new Error('fs'); return store.call(Z.storage, k, v) }
+  const done = page.sync(); await tick(); await tick()
+  assert.equal(sent.length, 3)
+  release.resolve({ synced: [], catalog: cat })
+  await assert.rejects(done, /fs/)
+  Z.storage.setItem = store
+  page.sync(); await tick(); await tick()
+  assert.equal(sent.length, 4)
+  release.resolve({ synced: [] }); await tick(); await tick()
+})
+
+test('sync em andamento: a trava fica no app e vale para a página recriada (‹ › no meio do sync)', async () => {
+  const globalData = {}
+  globalThis.getApp = () => ({ _options: { globalData } })
+  try {
+    const sent = []
+    let release
+    const request = (m) => { sent.push(m); return new Promise((resolve) => { release = resolve }) }
+    const cat = catalog()
+    const { Z, Q } = await open('page/index.js', { days: [fixture()], cat, request })
+    Q.addWater(cat.containers[0], 1)
+    tap(Z, 'dash.sync ('); await tick(); await tick()
+    // replace() do cabeçalho: página nova, o pedido antigo continua em voo no app.
+    await load('page/index.js')
+    const page2 = Z.page
+    page2.request = request
+    Z.widgets.length = 0
+    page2.onInit?.()
+    page2.build()
+    Z.clock.advance(1000)
+    tap(Z, 'dash.sync ('); await tick(); await tick()
+    assert.equal(sent.length, 1, 'a página nova não reenvia a fila')
+    release({ synced: sent[0].params.entries.map((e) => e.id) })
+    await tick(); await tick()
+    assert.equal(globalData.syncingAt, 0)
+    page2.sync(); await tick(); await tick()
+    assert.equal(sent.length, 2, 'depois do fim, a página nova sincroniza')
+    release({ synced: [] }); await tick(); await tick()
+  } finally { delete globalThis.getApp }
+})
+
 test('sync sem lista de enviados nem dia: toast com zero, sem lembretes', async () => {
   const { Z } = await open('page/index.js', { request: async () => ({}) })
   tap(Z, 'dash.sync ('); await tick(); await tick()

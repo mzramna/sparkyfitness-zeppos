@@ -5,6 +5,7 @@ import { load, remove, loadToday, saveToday, addWater } from '../utils/queue'
 import { saveConfig } from '../utils/direct-sync'
 import { theme } from '../utils/theme'
 import { collectHealth } from '../utils/sensors'
+import { withSyncLock } from '../utils/sync-lock'
 import { scheduleReminders } from '../utils/reminders'
 import { doseText } from '../utils/time'
 import { messageBuilder } from '../utils/message'
@@ -199,12 +200,16 @@ Page({
     this.syncBtn = card(y, syncLabel(load().length), 'icons/sync.png', () => this.sync(), theme.brand)
     text({ x: 0, y: y + 70, w: 480, h: 60, text: '' })
   },
-  async sync() {
+  // Trava (#69): igual ao modern; um 2º toque durante o pedido (até 60 s) reenviaria a fila e duplicaria registros.
+  sync() {
+    return withSyncLock(() => this.syncOnce(), () => hmUI.showToast({ text: t('dash.syncing') }))
+  },
+  async syncOnce() {
     hmUI.showToast({ text: t('dash.syncing') })
     try {
       await collectHealth()
     } catch (e) {}
-    messageBuilder
+    return messageBuilder
       .request({ method: 'sync', params: { entries: load() } }, { timeout: 60000 })
       .then((res = {}) => {
         const { synced = [], today, alarms, error, config } = res

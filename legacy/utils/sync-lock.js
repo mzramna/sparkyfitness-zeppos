@@ -1,0 +1,17 @@
+// Trava de "sync em andamento" (#69). Fica no globalData do app, não na página: o pedido em voo é do
+// app (messageBuilder), então sobrevive à troca ou recarga da página, e a trava precisa sobreviver junto.
+// Prazo de segurança para nunca ficar presa: acima do timeout de 60 s do pedido ao celular (único caminho no 1.0).
+export const SYNC_LOCK_MS = 70000
+
+const local = {}
+const appState = () => {
+  try { return getApp()._options.globalData || local } catch (e) { return local }
+}
+
+// Roda run() se não há outro sync em andamento; senão chama busy(). Só libera a trava se ainda for a sua.
+export async function withSyncLock(run, busy, G = appState()) {
+  const now = Date.now()
+  if (G.syncingAt && Math.abs(now - G.syncingAt) < SYNC_LOCK_MS) return busy()
+  const mine = (G.syncingAt = now)
+  try { return await run() } finally { if (G.syncingAt === mine) G.syncingAt = 0 }
+}
