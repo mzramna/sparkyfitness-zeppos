@@ -410,3 +410,18 @@ test('legacy: fetchToday guarda os horários dos remédios no catálogo', async 
   assert.deepEqual(day.medications[0].schedules.map((s) => [s.id, s.time_of_day]), [['s1', '08:00:00']])
   assert.equal(day.medications[0].is_active, true)
 })
+
+test('legacy: sendEntry de humor converte 1-5 para a escala 10-90 do servidor (como o modern)', async () => {
+  const Z = reset()
+  legacyGlobals(Z)
+  globalThis.settings = { settingsStorage: { getItem: (k) => ({ server: 'https://sf.test', apiKey: 'k' })[k] } }
+  const { sendEntry } = await load('legacy/app-side/api.js')
+  const bodies = []
+  globalThis.fetch = async ({ url, body }) => { bodies.push(JSON.parse(body)); return { status: 200, body: '{}' } }
+  for (const v of [1, 2, 3, 4, 5]) await sendEntry({ type: 'mood', date: '2026-10-24', data: { mood_value: v } })
+  assert.deepEqual(bodies.map((b) => b.mood_value), [10, 30, 50, 70, 90])
+  assert.equal(bodies[1].entry_date, '2026-10-24')
+  // sem validação, igual ao modern: valor inválido não vira cru
+  await sendEntry({ type: 'mood', date: '2026-10-24', data: { mood_value: 0 } })
+  assert.equal(bodies.at(-1).mood_value, -10)
+})
