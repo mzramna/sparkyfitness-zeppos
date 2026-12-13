@@ -2,7 +2,7 @@ import { t } from '../lib/i18n'
 import { fmt, num, errText } from '../utils/i18n'
 import { loadToday, saveToday, push, addWater, addWeight } from '../utils/queue'
 import { markReminderDone, refreshReminders } from '../utils/reminders'
-import { doseText } from '../utils/time'
+import { doseText, doseDate, doseDay } from '../utils/time'
 import { theme } from '../utils/theme'
 import { waterText, weightShown, toDisplayWeight, fromDisplayWeight } from '../utils/units'
 
@@ -73,9 +73,11 @@ const SCREENS = {
   },
   meds: {
     icon: 'icons/medkit-outline.png',
-    rows: (T) => [
+    rows: (T) => {
+      const now = new Date()
+      return [
       ...(T.doses || []).map((d) => ({
-        text: `${d.done ? '✓ ' : ''}${doseText(d.scheduled_for, d.label)}`,
+        text: `${d.done ? '✓ ' : ''}${[doseDay(d.scheduled_for, now, t), doseText(d.scheduled_for, d.label)].filter(Boolean).join(' ')}`,
         color: d.done ? theme.muted : theme.text,
         pick: d.done ? undefined : go('dose', { dose: d })
       })),
@@ -90,7 +92,8 @@ const SCREENS = {
             dose_unit: m.dose_unit
           })
       }))
-    ]
+      ]
+    }
   },
   weight: {
     icon: 'icons/medkit-outline.png',
@@ -132,7 +135,7 @@ const SCREENS = {
             scheduled_for: d.scheduled_for,
             dose_amount: d.dose_amount,
             dose_unit: d.dose_unit
-          })
+          }, new Date(), doseDate(d.scheduled_for)) // dia da dose, não o do toque (issue #73)
           markDone(d)
           return n
         }

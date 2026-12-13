@@ -26,14 +26,15 @@ export const load = () => read('queue', [])
 export const loadToday = () => read('today', null)
 export const saveToday = (t) => write('today', t)
 
-export function push(type, data, d = new Date()) {
+// `date` é o dia do registro; por padrão o do toque. A dose passa o dia dela (issue #73).
+export function push(type, data, d = new Date(), date = localDate(d)) {
   const q = load()
   q.push({
     id: `${d.getTime()}-${q.length}-${Math.random().toString(36).slice(2, 8)}`,
     type,
     data,
     ts: d.toISOString(),
-    date: localDate(d),
+    date,
     time: `${pad(d.getHours())}:${pad(d.getMinutes())}`
   })
   write('queue', q)
