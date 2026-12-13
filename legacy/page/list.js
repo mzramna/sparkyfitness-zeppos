@@ -76,22 +76,22 @@ const SCREENS = {
     rows: (T) => {
       const now = new Date()
       return [
-      ...(T.doses || []).map((d) => ({
-        text: `${d.done ? '✓ ' : ''}${[doseDay(d.scheduled_for, now, t), doseText(d.scheduled_for, d.label)].filter(Boolean).join(' ')}`,
-        color: d.done ? theme.muted : theme.text,
-        pick: d.done ? undefined : go('dose', { dose: d })
-      })),
-      ...((T.medications && T.medications.length) ? [{ text: t('list.prn'), color: theme.muted }] : []),
-      ...(T.medications || []).map((m) => ({
-        text: `${m.name} ${dose(m)}`.trim(),
-        pick: () =>
-          push('meds', {
-            medication_id: m.id,
-            status: 'prn_taken',
-            dose_amount: m.dose_amount,
-            dose_unit: m.dose_unit
-          })
-      }))
+        ...(T.doses || []).map((d) => ({
+          text: `${d.done ? '✓ ' : ''}${[doseDay(d.scheduled_for, now, t), doseText(d.scheduled_for, d.label)].filter(Boolean).join(' ')}`,
+          color: d.done ? theme.muted : theme.text,
+          pick: d.done ? undefined : go('dose', { dose: d })
+        })),
+        ...((T.medications && T.medications.length) ? [{ text: t('list.prn'), color: theme.muted }] : []),
+        ...(T.medications || []).map((m) => ({
+          text: `${m.name} ${dose(m)}`.trim(),
+          pick: () =>
+            push('meds', {
+              medication_id: m.id,
+              status: 'prn_taken',
+              dose_amount: m.dose_amount,
+              dose_unit: m.dose_unit
+            })
+        }))
       ]
     }
   },

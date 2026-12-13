@@ -482,3 +482,17 @@ test('legacy/utils/queue: push aceita o dia do registro separado do momento', as
   assert.equal(a.time, '23:59')
   assert.equal(b.date, '2026-05-10')
 })
+
+test('legacy: dose de ontem 23:30 aberta pelo alarme depois da meia-noite grava ontem (#73)', async () => {
+  const Z = reset()
+  legacyGlobals(Z)
+  const late = { ...ldose(3), scheduled_for: new Date(at(-1, 23).getTime() + 30 * 6e4).toISOString() }
+  files.set('today.json', JSON.stringify({ ...fixture(), doses: [late] }))
+  await load('legacy/page/list.js')
+  Z.page.onInit(JSON.stringify({ key: 'dose', dose: late, reminder: true }))
+  Z.page.build()
+  tap(Z, 'Tomei')
+  const [e] = JSON.parse(files.get('queue.json'))
+  assert.equal(e.date, ymdOf(at(-1, 23)))
+  assert.equal(e.data.scheduled_for, late.scheduled_for)
+})
