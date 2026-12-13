@@ -453,4 +453,12 @@ test('legacy: coroa do jejum muda horas e fasting_type juntos; o envio usa os do
   Z.crown(0, 1); Z.crown(0, 1)
   tap(Z, 'Iniciar jejum')
   assert.equal(JSON.parse(files.get('queue.json')).at(-1).data.fasting_type, '48:0')
+
+  // limite de 1 h
+  Z.widgets.length = 0
+  files.set('today.json', JSON.stringify({ ...fixture(), fastingPrefs: { fasting_type: '16:8', hours: 2 } }))
+  Z.page.build()
+  Z.crown(0, -1); Z.crown(0, -1)
+  tap(Z, 'Iniciar jejum')
+  assert.equal(JSON.parse(files.get('queue.json')).at(-1).data.fasting_type, '1:23')
 })
