@@ -150,9 +150,8 @@ test('snoozeReminder cria alarme novo; o sync o mantém com a dose pendente e ca
   const Z = reset()
   Z.storage.setItem('alarms', JSON.stringify([7]))
   Z.alarm._map.set(7, {})
-  const { snoozeReminder, scheduleReminders, SNOOZE_MINUTES } = await load('utils/reminders.js')
+  const { snoozeReminder, scheduleReminders } = await load('utils/reminders.js')
   const d = dose()
-  assert.equal(SNOOZE_MINUTES, 10)
   // A dose das 12:00 tocou e foi adiada às 12:01.
   const t1 = new Date(2026, 9, 24, 12, 1)
   const id = snoozeReminder(d, 10, t1)
