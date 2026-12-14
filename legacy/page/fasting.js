@@ -60,6 +60,7 @@ Page({
         if (!f && prefs) {
           const step = degree > 0 ? 1 : -1
           prefs.hours = Math.max(1, Math.min(48, (Number(prefs.hours) || 16) + step))
+          prefs.fasting_type = `${prefs.hours}:${Math.max(0, 24 - prefs.hours)}`
           if (this.protocolTxt) {
             this.protocolTxt.setProperty(hmUI.prop.TEXT, `${t('fast.protocol')} ${prefs.fasting_type} (${prefs.hours}h)`)
           }

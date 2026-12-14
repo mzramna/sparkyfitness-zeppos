@@ -10,7 +10,7 @@ import { theme, datePill } from '../utils/theme'
 import { collectHealth } from '../utils/sensors'
 import { scheduleReminders, topUpReminders, MAX_ALARMS } from '../utils/reminders'
 import { doseText, dayLabel } from '../utils/time'
-import { fmt, num, errText } from '../utils/i18n'
+import { fmt, num, errText, phaseText } from '../utils/i18n'
 import { waterText, weightText } from '../utils/units'
 import { readParams } from '../utils/params'
 import { withSyncLock } from '../utils/sync-lock'
@@ -121,7 +121,7 @@ Page(BasePage({
       const cards = [
         [`${t('dash.meds')}: ${next ? doseText(next.scheduled_for, next.label) : t('dash.noDoses')}`, 'icons/medkit-outline.png', go('meds')],
         [`${t('dash.weight')}: ${T.weight && T.weight.value != null ? weightText(T.weight.value, T.units?.weight, t) : '-'}`, 'icons/medkit-outline.png', go('weight')],
-        [`${t('dash.cycle')}: ${T.cycle ? `${T.cycle.phase} ${T.cycle.cycleDay}` : '-'}`, 'icons/leaf-outline.png', go('cycle')],
+        [`${t('dash.cycle')}: ${T.cycle ? `${T.cycle.phase != null ? phaseText(T.cycle.phase, t) : '-'}${T.cycle.cycleDay != null ? ` ${T.cycle.cycleDay}` : ''}` : '-'}`, 'icons/leaf-outline.png', go('cycle')],
         // Somente leitura: a glicemia é medida pelo CGM, não digitada no relógio.
         ...(T.glucose ? [[`${t('dash.glucose')}: ${num(T.glucose.value, t)} ${T.glucose.unit}`, 'icons/water.png', () => {}]] : []),
         [t('dash.mood'), 'icons/happy-outline.png', go('mood')],

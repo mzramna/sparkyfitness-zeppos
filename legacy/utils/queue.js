@@ -72,7 +72,8 @@ const sameDose = (a, b) => a.medication_id === b.medication_id && a.schedule_id 
 export function applyPending(today, queue = load()) {
   const out = JSON.parse(JSON.stringify(today))
   for (const e of queue) {
-    if (e.date !== today.date) continue
+    // A dose leva o dia da dose (#78), não o do toque: casa só por sameDose. Os demais tipos são do dia.
+    if (e.type !== 'meds' && e.date !== today.date) continue
     const { data } = e
     if (e.type === 'water') {
       const c = (out.containers || []).find((x) => x.id === data.container_id)
