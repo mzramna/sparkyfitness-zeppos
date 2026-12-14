@@ -188,7 +188,7 @@ test('dashboard completo: textos, cores e navegação', async () => {
   const t = texts(Z)
   for (const x of ['800', 'dash.remaining', 'dash.eaten 1200', 'dash.burned 300', '80/150', '500/2000 ml']) assert.ok(t.includes(x), x)
   assert.ok(t.some((x) => x.startsWith('dash.meds: ') && x.includes('Vitamina D')))
-  assert.ok(t.includes('dash.cycle: luteal 21'))
+  assert.ok(t.includes('dash.cycle: phase.luteal 21'))
   const ring = Z.widgets.find((w) => w.type === 'ARC_PROGRESS')
   assert.equal(ring.props.level, 60)
   assert.equal(ring.props.color, 0x8792e3)
@@ -452,6 +452,17 @@ test('dashboard sem doses pendentes e sem ciclo mostra placeholders', async () =
   assert.ok(t.includes('dash.meds: dash.noDoses'))
   assert.ok(t.includes('dash.cycle: -'))
   assert.ok(t.includes('dash.fasting: -'))
+})
+
+test('dashboard: ciclo sem dia omite o dia e sem fase mostra -', async () => {
+  for (const [cycle, want] of [
+    [{ phase: 'unknown', cycleDay: null }, 'dash.cycle: phase.unknown'],
+    [{ phase: 'luteal' }, 'dash.cycle: phase.luteal'],
+    [{ phase: null, cycleDay: 3 }, 'dash.cycle: - 3']
+  ]) {
+    const { Z } = await open('page/index.js', { days: [{ ...fixture(), cycle }] })
+    assert.ok(texts(Z).includes(want), texts(Z).join('|'))
+  }
 })
 
 // ---- listas (list.js) ----

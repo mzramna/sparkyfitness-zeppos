@@ -58,6 +58,7 @@ test('legacy: build do dashboard não reagenda alarmes nem soma água pela coroa
   files.set('today.json', JSON.stringify({ ...fixture(), doses: [...fixture().doses, FUTURE] }))
   await load('legacy/page/index.js')
   Z.page.build()
+  assert.ok(Z.widgets.some((w) => w.props.text === 'Ciclo: Lútea 21'), 'fase do ciclo traduzida no cartão')
   assert.equal(Z.alarm._map.size, 0, 'nenhum alarme deve ser criado durante o build')
   assert.equal(Z.crown, undefined, 'a coroa não deve registrar soma de água')
   tap(Z, '+')
@@ -65,6 +66,22 @@ test('legacy: build do dashboard não reagenda alarmes nem soma água pela coroa
   assert.equal(JSON.parse(files.get('today.json')).water.ml, 750)
   Z.page.onDestroy()
   assert.equal(Z.gesture, null)
+})
+
+test('legacy: ciclo sem dia omite o dia e sem fase mostra -', async () => {
+  for (const [cycle, want] of [
+    [{ phase: 'unknown', cycleDay: null }, 'Ciclo: Desconhecida'],
+    [{ phase: 'luteal' }, 'Ciclo: Lútea'],
+    [{ phase: null, cycleDay: 3 }, 'Ciclo: - 3']
+  ]) {
+    const Z = reset()
+    legacyGlobals(Z)
+    files.set('today.json', JSON.stringify({ ...fixture(), cycle }))
+    await load('legacy/page/index.js')
+    Z.page.build()
+    const texts = Z.widgets.map((w) => w.props.text).filter(Boolean)
+    assert.ok(texts.includes(want), texts.join('|'))
+  }
 })
 
 test('legacy: tocar no fundo ou no ícone do cartão abre o cartão (remédios) e sincroniza', async () => {
