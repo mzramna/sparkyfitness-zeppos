@@ -550,6 +550,20 @@ test('legacy: dose de ontem 23:30 aberta pelo alarme depois da meia-noite grava 
   assert.equal(e.data.scheduled_for, late.scheduled_for)
 })
 
+test('legacy: coroa no jejum muda as horas e deriva o fasting_type enviado', async () => {
+  const Z = reset()
+  legacyGlobals(Z)
+  files.set('today.json', JSON.stringify({ ...fixture(), fasting: null, fastingPrefs: { fasting_type: '16:8', hours: 16 } }))
+  await load('legacy/page/fasting.js')
+  Z.page.build()
+  Z.crown(0, 1)
+  Z.crown(0, 1)
+  tap(Z, 'Iniciar')
+  const q = JSON.parse(files.get('queue.json'))
+  assert.equal(q.at(-1).data.fasting_type, '18:6')
+  assert.equal(JSON.parse(files.get('today.json')).fasting.fasting_type, '18:6')
+})
+
 test('legacy: sendEntry de humor converte 1-5 para a escala 10-90 do servidor (como o modern)', async () => {
   const Z = reset()
   legacyGlobals(Z)
