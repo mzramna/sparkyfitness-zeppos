@@ -58,6 +58,7 @@ test('legacy: build do dashboard não reagenda alarmes nem soma água pela coroa
   files.set('today.json', JSON.stringify({ ...fixture(), doses: [...fixture().doses, FUTURE] }))
   await load('legacy/page/index.js')
   Z.page.build()
+  assert.ok(Z.widgets.some((w) => w.props.text === 'Ciclo: Lútea 21'), 'fase do ciclo traduzida no cartão')
   assert.equal(Z.alarm._map.size, 0, 'nenhum alarme deve ser criado durante o build')
   assert.equal(Z.crown, undefined, 'a coroa não deve registrar soma de água')
   tap(Z, '+')
@@ -65,6 +66,22 @@ test('legacy: build do dashboard não reagenda alarmes nem soma água pela coroa
   assert.equal(JSON.parse(files.get('today.json')).water.ml, 750)
   Z.page.onDestroy()
   assert.equal(Z.gesture, null)
+})
+
+test('legacy: ciclo sem dia omite o dia e sem fase mostra -', async () => {
+  for (const [cycle, want] of [
+    [{ phase: 'unknown', cycleDay: null }, 'Ciclo: Desconhecida'],
+    [{ phase: 'luteal' }, 'Ciclo: Lútea'],
+    [{ phase: null, cycleDay: 3 }, 'Ciclo: - 3']
+  ]) {
+    const Z = reset()
+    legacyGlobals(Z)
+    files.set('today.json', JSON.stringify({ ...fixture(), cycle }))
+    await load('legacy/page/index.js')
+    Z.page.build()
+    const texts = Z.widgets.map((w) => w.props.text).filter(Boolean)
+    assert.ok(texts.includes(want), texts.join('|'))
+  }
 })
 
 test('legacy: tocar no fundo ou no ícone do cartão abre o cartão (remédios) e sincroniza', async () => {
@@ -559,4 +576,90 @@ test('legacy: dose de ontem 23:30 aberta pelo alarme depois da meia-noite grava 
   const [e] = JSON.parse(files.get('queue.json'))
   assert.equal(e.date, ymdOf(at(-1, 23)))
   assert.equal(e.data.scheduled_for, late.scheduled_for)
+})
+
+test('legacy: sync reaplica o que foi registrado durante a espera (água, dose, peso); recipiente desconhecido não muda', async () => {
+  const Z = reset()
+  legacyGlobals(Z)
+  const D = fixture().date
+  const dose = fixture().doses[1]
+  const q = (id, type, data) => ({ id, type, data, ts: D + 'T10:00:00.000Z', date: D, time: '10:00' })
+  files.set('today.json', JSON.stringify(fixture()))
+  files.set('queue.json', JSON.stringify([q('old', 'water', { container_id: 3, change: 1 })]))
+  // O registro chega enquanto o pedido está em voo: o servidor já confirmou 'old' mas não conhece os novos.
+  const stubs = { message: 'export const messageBuilder = { request: async () => { globalThis.__during(); return globalThis.__resp } }' }
+  await load('legacy/page/index.js', stubs)
+  globalThis.__during = () => files.set('queue.json', JSON.stringify([
+    q('old', 'water', { container_id: 3, change: 1 }),
+    q('w1', 'water', { container_id: 3, change: 1 }),
+    q('w2', 'water', { container_id: 99, change: 1 }),
+    q('m1', 'meds', { medication_id: dose.medication_id, status: 'taken', schedule_id: dose.schedule_id, scheduled_for: dose.scheduled_for }),
+    q('k1', 'weight', { weight_kg: 71.5, unit: 'kg' }),
+    { ...q('x', 'water', { container_id: 3, change: 1 }), date: '2000-01-01' }
+  ]))
+  globalThis.__resp = { synced: ['old'], today: fixture(), alarms: null }
+  Z.page.build()
+  Z.page.sync()
+  await new Promise((r) => setTimeout(r, 20))
+  const T = JSON.parse(files.get('today.json'))
+  assert.equal(T.water.ml, 750, 'só w1 (250 ml) reaplicado')
+  assert.equal(T.doses[1].done, true)
+  assert.deepEqual(T.weight, { value: 71.5, date: D, last: 71.5 })
+  assert.equal(JSON.parse(files.get('queue.json')).length, 5)
+  delete globalThis.__resp; delete globalThis.__during
+})
+
+test('legacy: applyPending reaplica início e fim de jejum da fila', async () => {
+  const Z = reset()
+  legacyGlobals(Z)
+  const { applyPending } = await load('legacy/utils/queue.js')
+  const D = fixture().date
+  const start = { id: 's', type: 'fast_start', data: { fasting_type: '18:6', target_end_time: 'T2' }, ts: 'T1', date: D }
+  assert.deepEqual(applyPending({ ...fixture(), fasting: null }, [start]).fasting,
+    { start_time: 'T1', target_end_time: 'T2', fasting_type: '18:6', status: 'active' })
+  const end = { id: 'e', type: 'fast_end', data: {}, ts: 'T3', date: D }
+  assert.equal(applyPending({ ...fixture(), fasting: { status: 'active' } }, [end]).fasting, null); delete globalThis.__during
+})
+
+test('legacy: applyPending casa a dose só pela dose, mesmo com data de outro dia (#78)', async () => {
+  const Z = reset()
+  legacyGlobals(Z)
+  const { applyPending } = await load('legacy/utils/queue.js')
+  const T = fixture()
+  const dose = T.doses[1]
+  const m = (date) => ({ id: 'm', type: 'meds', data: { medication_id: dose.medication_id, status: 'taken', schedule_id: dose.schedule_id, scheduled_for: dose.scheduled_for }, ts: 'T1', date })
+  assert.equal(applyPending(T, [m('2099-01-02')]).doses[1].done, true, 'dose de amanhã marcada na espera')
+  assert.equal(applyPending(T, [m('2000-01-01')]).doses[1].done, true, 'dose de ontem aberta pelo alarme')
+  // tipos do dia continuam filtrados pela data
+  const w = { id: 'w', type: 'water', data: { container_id: 3, change: 1 }, ts: 'T1', date: '2000-01-01' }
+  assert.equal(applyPending(T, [w]).water.ml, T.water.ml)
+})
+
+test('legacy: coroa no jejum muda as horas e deriva o fasting_type enviado', async () => {
+  const Z = reset()
+  legacyGlobals(Z)
+  files.set('today.json', JSON.stringify({ ...fixture(), fasting: null, fastingPrefs: { fasting_type: '16:8', hours: 16 } }))
+  await load('legacy/page/fasting.js')
+  Z.page.build()
+  Z.crown(0, 1)
+  Z.crown(0, 1)
+  tap(Z, 'Iniciar')
+  const q = JSON.parse(files.get('queue.json'))
+  assert.equal(q.at(-1).data.fasting_type, '18:6')
+  assert.equal(JSON.parse(files.get('today.json')).fasting.fasting_type, '18:6')
+})
+
+test('legacy: sendEntry de humor converte 1-5 para a escala 10-90 do servidor (como o modern)', async () => {
+  const Z = reset()
+  legacyGlobals(Z)
+  globalThis.settings = { settingsStorage: { getItem: (k) => ({ server: 'https://sf.test', apiKey: 'k' })[k] } }
+  const { sendEntry } = await load('legacy/app-side/api.js')
+  const bodies = []
+  globalThis.fetch = async ({ url, body }) => { bodies.push(JSON.parse(body)); return { status: 200, body: '{}' } }
+  for (const v of [1, 2, 3, 4, 5]) await sendEntry({ type: 'mood', date: '2026-10-24', data: { mood_value: v } })
+  assert.deepEqual(bodies.map((b) => b.mood_value), [10, 30, 50, 70, 90])
+  assert.equal(bodies[1].entry_date, '2026-10-24')
+  // sem validação, igual ao modern: valor inválido não vira cru
+  await sendEntry({ type: 'mood', date: '2026-10-24', data: { mood_value: 0 } })
+  assert.equal(bodies.at(-1).mood_value, -10)
 })

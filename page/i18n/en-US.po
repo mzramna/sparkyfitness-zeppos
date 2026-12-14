@@ -178,6 +178,24 @@ msgstr "No weight yet"
 msgid "list.symptom_severity"
 msgstr "Severity"
 
+msgid "phase.menstrual"
+msgstr "Period"
+
+msgid "phase.follicular"
+msgstr "Follicular"
+
+msgid "phase.fertile"
+msgstr "Fertile"
+
+msgid "phase.ovulation"
+msgstr "Ovulation"
+
+msgid "phase.luteal"
+msgstr "Luteal"
+
+msgid "phase.unknown"
+msgstr "Unknown"
+
 msgid "severity.1"
 msgstr "Mild"
 

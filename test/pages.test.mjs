@@ -188,7 +188,7 @@ test('dashboard completo: textos, cores e navegação', async () => {
   const t = texts(Z)
   for (const x of ['800', 'dash.remaining', 'dash.eaten 1200', 'dash.burned 300', '80/150', '500/2000 ml']) assert.ok(t.includes(x), x)
   assert.ok(t.some((x) => x.startsWith('dash.meds: ') && x.includes('Vitamina D')))
-  assert.ok(t.includes('dash.cycle: luteal 21'))
+  assert.ok(t.includes('dash.cycle: phase.luteal 21'))
   const ring = Z.widgets.find((w) => w.type === 'ARC_PROGRESS')
   assert.equal(ring.props.level, 60)
   assert.equal(ring.props.color, 0x8792e3)
@@ -452,6 +452,17 @@ test('dashboard sem doses pendentes e sem ciclo mostra placeholders', async () =
   assert.ok(t.includes('dash.meds: dash.noDoses'))
   assert.ok(t.includes('dash.cycle: -'))
   assert.ok(t.includes('dash.fasting: -'))
+})
+
+test('dashboard: ciclo sem dia omite o dia e sem fase mostra -', async () => {
+  for (const [cycle, want] of [
+    [{ phase: 'unknown', cycleDay: null }, 'dash.cycle: phase.unknown'],
+    [{ phase: 'luteal' }, 'dash.cycle: phase.luteal'],
+    [{ phase: null, cycleDay: 3 }, 'dash.cycle: - 3']
+  ]) {
+    const { Z } = await open('page/index.js', { days: [{ ...fixture(), cycle }] })
+    assert.ok(texts(Z).includes(want), texts(Z).join('|'))
+  }
 })
 
 // ---- listas (list.js) ----
@@ -1327,4 +1338,28 @@ test('units: tela de peso lê o cache de dias no máximo 2 vezes por build (buil
     page.build()
     assert.ok(n <= 2, `leituras de days: ${n}`)
   }
+})
+
+test('jejum: coroa muda as horas uma vez por giro (trava) e grava o catálogo só nesse passo', async () => {
+  const locks = new Map()
+  let n = 1
+  const st = globalThis.setTimeout, ct = globalThis.clearTimeout
+  globalThis.setTimeout = (fn) => { const id = n++; locks.set(id, fn); return id }
+  globalThis.clearTimeout = (id) => { locks.delete(id) }
+  try {
+    const r = await open('page/fasting.js', { days: [fixture()] })
+    const crown = (d) => r.Z.crown.callback(0, d)
+    const hours = () => r.Q.loadCatalog().fastingPrefs.hours
+    const h0 = hours()
+    crown(1); crown(1); crown(1) // vários eventos do mesmo giro
+    assert.equal(hours(), h0 + 1)
+    assert.equal(locks.size, 1)
+    ;[...locks.values()].forEach((fn) => fn()); locks.clear() // giro terminou: libera
+    crown(0); assert.equal(locks.size, 0) // giro 0 não age nem arma a trava
+    crown(-1); assert.equal(hours(), h0)
+    assert.equal(locks.size, 1)
+    r.page.onDestroy()
+    assert.equal(locks.size, 0)
+    assert.equal(r.page.crownLock, null)
+  } finally { globalThis.setTimeout = st; globalThis.clearTimeout = ct }
 })
