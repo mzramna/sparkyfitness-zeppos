@@ -587,8 +587,10 @@ test('legacy: sync reaplica o que foi registrado durante a espera (água, dose, 
   files.set('today.json', JSON.stringify(fixture()))
   files.set('queue.json', JSON.stringify([q('old', 'water', { container_id: 3, change: 1 })]))
   // O registro chega enquanto o pedido está em voo: o servidor já confirmou 'old' mas não conhece os novos.
-  const stubs = { message: 'export const messageBuilder = { request: async () => { globalThis.__during(); return globalThis.__resp } }' }
-  await load('legacy/page/index.js', stubs)
+  // Sem stubs (#51): troca só o request.
+  const { messageBuilder } = await load('legacy/utils/message.js')
+  messageBuilder.request = async () => { globalThis.__during(); return globalThis.__resp }
+  await load('legacy/page/index.js')
   globalThis.__during = () => files.set('queue.json', JSON.stringify([
     q('old', 'water', { container_id: 3, change: 1 }),
     q('w1', 'water', { container_id: 3, change: 1 }),
@@ -606,7 +608,7 @@ test('legacy: sync reaplica o que foi registrado durante a espera (água, dose, 
   assert.equal(T.doses[1].done, true)
   assert.deepEqual(T.weight, { value: 71.5, date: D, last: 71.5 })
   assert.equal(JSON.parse(files.get('queue.json')).length, 5)
-  delete globalThis.__resp; delete globalThis.__during
+  delete globalThis.__resp; delete globalThis.__during; delete messageBuilder.request
 })
 
 test('legacy: applyPending reaplica início e fim de jejum da fila', async () => {
