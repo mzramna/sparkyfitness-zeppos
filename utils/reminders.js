@@ -7,8 +7,6 @@ import { dueDoses } from '../app-side/doses'
 import { SNOOZE_DEFAULT, clampSnooze } from './snooze'
 import { load, todayStr, shiftDate } from './queue'
 
-export const SNOOZE_MINUTES = SNOOZE_DEFAULT
-
 // shortcut: o limite de alarmes por app não consta na doc de alarm.set (NÃO verificado); 30 é um teto conservador.
 export const MAX_ALARMS = 30
 
