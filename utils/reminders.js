@@ -156,9 +156,26 @@ export function topUpReminders(now = new Date(), limit = SERVICE_ALARMS, { force
 export function snoozeReminder(dose, minutes = configuredSnoozeMinutes(), now = new Date()) {
   if (!dose || dose.done) return 0
   const time = Math.floor(now.getTime() / 1000) + minutes * 60
+  let alarms = readAlarms()
+  // Só adiados pendentes: o id de um que já disparou pode ter sido reaproveitado pelo sistema
+  // para o alarme de outra dose, então o vencido sai da lista sem cancel().
+  let snoozes = readAlarms('snoozes').filter((s) => s && s.time > now.getTime() / 1000)
+  // Ocupação pelos alarmes vivos (getAllAlarms); ids guardados só como reserva, como em scheduleReminders.
+  let live = null
+  try { live = getAllAlarms() } catch (e) {}
+  const used = (Array.isArray(live) ? live : alarms).length
+  // No teto, o adiado pendente mais antigo (primeiro da lista) cede lugar. Sem adiado para ceder,
+  // nada é removido e set() decide (devolve 0 se o sistema recusar): o teto não é rígido, chega a
+  // MAX_ALARMS + 1. scheduleReminders/topUpReminders não aplicam este teto aos adiados (issue #72).
+  if (used >= MAX_ALARMS && snoozes.length) {
+    const old = snoozes[0]
+    cancel(old.id)
+    alarms = alarms.filter((a) => a !== old.id)
+    snoozes = snoozes.slice(1)
+  }
   const id = set({ ...alarmOption(dose), time })
   if (!id) return 0
-  localStorage.setItem('alarms', JSON.stringify([...readAlarms(), id]))
-  localStorage.setItem('snoozes', JSON.stringify([...readAlarms('snoozes'), { id, time, dose }]))
+  localStorage.setItem('alarms', JSON.stringify([...alarms, id]))
+  localStorage.setItem('snoozes', JSON.stringify([...snoozes, { id, time, dose }]))
   return id
 }

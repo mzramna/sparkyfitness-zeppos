@@ -376,3 +376,57 @@ test('serviço: o disparo completa a janela pelo catálogo, sem sync', async () 
   assert.equal(Z.alarm._map.size, 6)
   assert.ok([...Z.alarm._map.values()].every((a) => a.url === 'app-service/med_reminder'))
 })
+
+test('snoozeReminder no teto de MAX_ALARMS cancela o adiado mais antigo', async () => {
+  const Z = reset()
+  const { snoozeReminder, MAX_ALARMS } = await load('utils/reminders.js')
+  const d = dose()
+  const ids = []
+  for (let i = 0; i < MAX_ALARMS; i++) ids.push(snoozeReminder(d, 10, new Date(NOW.getTime() + i * 1000)))
+  assert.equal(JSON.parse(Z.storage.getItem('alarms')).length, MAX_ALARMS)
+  const novo = snoozeReminder(d, 10, new Date(NOW.getTime() + 99000))
+  assert.ok(novo)
+  assert.equal(Z.alarm._map.has(ids[0]), false)
+  assert.equal(Z.alarm._map.has(ids[1]), true)
+  const alarms = JSON.parse(Z.storage.getItem('alarms'))
+  assert.equal(alarms.length, MAX_ALARMS)
+  assert.equal(alarms.at(-1), novo)
+  assert.equal(JSON.parse(Z.storage.getItem('snoozes')).length, MAX_ALARMS)
+})
+
+test('snoozeReminder no teto sem adiados não cancela nada', async () => {
+  const Z = reset()
+  const { snoozeReminder, MAX_ALARMS } = await load('utils/reminders.js')
+  const ids = Array.from({ length: MAX_ALARMS }, (_, i) => 500 + i)
+  ids.forEach((i) => Z.alarm._map.set(i, {}))
+  Z.storage.setItem('alarms', JSON.stringify(ids))
+  const id = snoozeReminder(dose(), 10, NOW)
+  assert.ok(id)
+  assert.equal(ids.every((i) => Z.alarm._map.has(i)), true)
+})
+
+test('snoozeReminder no teto ignora adiado vencido (id reaproveitado) e cede o pendente', async () => {
+  const Z = reset()
+  const canceled = []
+  const cancel = Z.alarm.cancel
+  Z.alarm.cancel = (id) => { canceled.push(id); return cancel(id) }
+  const { snoozeReminder, MAX_ALARMS } = await load('utils/reminders.js')
+  const t = Math.floor(NOW.getTime() / 1000)
+  // 7: adiado que já disparou; o sistema reaproveitou o id para o alarme de outra dose, vivo.
+  const vivos = [7, 8, ...Array.from({ length: MAX_ALARMS - 2 }, (_, i) => 100 + i)]
+  vivos.forEach((i) => Z.alarm._map.set(i, {}))
+  Z.storage.setItem('alarms', JSON.stringify(vivos))
+  Z.storage.setItem('snoozes', JSON.stringify([{ id: 7, time: t - 60, dose: dose() }, null, { id: 8, time: t + 300, dose: dose() }]))
+  const id = snoozeReminder(dose(), 10, NOW)
+  assert.ok(id)
+  assert.deepEqual(canceled, [8])
+  assert.equal(Z.alarm._map.has(7), true)
+  assert.deepEqual(JSON.parse(Z.storage.getItem('snoozes')).map((s) => s.id), [id])
+})
+
+test('snoozeReminder tolera item null em snoozes abaixo do teto', async () => {
+  const Z = reset()
+  Z.storage.setItem('snoozes', JSON.stringify([null]))
+  const { snoozeReminder } = await load('utils/reminders.js')
+  assert.ok(snoozeReminder(dose(), 10, NOW))
+})
