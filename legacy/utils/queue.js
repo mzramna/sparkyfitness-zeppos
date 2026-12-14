@@ -64,3 +64,30 @@ export function addWater(container, change) {
   }
   return push('water', { container_id: container.id, change })
 }
+
+const sameDose = (a, b) => a.medication_id === b.medication_id && a.schedule_id === b.schedule_id && a.scheduled_for === b.scheduled_for
+
+// Reaplica sobre o today recém-baixado o que ainda está na fila (registrado durante o sync). Chamar depois de remove(synced).
+// Água usa o volume do recipiente do próprio today; recipiente desconhecido não muda nada.
+export function applyPending(today, queue = load()) {
+  const out = JSON.parse(JSON.stringify(today))
+  for (const e of queue) {
+    // A dose leva o dia da dose (#78), não o do toque: casa só por sameDose. Os demais tipos são do dia.
+    if (e.type !== 'meds' && e.date !== today.date) continue
+    const { data } = e
+    if (e.type === 'water') {
+      const c = (out.containers || []).find((x) => x.id === data.container_id)
+      if (out.water && c) out.water.ml = Math.max(0, (Number(out.water.ml) || 0) + data.change * (Number(c.volume_ml ?? c.volume) || 0))
+    } else if (e.type === 'meds') {
+      const d = (data.status === 'taken' || data.status === 'skipped') && (out.doses || []).find((x) => sameDose(x, data))
+      if (d) d.done = true
+    } else if (e.type === 'weight') {
+      out.weight = { value: Number(data.weight_kg), date: today.date, last: Number(data.weight_kg) }
+    } else if (e.type === 'fast_start') {
+      out.fasting = { start_time: e.ts, target_end_time: data.target_end_time, fasting_type: data.fasting_type, status: 'active' }
+    } else if (e.type === 'fast_end') {
+      out.fasting = null
+    }
+  }
+  return out
+}
