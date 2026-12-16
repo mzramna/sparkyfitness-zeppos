@@ -30,11 +30,13 @@ export function mergeWatch(entries) {
     }).filter((e) => !have.has(idOf(e)))
     // Reenvio de uma entrada que cresceu depois de uma resposta perdida: atualiza a guardada em vez de somar.
     const list = parse(settingsLib.getItem('logs'))
+    // Só a última entrada do relógio guardada, e só se o tempo cabe nas repetições a mais (cada uma anda até 60 s).
     const fresh = clean.filter((e) => {
       let i = list.length - 1
-      while (i >= 0 && !(list[i].s === 'w' && same(list[i], e))) i--
+      while (i >= 0 && list[i].s !== 'w') i--
       const x = list[i]
-      if (!x || e.t < x.t || (e.n || 1) <= (x.n || 1)) return true
+      const more = (e.n || 1) - ((x && x.n) || 1)
+      if (!x || !same(x, e) || more <= 0 || e.t < x.t || e.t - x.t > 60 * more) return true
       x.t = e.t
       x.n = e.n
       return false

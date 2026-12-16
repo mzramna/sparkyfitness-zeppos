@@ -442,3 +442,13 @@ test('legacy configurações em en-US: textos do Diagnóstico traduzidos', async
   assert.ok(all.includes('Diagnostics') && all.some((x) => x.includes(' · phone · sync · m1')), all.join(' | '))
   assert.equal(buttons(root)[0].props.label, 'Clear logs')
 })
+
+test('legacy app-side log: reenvio que cresceu atualiza o contador; rajada muito depois fica separada', () => {
+  const m = phone()
+  const a = { t: 100, l: 'e', tag: 'sync', msg: 'x' }
+  assert.equal(side.mergeWatch([a]), true)
+  assert.equal(side.mergeWatch([a]), true, 'reenvio igual é pulado')
+  side.mergeWatch([{ ...a, t: 130, n: 2 }])
+  side.mergeWatch([{ ...a, t: 50000, n: 3 }])
+  assert.deepEqual(stored(m).map((e) => [e.t, e.n]), [[130, 2], [50000, 3]])
+})

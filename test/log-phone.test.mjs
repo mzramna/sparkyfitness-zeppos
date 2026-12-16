@@ -362,6 +362,7 @@ test('redact: servidor sem esquema, HTTP antes do JSON, erro de JSON do JSC, IPv
   assert.ok(core.redact('a'.repeat(100000) + '/'.repeat(100000)).length <= core.MSG_MAX)
   assert.ok(Date.now() - t0 < 1000)
   assert.equal(core.redact('x', { server: 'ab' }), 'x', 'host curto demais não é trocado')
+  assert.equal(core.redact('GET https://a.b/x', { server: 'https://' }), 'GET https://<server>/x', 'servidor só com esquema não apaga a palavra https')
 })
 
 test('without: outra ocorrência igual e mais nova, com o mesmo n, não sai', () => {
@@ -377,4 +378,26 @@ test('mergeWatch: reenvio de entrada que cresceu atualiza o contador em vez de s
   await run('config', { logs: [{ ...a, t: 130, n: 2 }] })
   await run('config', { logs: [{ ...a, t: 900 }] })
   assert.deepEqual(stored(settings).map((e) => [e.t, e.n]), [[130, 2], [900, undefined]])
+})
+
+test('mergeWatch: erro antigo já guardado e uma rajada muito depois ficam separados, na ordem', async () => {
+  const settings = { server: SERVER, apiKey: KEY }
+  reset({ settings })
+  const a = { t: 100, l: 'e', tag: 'sync', msg: 'x' }
+  await run('config', { logs: [a] })
+  await run('config', { logs: [{ ...a, t: 50000, n: 3 }] })
+  assert.deepEqual(stored(settings).map((e) => [e.t, e.n]), [[100, undefined], [50000, 3]])
+  reset({ settings: (settings.logs = undefined, settings) })
+  await run('config', { logs: [a] })
+  await run('config', { logs: [{ ...a, t: 9000 }, { ...a, t: 50000, n: 2 }] })
+  assert.deepEqual(stored(settings).map((e) => e.t), [100, 9000, 50000])
+})
+
+test('redact: corte de texto enorme não deixa meio host, meio IP nem conteúdo entre aspas', () => {
+  const k = { server: 'casa.lan:3000' }
+  assert.equal(core.redact('"' + 'q'.repeat(1011) + '" at casa.lan:3000', k), '"…" at <server>')
+  assert.equal(core.redact('"' + 'q'.repeat(1008) + '" at 192.168.10.20', k), '"…" at <ip>')
+  assert.equal(core.redact('fail "secretnote ' + 'q'.repeat(1100) + '" y', k), 'fail "…" y')
+  assert.equal(core.redact('fail "secretnote ' + 'q'.repeat(1100), k), 'fail "…')
+  assert.equal(core.redact('x '.repeat(600) + 'casa.lan:3000', k).includes('casa'), false)
 })

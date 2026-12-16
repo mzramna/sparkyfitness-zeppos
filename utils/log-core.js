@@ -12,7 +12,9 @@ const DEDUPE_S = 60
 // Host da config sem usuário/senha nem porta (a mensagem pode trazer o nome com ou sem porta, em qualquer caixa).
 const hostOf = (server) => {
   // Esquema opcional: há quem digite só "casa.lan:3000".
-  const m = /^(?:[a-z][a-z0-9+.-]*:\/\/)?(?:[^@/?#\s]*@)?(\[[^\]]+\]|[^:/?#\s]+)/i.exec(String(server || '').trim())
+  const str = String(server || '').trim()
+  if (/^[a-z][a-z0-9+.-]*:\/\/$/i.test(str)) return '' // só o esquema: nada a esconder
+  const m = /^(?:[a-z][a-z0-9+.-]*:\/\/)?(?:[^@/?#\s]*@)?(\[[^\]]+\]|[^:/?#\s]+)/i.exec(str)
   return m && m[1].length >= 3 ? m[1] : ''
 }
 const swap = (s, from, to) => (from ? s.split(from).join(to) : s)
@@ -28,14 +30,17 @@ export function redact(text, keys = {}) {
   s = s.replace(/(HTTP \d{3})\b[\s\S]*/, '$1')
   // Erro de JSON.parse traz um pedaço do corpo (ex.: nome de remédio): fica só o tipo.
   if (/not valid JSON|Unexpected (token|end of JSON|non-whitespace)|in JSON at position|JSON\.parse|JSON Parse error/i.test(s)) s = 'SyntaxError'
-  // A saída tem no máximo MSG_MAX; cortar antes mantém as trocas abaixo rápidas mesmo com texto enorme.
-  s = s.slice(0, 1024)
+  // Texto entre aspas pode ser o que o usuário registrou (troca linear, antes do corte).
+  s = s.replace(/"[^"]*"|“[^”]*”/g, '"…"')
+  // A saída tem no máximo MSG_MAX; cortar antes mantém as trocas abaixo rápidas mesmo com texto enorme. O pedaço
+  // de palavra no corte sai (pode ser meio host ou meio IP) e aspa sem fechamento esconde o resto.
+  if (s.length > 1024) s = s.slice(0, 1024).replace(/\S*$/, '')
+  s = s.replace(/(^|[^…])["“][^"”]*$/, '$1"…')
   const host = hostOf(keys.server)
   s = s.replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s/?#"']+/gi, (u) => u.slice(0, u.indexOf('//') + 2) + '<server>')
   if (host) s = s.replace(new RegExp(esc(host) + '(:\\d+)?', 'gi'), '<server>')
   s = s.replace(/\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b/g, '<ip>')
     .replace(/\[?\b(?:(?:[0-9a-f]{0,4}:){3,7}[0-9a-f]{1,4}|[0-9a-f]{0,4}::[0-9a-f:]*[0-9a-f])\b\]?(?::\d+)?/gi, '<ip>')
-    .replace(/"[^"]*"|“[^”]*”/g, '"…"')
     .replace(/(Bearer\s+)\S+/gi, '$1***')
     .replace(/([a-z]+:\/\/[^\s?#]*|\/[\w./-]*)\?\S*/gi, '$1')
     .replace(/\s+/g, ' ')
