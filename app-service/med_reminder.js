@@ -5,6 +5,7 @@ import { exit } from '@zos/app-service'
 import { getText } from '@zos/i18n'
 import { push, loadDay, markDone, localDate } from '../utils/queue'
 import { snoozeReminder, topUpReminders } from '../utils/reminders'
+import { logError, logWarn } from '../utils/log'
 
 const FILE = 'app-service/med_reminder'
 
@@ -35,10 +36,10 @@ AppService({
               { text: getText('skip'), file: FILE, param: JSON.stringify({ dose: p, status: 'skipped' }) },
               { text: getText('snooze'), file: FILE, param: JSON.stringify({ dose: p, status: 'snooze' }) }] })
           // Completa a janela pelo catálogo: o lembrete não depende de sync nem do celular.
-          try { topUpReminders(new Date(), 6, { force: true, migrate: false }) } catch (e) {}
+          try { topUpReminders(new Date(), 6, { force: true, migrate: false }) } catch (e) { logError('reminders', e) }
         }
       }
-    } catch (e) { /* param inválido: nada a fazer */ }
+    } catch (e) { logWarn('notify', e) } // param inválido: só registra
     exit()
   }
 })

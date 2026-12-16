@@ -182,7 +182,7 @@ test('estética do tema escuro: cartões estilizados, cabeçalho e dicas', async
   // Página raiz com fundo escuro e padding confortável
   assert.equal(root.props.style.backgroundColor, '#0f172a')
   assert.ok(Array.isArray(root.children))
-  assert.equal(root.children.length, 7)
+  assert.equal(root.children.length, 8)
 
   // 1. Header Card
   const headerCard = root.children[0]
@@ -209,8 +209,14 @@ test('estética do tema escuro: cartões estilizados, cabeçalho e dicas', async
   const remindersTexts = findDescendants(remindersCard, (n) => n.type === 'Text')
   assert.ok(remindersTexts.some((t) => typeof t.children === 'string' && t.children.includes('app do celular')))
 
-  // 5. Tips Card
-  const tipsCard = root.children[6]
+  // 6. Diagnóstico (logs), no mesmo estilo de cartão
+  const logsCard = root.children[6]
+  assert.equal(logsCard.props.style.backgroundColor, '#1e293b')
+  assert.equal(logsCard.props.style.borderRadius, '14px')
+  assert.equal(logsCard.children[0].children, 'Diagnóstico')
+
+  // 7. Tips Card
+  const tipsCard = root.children[7]
   assert.equal(tipsCard.props.style.backgroundColor, '#1e293b')
   const tipsTexts = findDescendants(tipsCard, (n) => n.type === 'Text')
   assert.ok(tipsTexts.some((t) => typeof t.children === 'string' && t.children.includes('Configurações')))

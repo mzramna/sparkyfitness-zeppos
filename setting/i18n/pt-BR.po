@@ -138,3 +138,30 @@ msgstr "API key"
 
 msgid "set.minN"
 msgstr "{n} minutos"
+
+msgid "set.logsTitle"
+msgstr "Diagnóstico"
+
+msgid "set.logsSub"
+msgstr "Últimos erros do relógio, do celular e desta página. Chave de API, servidor e seus registros nunca entram."
+
+msgid "set.logsEmpty"
+msgstr "Nenhum erro registrado."
+
+msgid "set.logsClear"
+msgstr "Limpar logs"
+
+msgid "set.logsConfirm"
+msgstr "Toque de novo para apagar os logs"
+
+msgid "set.logsWatch"
+msgstr "relógio"
+
+msgid "set.logsPhone"
+msgstr "celular"
+
+msgid "set.logsConfig"
+msgstr "config"
+
+msgid "set.logsCrash"
+msgstr "Parte desta página falhou; o erro foi registrado no Diagnóstico."

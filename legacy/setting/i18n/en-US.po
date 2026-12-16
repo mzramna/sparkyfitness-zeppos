@@ -63,3 +63,30 @@ msgstr "1) Zepp app: allow steps, heart rate, sleep and calories in Health Conne
 
 msgid "set.sensorSub"
 msgstr "Steps, calories, distance and heart rate (sleep only via Health Connect)."
+
+msgid "set.logsTitle"
+msgstr "Diagnostics"
+
+msgid "set.logsSub"
+msgstr "Latest errors from the watch, the phone and this page. API key, server and your entries are never logged."
+
+msgid "set.logsEmpty"
+msgstr "No errors logged."
+
+msgid "set.logsClear"
+msgstr "Clear logs"
+
+msgid "set.logsConfirm"
+msgstr "Tap again to delete the logs"
+
+msgid "set.logsWatch"
+msgstr "watch"
+
+msgid "set.logsPhone"
+msgstr "phone"
+
+msgid "set.logsConfig"
+msgstr "settings"
+
+msgid "set.logsCrash"
+msgstr "Part of this page failed; the error was logged in Diagnostics."

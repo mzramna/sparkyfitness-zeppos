@@ -4,7 +4,7 @@ Datas são strings `YYYY-MM-DD` no fuso do celular. **Tudo que o relógio mostra
 
 ## Mensagens (relógio → celular)
 
-### `sync` — `{ entries: QueueItem[], date: string }`
+### `sync` — `{ entries: QueueItem[], date: string, logs?: LogEntry[] }`
 Envia a fila e atualiza o catálogo e o dia `date` (o dia visível; hoje se nada foi selecionado).
 Resposta: `{ synced: string[], catalog?: Catalog, day?: Day, alarms?: Dose[] | null, sensorMode, config: Config, error?: string, offline?: true }`
 - `offline`: só junto de `error`; o `fetch` do celular rejeitou (sem internet), não é erro HTTP. O relógio só usa a rota reserva (Wi‑Fi) com `offline`; erro do servidor não troca de rota. NÃO VERIFICADO: que o `fetch` do Side Service rejeita (e não resolve) quando o celular está sem internet; a docs.zepp.com não diz isso de forma explícita. Risco aceito: a entrada em voo quando o `fetch` rejeita pode ter sido gravada e é reenviada pela reserva (possível duplicata de 1 registro).
@@ -12,6 +12,7 @@ Resposta: `{ synced: string[], catalog?: Catalog, day?: Day, alarms?: Dose[] | n
 - `alarms`: doses dos **próximos 7 dias** (hoje + 6) para os lembretes, independente de `date`. Só vem junto com `day`. **`null`** = a busca de remédios ou de entradas falhou: o relógio não mexe nos alarmes existentes e avisa no toast (`dash.remindersStale`); `[]` = não há doses (cancela). O relógio agenda no máximo 30 alarmes (`MAX_ALARMS`), os mais próximos. No `legacy/` a resposta do sync também traz `alarms` (mesmo formato); `today.doses` segue hoje+amanhã para a lista.
 - A janela de 7 dias é completada no relógio com `catalog.medications[].schedules` (modern) e `today.medications[].schedules` (legacy): o alarme é local e continua disparando sem rede e sem celular; Tomado/Pular fica na fila até o próximo sync. Detalhes em `docs/plans/offline-reminder-window.md`.
 - `sensorMode` e `config` vêm também na resposta de erro.
+- `logs` (#61, opcional, só quando há pendentes): erros e avisos do relógio, `{ t: segundos, l: 'e'|'w', s: 'w', tag, code?, msg, n? }`, já sem API key, servidor nem conteúdo dos registros. O celular sanitiza de novo, pula o que já tem e guarda em `settingsStorage['logs']` (máx. 200) para o card "Diagnóstico". Quando gravou, a resposta (de sucesso ou de erro) traz `logsOk: true`, e só então o relógio apaga as entradas enviadas; sem `logsOk` (falha de transporte, storage cheio) elas vão de novo no próximo envio. O pedido `config` aceita o mesmo `params.logs` e responde `logsOk` (no Wi‑Fi puro é a única ida ao celular). Vale igual no `legacy/` (só `sync`). Detalhes em `docs/plans/logs.md`.
 
 ### `day` — `{ date: string }`
 Busca um dia ao navegar. Resposta: `{ day: Day }` ou `{ error }`.

@@ -1363,3 +1363,79 @@ test('jejum: coroa muda as horas uma vez por giro (trava) e grava o catálogo s�
     assert.equal(r.page.crownLock, null)
   } finally { globalThis.setTimeout = st; globalThis.clearTimeout = ct }
 })
+
+// ---- logs do relógio (#61) ----
+
+test('logs: o sync pelo celular leva os logs e, com resposta, tira só os enviados', async () => {
+  const sent = []
+  const L = await import('../utils/log.js')
+  const { Z } = await open('page/index.js', { days: [fixture()], request: async (m) => {
+    sent.push(m)
+    L.logWarn('depois', 'entrou durante a espera')
+    return { synced: [], day: fixture(), alarms: [], logsOk: true }
+  } })
+  L.logError('antes', 'erro velho')
+  tap(Z, 'dash.sync ('); await settle()
+  assert.deepEqual(sent[0].params.logs.map((e) => e.tag), ['antes'])
+  assert.deepEqual(JSON.parse(Z.storage.getItem('logs')).map((e) => e.tag), ['depois'])
+})
+
+test('logs: sem logs pendentes o sync não manda o campo; só a falha de transporte entra; erro devolvido pelo celular não duplica', async () => {
+  const sent = []
+  let mode = 'error'
+  const { Z, page } = await open('page/index.js', { days: [fixture()], request: async (m) => {
+    sent.push(m)
+    if (mode === 'down') throw Object.assign(new Error('ble'), { code: 2 })
+    if (m.method === 'day') return { error: 'err.timeout' }
+    return { synced: [], error: 'HTTP 500' }
+  } })
+  tap(Z, 'dash.sync ('); await settle()
+  assert.equal('logs' in sent[0].params, false)
+  assert.equal(Z.storage.getItem('logs', null), null, 'erro devolvido pelo celular já ficou no celular')
+  page.fetchDay(YESTERDAY); await settle()
+  mode = 'down'
+  page.fetchDay(TOMORROW); await settle()
+  const logs = JSON.parse(Z.storage.getItem('logs'))
+  assert.deepEqual(logs.map((e) => [e.l, e.tag, e.code]), [['w', 'day', 'code:2']], 'só a falha de transporte; o erro do celular ficou lá')
+})
+
+test('logs: sem resposta do celular ficam no relógio e vão de novo no próximo sync; sem logsOk também ficam', async () => {
+  const L = await import('../utils/log.js')
+  const sent = []
+  let answer = 'down'
+  const { Z, page } = await open('page/index.js', { days: [fixture()], request: async (m) => {
+    sent.push(m)
+    if (answer === 'down') throw Object.assign(new Error('ble'), { code: 2 })
+    return { synced: [], day: fixture(), alarms: [], ...(answer === 'ok' ? { logsOk: true } : {}) }
+  } })
+  L.logError('x', 'pendente')
+  await page.sync(); await settle()
+  const tags = () => JSON.parse(Z.storage.getItem('logs')).map((e) => e.tag)
+  assert.deepEqual(tags(), ['x', 'sync'])
+  answer = 'old'
+  await page.sync(); await settle()
+  assert.deepEqual(sent[1].params.logs.map((e) => e.tag), ['x', 'sync'])
+  assert.deepEqual(tags(), ['x', 'sync'])
+  answer = 'ok'
+  await page.sync(); await settle()
+  assert.deepEqual(tags(), [])
+})
+
+test('logs: no Wi-Fi puro vão junto do pedido de config e saem com logsOk', async () => {
+  const L = await import('../utils/log.js')
+  const asked = []
+  const cat = catalog()
+  const { Z, Q } = await open('page/index.js', { days: [fixture()], cat, request: async (m) => {
+    asked.push(m)
+    return { config: { ...WATCH, syncRoute: 'wifi-only' }, logsOk: !!(m.params && m.params.logs) }
+  } })
+  const { saveConfig } = await import('../utils/direct-sync.js')
+  saveConfig({ ...WATCH, syncRoute: 'wifi-only' })
+  Z.routes = { ...serverRoutes(), ...sendRoutes() }
+  Q.addWater(cat.containers[0], 1)
+  L.logError('antes', 'x')
+  tap(Z, 'dash.sync ('); await settle()
+  const cfg = asked.filter((m) => m.method === 'config')
+  assert.deepEqual(cfg[0].params.logs.map((e) => e.tag), ['antes'])
+  assert.deepEqual(JSON.parse(Z.storage.getItem('logs')), [])
+})

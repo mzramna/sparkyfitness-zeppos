@@ -4,6 +4,7 @@ import { dayStr } from './doses'
 import { clampSnooze } from '../utils/snooze'
 import { clampOralGoal } from '../utils/oral-goal'
 import { clampSyncRoute } from '../utils/sync-route'
+import { logPhone, mergeWatch } from './log'
 
 // Preferências da página de configurações do app no celular. No sync Wi-Fi o relógio não
 // passa por aqui, então o método `config` devolve só isto, sem tocar na rede.
@@ -25,16 +26,24 @@ AppSideService(BaseSideService({
   async onRequest(req, res) {
     const config = readConfig()
     const params = req.params || {}
-    if (req.method === 'config') return res(null, { config })
+    // logsOk: o celular guardou os logs que o relógio mandou (#61); sem ele o relógio os mantém para o próximo envio.
+    const ok = () => (mergeWatch(params.logs) ? { logsOk: true } : {})
+    if (req.method === 'config') return res(null, { config, ...ok() })
     if (req.method === 'day') {
       try {
         res(null, { day: await fetchDay(params.date) })
       } catch (err) {
+        logPhone('e', 'day', err)
         res(null, { error: err.message })
       }
       return
     }
-    if (req.method !== 'sync') return res(null, { error: 'err.badMethod' })
+    if (req.method !== 'sync') {
+      logPhone('w', 'request', 'err.badMethod')
+      return res(null, { error: 'err.badMethod' })
+    }
+    // Logs do relógio entram antes dos registros: ficam guardados mesmo se o envio falhar (#61).
+    const logsOk = ok()
     const sensorMode = config.sensorMode
     const synced = []
     const seen = new Map() // day-summary por data, para a conferência do POST de oral
@@ -50,10 +59,12 @@ AppSideService(BaseSideService({
         day: await fetchDay(params.date || dayStr(new Date())),
         alarms: await fetchAlarms(),
         sensorMode,
-        config
+        config,
+        ...logsOk
       })
     } catch (err) {
-      res(null, { synced, error: err.message, ...(err.offline ? { offline: true } : {}), sensorMode, config })
+      logPhone('e', 'sync', err)
+      res(null, { synced, error: err.message, ...(err.offline ? { offline: true } : {}), sensorMode, config, ...logsOk })
     }
   }
 }))
