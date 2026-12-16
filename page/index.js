@@ -14,6 +14,7 @@ import { fmt, num, errText, phaseText } from '../utils/i18n'
 import { waterText, weightText } from '../utils/units'
 import { readParams } from '../utils/params'
 import { withSyncLock } from '../utils/sync-lock'
+import { logError, logWarn, loadLogs, ackLogs } from '../utils/log'
 
 const MACROS = ['protein', 'carbs', 'fat', 'fiber']
 
@@ -23,7 +24,7 @@ Page(BasePage({
     this.params = readParams(p)
     // Completa a janela de lembretes com os horários do catálogo: vale sem rede. A guarda de
     // 6 h dentro de topUpReminders evita IPC a cada abertura do painel.
-    try { topUpReminders(new Date(), MAX_ALARMS) } catch (e) {}
+    try { topUpReminders(new Date(), MAX_ALARMS) } catch (e) { logError('reminders', e) }
   },
   build() {
     const sel = selectedDate()
@@ -158,9 +159,9 @@ Page(BasePage({
     this.request({ method: 'day', params: { date } })
       .then(({ day, error }) => {
         if (day) saveDay(applyPending(day))
-        else showToast({ content: error ? `${t('dash.error')}: ${errText(error, t)}` : t('dash.disconnected') })
+        else { if (error) logWarn('day', error); showToast({ content: error ? `${t('dash.error')}: ${errText(error, t)}` : t('dash.disconnected') }) }
         show(!day)
-      }, () => { showToast({ content: t('dash.disconnected') }); show(true) })
+      }, (err) => { logWarn('day', err); showToast({ content: t('dash.disconnected') }); show(true) })
   },
   // Trava (#69): o pedido leva até 60 s e cada toque reenviaria a fila inteira, duplicando registros no
   // servidor. Com um sync em andamento (mesmo iniciado por outra instância da página), o toque só repete o aviso.
@@ -170,14 +171,19 @@ Page(BasePage({
   async syncOnce() {
     showToast({ content: t('dash.syncing') })
     // Falha de sensor não pode impedir o envio do que já está na fila.
-    try { await collectHealth() } catch (e) {}
+    try { await collectHealth() } catch (e) { logWarn('sensors', e) }
     const date = selectedDate()
 
-    const doBleSync = () => this.request({ method: 'sync', params: { entries: load(), date } }, { timeout: 60000 })
-      .then((res) => {
-        if (res && res.config) saveConfig(res.config)
-        return res || {}
-      })
+    // Os logs pendentes (#61) vão junto; qualquer resposta do celular quer dizer que ele já os guardou.
+    const doBleSync = () => {
+      const logs = loadLogs()
+      return this.request({ method: 'sync', params: logs.length ? { entries: load(), date, logs } : { entries: load(), date } }, { timeout: 60000 })
+        .then((res) => {
+          if (res && res.config) saveConfig(res.config)
+          ackLogs(logs)
+          return res || {}
+        })
+    }
 
     // O tempo de adiamento é escolhido no app do celular; no Wi-Fi o sync não passa pelo
     // app-side, então buscamos só a configuração em segundo plano (não bloqueia o envio).
@@ -196,6 +202,7 @@ Page(BasePage({
         const res = await doBleSync()
         return { res: (phoneRes = res), fallback: !!res.offline }
       } catch (err) {
+        logWarn('sync', err)
         return { res: (phoneRes = { synced: [], disconnected: true }), fallback: [1, 2, 3].includes(err && err.code) }
       }
     }
@@ -234,9 +241,10 @@ Page(BasePage({
     // applyPending reaplica o que foi registrado durante os até 60 s de espera (a fila já sem os confirmados).
     if (day) {
       saveDay(applyPending(day))
-      if (Array.isArray(alarms)) try { scheduleReminders(alarms) } catch (e) {}
+      if (Array.isArray(alarms)) try { scheduleReminders(alarms) } catch (e) { logError('reminders', e) }
     }
     // alarms null = busca de remédios falhou: os alarmes existentes ficam e o usuário é avisado.
+    if (error) logError('sync', error)
     const stale = alarms === null ? ` (${t('dash.remindersStale')})` : ''
     showToast({ content: error ? `${t('dash.error')}: ${errText(error, t)}` : `${fmt(t('fmt.sent'), { n: before + synced.length, via: route === 'phone' ? t('dash.viaPhone') : t('dash.viaWifi') })}${stale}` })
     replace({ url: 'page/index' })

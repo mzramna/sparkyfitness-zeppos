@@ -14,6 +14,7 @@ import { showToast, onGesture, offGesture, onDigitalCrown, offDigitalCrown, GEST
 import { setPageBrightTime, pauseDropWristScreenOff, resetPageBrightTime, resetDropWristScreenOff } from '@zos/display'
 import { Vibrator, VIBRATOR_SCENE_SHORT_MIDDLE, VIBRATOR_SCENE_DURATION_LONG } from '@zos/sensor'
 import { fmt } from '../utils/i18n'
+import { logError } from '../utils/log'
 
 const HOLD_MS = 3000
 const CROWN_LOCK_MS = 150 // coroa dispara vários eventos por giro: um passo por trava (calibrar no relógio)
@@ -398,7 +399,7 @@ Page({
     try { offDigitalCrown?.() } catch (e) {}
     this.stopTimer()
     this.holdCancel()
-    try { this.commit() } catch (e) {} // falha de storage não pode deixar tela acesa nem gesto registrado
+    try { this.commit() } catch (e) { logError('oral', e) } // falha de storage não pode deixar tela acesa nem gesto registrado
     releaseScreen()
     try { offGesture?.() } catch (e) {}
   }

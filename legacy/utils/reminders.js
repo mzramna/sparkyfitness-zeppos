@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from '../shared/fs'
 import { dueDoses } from '../app-side/doses'
 import { load, loadToday } from './queue'
+import { logError, logWarn } from './log'
 
 export const pickReminders = (doses, now = new Date()) =>
   (doses || []).filter((d) => !d.done && new Date(d.scheduled_for) > now)
@@ -48,6 +49,7 @@ export function localDoses(now = new Date(), days = REMINDER_DAYS) {
     return dueDoses(meds, [], now, days).filter((d) => !done.has(doseKey(d)))
   } catch (e) {
     // Catálogo com horário inválido não pode derrubar o sync: fica só a lista do servidor.
+    logWarn('reminders', e)
     return null
   }
 }
@@ -79,6 +81,7 @@ export function scheduleReminders(doses, now = new Date()) {
   }
 
   const ids = []
+  let failed = null
   const picked = pickReminders(list, now).sort((a, b) => new Date(a.scheduled_for) - new Date(b.scheduled_for)).slice(0, MAX_ALARMS)
   if (typeof hmApp !== 'undefined' && hmApp.alarmNew) {
     picked.forEach((d) => {
@@ -89,9 +92,13 @@ export function scheduleReminders(doses, now = new Date()) {
           time: Math.floor(new Date(d.scheduled_for).getTime() / 1000)
         })
         if (id) ids.push(id)
-      } catch (e) {}
+      } catch (e) {
+        failed = e
+      }
     })
   }
+  // Um registro por agendamento (não um por dose): o arquivo de log é IPC lento.
+  if (failed) logError('reminders', failed)
 
   writeJson('alarms.json', ids)
   // Guarda só o que pode virar alarme (sem o teto de 30, para markReminderDone subir a 31ª dose).

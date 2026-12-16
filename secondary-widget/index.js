@@ -7,6 +7,7 @@ import { loadDay, todayStr } from '../utils/queue'
 import { theme } from '../utils/theme'
 import { doseText } from '../utils/time'
 import { waterText } from '../utils/units'
+import { logError } from '../utils/log'
 
 const W = 480, H = 480
 
@@ -50,6 +51,7 @@ function frame() {
 
 // Erro na parte variável (ou no App): mantém a parte fixa e mostra o texto. Sem laço se o próprio fallback falhar.
 function fail(e) {
+  logError('widget', e)
   try {
     clear()
     frame()

@@ -1,4 +1,5 @@
 import { gettext } from 'i18n'
+import { makeEntry, append, parse, formatLine, MAX_PHONE, SHOW_MAX } from '../utils/log-core'
 
 const THEME = {
   bg: '#0f172a',
@@ -149,6 +150,19 @@ const styles = {
     fontSize: '11px',
     textAlign: 'center',
   },
+  logLine: {
+    color: THEME.textSecondary,
+    fontSize: '11px',
+    lineHeight: '15px',
+    wordBreak: 'break-all',
+  },
+  clearBtn: {
+    borderRadius: '10px',
+    backgroundColor: THEME.inputBg,
+    color: THEME.accentAmber,
+    border: `1px solid ${THEME.cardBorder}`,
+    fontSize: '13px',
+  },
 }
 
 const MASK = '••••••••'
@@ -158,7 +172,54 @@ function maskSecret(v) {
   return v.length > 8 ? MASK + v.slice(-4) : MASK
 }
 
-AppSettingsPage({
+// Card "Diagnóstico" (#61): últimos erros do relógio, do celular e desta página, mais novo primeiro.
+// Só escreve no storage pelo botão Limpar (1º toque arma por 10 s, 2º apaga).
+const CLEAR_MS = 10000
+function logsCard(s) {
+  const all = parse(s.getItem('logs'))
+  const shown = all.slice(-SHOW_MAX).reverse()
+  const labels = { w: gettext('set.logsWatch'), p: gettext('set.logsPhone'), c: gettext('set.logsConfig') }
+  const armed = () => {
+    const at = Number(s.getItem('logsClearAt')) || 0
+    const d = Date.now() - at
+    return at > 0 && d >= 0 && d < CLEAR_MS
+  }
+  const clear = () => {
+    if (armed()) {
+      s.setItem('logs', '[]')
+      s.setItem('logsClearAt', '')
+    } else s.setItem('logsClearAt', String(Date.now()))
+  }
+  return View({ style: styles.card }, [
+    Text({ style: styles.cardTitle, bold: true }, gettext('set.logsTitle')),
+    Text({ style: styles.cardSubtitle }, gettext('set.logsSub')),
+    ...(shown.length
+      ? shown.map((e) => Text({ style: styles.logLine }, formatLine(e, labels)))
+      : [Text({ style: styles.fieldHint }, gettext('set.logsEmpty'))]),
+    ...(all.length
+      ? [Button({ label: armed() ? gettext('set.logsConfirm') : gettext('set.logsClear'), onClick: clear, style: styles.clearBtn })]
+      : []),
+  ])
+}
+
+// build() que lança grava o próprio erro e mostra um aviso com o Diagnóstico, em vez de fechar a página.
+// Gravar no storage refaz o build: o mesmo erro em menos de 60 s não é gravado de novo (senão vira laço).
+function crashed(s, err) {
+  try {
+    const e = makeEntry('e', 'c', 'settings', err, { apiKey: s.getItem('apiKey'), server: s.getItem('server') })
+    const list = parse(s.getItem('logs'))
+    const last = list[list.length - 1]
+    const again = last && last.s === 'c' && last.tag === e.tag && last.code === e.code && last.msg === e.msg && e.t - last.t < 60
+    if (!again) s.setItem('logs', JSON.stringify(append(list, [e], MAX_PHONE)))
+  } catch (x) {}
+  let card = []
+  try {
+    card = [logsCard(s)]
+  } catch (x) {}
+  return View({ style: styles.page }, [Text({ style: styles.fieldHint }, gettext('set.logsCrash')), ...card])
+}
+
+const page = {
   build({ settingsStorage: s }) {
     // secret: nunca exibe o valor completo; mostra máscara e só substitui se o usuário digitar algo novo.
     const field = (label, key, placeholder, hint, secret) => {
@@ -240,7 +301,10 @@ AppSettingsPage({
         ]),
       ]),
 
-      // 4. Quick Tips & Footer Card
+      // 4. Diagnóstico (logs)
+      logsCard(s),
+
+      // 5. Quick Tips & Footer Card
       View({ style: styles.tipsCard }, [
         Text({ style: styles.cardTitle, bold: true }, gettext('set.tipsTitle')),
         Text({ style: styles.fieldHint }, gettext('set.tip1')),
@@ -250,5 +314,15 @@ AppSettingsPage({
         ]),
       ]),
     ])
+  },
+}
+
+AppSettingsPage({
+  build(p) {
+    try {
+      return page.build(p)
+    } catch (err) {
+      return crashed(p.settingsStorage, err)
+    }
   },
 })

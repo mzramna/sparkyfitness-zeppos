@@ -9,6 +9,7 @@ import { withSyncLock } from '../utils/sync-lock'
 import { scheduleReminders } from '../utils/reminders'
 import { doseText } from '../utils/time'
 import { messageBuilder } from '../utils/message'
+import { loadLogs, ackLogs, logError, logWarn } from '../utils/log'
 
 const MACROS = ['protein', 'carbs', 'fat', 'fiber']
 
@@ -208,12 +209,18 @@ Page({
     hmUI.showToast({ text: t('dash.syncing') })
     try {
       await collectHealth()
-    } catch (e) {}
+    } catch (e) {
+      logWarn('sensors', e)
+    }
+    // Logs vão junto (#61) e só saem do relógio quando o celular responde; em erro de transporte ficam.
+    const logs = loadLogs()
     return messageBuilder
-      .request({ method: 'sync', params: { entries: load() } }, { timeout: 60000 })
+      .request({ method: 'sync', params: { entries: load(), logs } }, { timeout: 60000 })
       .then((res = {}) => {
         const { synced = [], today, alarms, error, config } = res
         if (config) saveConfig(config)
+        ackLogs(logs)
+        if (error) logError('sync', error)
         remove(synced || [])
         if (today) {
           saveToday(applyPending(today))
@@ -221,7 +228,9 @@ Page({
           if (Array.isArray(alarms)) {
             try {
               scheduleReminders(alarms)
-            } catch (e) {}
+            } catch (e) {
+              logError('reminders', e)
+            }
           }
         }
         const stale = alarms === null ? ` (${t('dash.remindersStale')})` : ''
@@ -234,7 +243,10 @@ Page({
           this.syncBtn.setProperty(hmUI.prop.TEXT, `${t('dash.sync')} (${load().length})`)
         }
       })
-      .catch(() => hmUI.showToast({ text: t('dash.disconnected') }))
+      .catch((e) => {
+        logWarn('sync', e)
+        hmUI.showToast({ text: t('dash.disconnected') })
+      })
   },
   onDestroy() {
     if (typeof hmApp !== 'undefined') {

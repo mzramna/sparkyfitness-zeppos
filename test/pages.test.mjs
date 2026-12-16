@@ -1363,3 +1363,39 @@ test('jejum: coroa muda as horas uma vez por giro (trava) e grava o catálogo s�
     assert.equal(r.page.crownLock, null)
   } finally { globalThis.setTimeout = st; globalThis.clearTimeout = ct }
 })
+
+// ---- logs do relógio (#61) ----
+
+test('logs: o sync pelo celular leva os logs e, com resposta, tira só os enviados', async () => {
+  const sent = []
+  const L = await import('../utils/log.js')
+  const { Z } = await open('page/index.js', { days: [fixture()], request: async (m) => {
+    sent.push(m)
+    L.logWarn('depois', 'entrou durante a espera')
+    return { synced: [], day: fixture(), alarms: [] }
+  } })
+  L.logError('antes', 'erro velho')
+  tap(Z, 'dash.sync ('); await settle()
+  assert.deepEqual(sent[0].params.logs.map((e) => e.tag), ['antes'])
+  assert.deepEqual(JSON.parse(Z.storage.getItem('logs')).map((e) => e.tag), ['depois'])
+})
+
+test('logs: sem logs pendentes o sync não manda o campo; erros do sync, do dia e do celular caído entram', async () => {
+  const sent = []
+  let mode = 'error'
+  const { Z, page } = await open('page/index.js', { days: [fixture()], request: async (m) => {
+    sent.push(m)
+    if (mode === 'down') throw Object.assign(new Error('ble'), { code: 2 })
+    if (m.method === 'day') return { error: 'err.timeout' }
+    return { synced: [], error: 'HTTP 500' }
+  } })
+  tap(Z, 'dash.sync ('); await settle()
+  assert.equal('logs' in sent[0].params, false)
+  let logs = JSON.parse(Z.storage.getItem('logs'))
+  assert.deepEqual(logs.map((e) => [e.l, e.tag, e.msg]), [['e', 'sync', 'HTTP 500']])
+  page.fetchDay(YESTERDAY); await settle()
+  mode = 'down'
+  page.fetchDay(TOMORROW); await settle()
+  logs = JSON.parse(Z.storage.getItem('logs'))
+  assert.deepEqual(logs.slice(-2).map((e) => [e.l, e.tag, e.code]), [['w', 'day', 'err.timeout'], ['w', 'day', 'code:2']])
+})

@@ -1,5 +1,6 @@
 import { MessageBuilder } from '../shared/message'
 import { fetchToday, fetchAlarms, sendEntry } from './api'
+import { logPhone, mergeWatch } from './log'
 
 const messageBuilder = new MessageBuilder()
 
@@ -28,6 +29,8 @@ AppSideService({
           sensorMode
         }
         if (payload.method === 'sync') {
+          // Logs do relógio entram antes dos registros: ficam guardados mesmo se o envio falhar (#61).
+          mergeWatch(payload.params && payload.params.logs)
           for (const e of (payload.params && payload.params.entries) || []) {
             if (e.type !== 'health' || sensorMode === 'direct') await sendEntry(e)
             synced.push(e.id)
@@ -36,9 +39,11 @@ AppSideService({
           today.sensorMode = sensorMode
           ctx.response({ data: { synced, today, alarms, sensorMode, config } })
         } else {
+          logPhone('w', 'sync', 'err.badMethod')
           ctx.response({ data: { error: 'err.badMethod', config } })
         }
       } catch (err) {
+        logPhone('e', 'sync', err)
         const sensorMode = getSetting('sensorMode') || 'health-connect'
         const config = {
           server: getSetting('server') || '',

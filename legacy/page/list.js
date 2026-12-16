@@ -4,6 +4,7 @@ import { loadToday, saveToday, push, addWater, addWeight } from '../utils/queue'
 import { markReminderDone, refreshReminders } from '../utils/reminders'
 import { doseText, doseDate, doseDay } from '../utils/time'
 import { theme } from '../utils/theme'
+import { logError } from '../utils/log'
 import { waterText, weightShown, toDisplayWeight, fromDisplayWeight } from '../utils/units'
 
 const go = (key, extra) => () =>
@@ -28,7 +29,7 @@ const markDone = (d) => {
     }
   })
   saveToday(T)
-  try { markReminderDone(d, T.doses) } catch (e) {}
+  try { markReminderDone(d, T.doses) } catch (e) { logError('reminders', e) }
 }
 
 const round1 = (n) => Math.round(n * 10) / 10
@@ -219,7 +220,7 @@ Page({
         }
       } catch (e) {}
       // A página aberta pelo alarme é o gatilho do API 1.0: completa a janela sem sync.
-      try { refreshReminders() } catch (e) {}
+      try { refreshReminders() } catch (e) { logError('reminders', e) }
     }
     if (typeof hmUI !== 'undefined' && hmUI.setLayerScrolling) {
       hmUI.setLayerScrolling(true)

@@ -57,6 +57,7 @@ Lista completa em `gh issue view 48` (issue aberta "Validação no relógio real
 - Seletor de tempo nativo (`WIDGET_PICKER`) no histórico: PR #49 mesclado (página própria `page/oral-picker.js`; issue #46 aberta até validar no relógio); leitura do valor escolhido só no relógio.
 - Permissões de distância, SpO₂ e estresse (PR #29).
 - Pacote 1.0 (`legacy/`): instala e abre, sem `debug:true` (issue #41).
+- Logs (#61, `docs/plans/logs.md`): erro no relógio aparece no card "Diagnóstico" das configurações do app Zepp depois de um sync pelo celular; o `crashed()` das configurações e o `console.log` no bridge.
 - Nenhum desses itens foi confirmado no relógio neste arquivo: não verificado.
 
 ## Pendências abertas (`gh issue list --state open`, em 2026-12-10)

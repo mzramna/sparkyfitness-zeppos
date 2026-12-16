@@ -1,6 +1,6 @@
 # Plano: sistema de logs (relógio, side service e configurações)
 
-**Status: plano — aguardando as decisões do dono (seção 9) antes do código.** · Branch: `feat/logs` · Issue: #61
+**Status: implementado na `feat/logs` (decisões da seção 9: o dono escolheu seguir as recomendações em 2026-12-16). O que mudou em relação à proposta está na seção 10.** · Branch: `feat/logs` · Issue: #61
 
 ## 1. Problema
 
@@ -104,7 +104,9 @@ O dono quer ler o que deu errado **sem ADB**.
 - Espaço do `localStorage`/`settingsStorage`: limitado por 100/200 entradas curtas (~25 KB).
 - Log com dado sensível: mitigado por `redact` + regra de só `type`/`id`, com teste.
 
-## 9. Decisões do dono (respostas necessárias antes do código)
+## 9. Decisões do dono
+
+Resposta do dono (2026-12-16): seguir as recomendações. Ficou: (1) card "Diagnóstico" nas configurações do app Zepp; (2) nada vai a servidor; (3) só erros e avisos; (4) 100 no relógio, 200 no celular; (5) legacy igual ao modern; (6) nunca entram API key, servidor nem conteúdo dos registros; (7) sem recomendação: a release é decisão dele.
 
 1. **Onde você lê os logs?** (a) card "Diagnóstico" na página de configurações do app Zepp
    [recomendado]; (b) também uma tela "Diagnóstico" no relógio; (c) também texto para copiar e colar.
@@ -116,3 +118,14 @@ O dono quer ler o que deu errado **sem ADB**.
 6. **O que nunca entra:** API key, endereço do servidor e o conteúdo dos registros (valores, nomes de
    remédio, humor, sintomas, comida). Falta alguma coisa, ou algo disso você quer ver?
 7. **Release:** entra na 1.1.4 ou fica para depois dela?
+
+## 10. Como ficou (diferenças em relação à proposta)
+
+- **Núcleo puro** `utils/log-core.js` (cópia idêntica em `legacy/utils/log-core.js`, um teste confere): `redact`, `makeEntry`, `append` (mesma entrada em até 60 s vira contador `n`), `without`, `parse`, `formatLine`. Só `e` e `w`; `info` não existe.
+- **Relógio:** grava na hora (erros são raros), com o contador no lugar de agrupar em memória; mais antiga primeiro em todo lugar. Espelha em `console.log` (o mesmo que o bridge mostra), não no `log` de `@zos/utils`, que não existe no 1.0.
+  - Modern: `utils/log.js` (`localStorage` `logs`), lê a config direto do storage para `app.js`, widget e app-service poderem logar sem importar `direct-sync`.
+  - Legacy: `legacy/utils/log.js` (arquivo `logs.json`).
+- **Pontos de log (modern):** sync (erro final, celular caído, sensores, alarmes), `fetchDay`, `topUpReminders`, boot do `app.js`, `fail` do widget, `med_reminder` (alarmes e param inválido), `commit` do cuidado bucal. Legacy: sync, alarmes, lista de remédios, sensores, `connect()` do `app.js` (que agora não derruba o app).
+- **Envio:** `params.logs` só no sync pelo celular e só quando há pendentes; qualquer resposta do celular tira do relógio só o que foi enviado. No Wi-Fi direto os logs esperam o próximo sync pelo celular.
+- **Celular:** `app-side/log.js` (e o do legacy) guarda em `settingsStorage['logs']`, sanitiza de novo com a config do celular e força `s = 'w'` no que veio do relógio. Método desconhecido vira aviso com a tag fixa `request`.
+- **Configurações:** card "Diagnóstico" antes das dicas (últimas 30, mais nova primeiro); "Limpar logs" pede um segundo toque em até 10 s. Se o `build()` lançar, a página mostra um aviso e o card, e o erro entra como `s = 'c'` (sem repetir em 60 s, para não entrar em laço).
