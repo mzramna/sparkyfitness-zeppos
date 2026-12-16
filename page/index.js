@@ -174,22 +174,29 @@ Page(BasePage({
     try { await collectHealth() } catch (e) { logWarn('sensors', e) }
     const date = selectedDate()
 
-    // Os logs pendentes (#61) vão junto; qualquer resposta do celular quer dizer que ele já os guardou.
+    // Os logs pendentes (#61) vão junto e só saem do relógio quando o celular diz que os guardou (logsOk).
     const doBleSync = () => {
       const logs = loadLogs()
       return this.request({ method: 'sync', params: logs.length ? { entries: load(), date, logs } : { entries: load(), date } }, { timeout: 60000 })
         .then((res) => {
           if (res && res.config) saveConfig(res.config)
-          ackLogs(logs)
+          if (res && res.logsOk) ackLogs(logs)
           return res || {}
         })
     }
 
     // O tempo de adiamento é escolhido no app do celular; no Wi-Fi o sync não passa pelo
     // app-side, então buscamos só a configuração em segundo plano (não bloqueia o envio).
-    const refreshConfig = () => this.request({ method: 'config' }, { timeout: 5000 })
-      .then((r) => { if (r && r.config) saveConfig(r.config) })
-      .catch(() => {})
+    // Leva os logs junto: no Wi-Fi puro é a única ida ao celular.
+    const refreshConfig = () => {
+      const logs = loadLogs()
+      return this.request(logs.length ? { method: 'config', params: { logs } } : { method: 'config' }, { timeout: 5000 })
+        .then((r) => {
+          if (r && r.config) saveConfig(r.config)
+          if (r && r.logsOk) ackLogs(logs)
+        })
+        .catch(() => {})
+    }
 
     // Rotas: a ordem vem de config.syncRoute (padrão: celular primeiro, Wi-Fi como reserva).
     // fallback = rota indisponível. Códigos 1/2/3 da ZML (sem resposta em ≤5 s, Bluetooth caído, serviço
@@ -244,7 +251,8 @@ Page(BasePage({
       if (Array.isArray(alarms)) try { scheduleReminders(alarms) } catch (e) { logError('reminders', e) }
     }
     // alarms null = busca de remédios falhou: os alarmes existentes ficam e o usuário é avisado.
-    if (error) logError('sync', error)
+    // Erro pelo celular já ficou registrado lá (s = 'p'); aqui só o do Wi-Fi direto.
+    if (error && route !== 'phone') logError('sync', error)
     const stale = alarms === null ? ` (${t('dash.remindersStale')})` : ''
     showToast({ content: error ? `${t('dash.error')}: ${errText(error, t)}` : `${fmt(t('fmt.sent'), { n: before + synced.length, via: route === 'phone' ? t('dash.viaPhone') : t('dash.viaWifi') })}${stale}` })
     replace({ url: 'page/index' })

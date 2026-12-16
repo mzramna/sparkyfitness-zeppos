@@ -9,21 +9,31 @@ export const MSG_MAX = 120
 export const SHOW_MAX = 30
 const DEDUPE_S = 60
 
+// Host da config sem usuário/senha nem porta (a mensagem pode trazer o nome com ou sem porta, em qualquer caixa).
 const hostOf = (server) => {
-  const m = /^[a-z]+:\/\/([^/?#\s]+)/i.exec(String(server || '').trim())
+  const m = /^[a-z]+:\/\/(?:[^@/?#\s]*@)?(\[[^\]]+\]|[^:/?#\s]+)/i.exec(String(server || '').trim())
   return m ? m[1] : ''
 }
 const swap = (s, from, to) => (from ? s.split(from).join(to) : s)
+const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-// Tira segredos e endereço do texto. keys = { apiKey, server } (config atual); chaves curtas (< 4) não são
-// trocadas para não apagar letras soltas da mensagem.
+// Tira segredos, endereços e texto que pode ecoar o que o usuário registrou. keys = { apiKey, server } (config
+// atual); chaves curtas (< 4) não são trocadas para não apagar letras soltas da mensagem.
 export function redact(text, keys = {}) {
   let s = text == null ? '' : String(text)
   const key = String(keys.apiKey || '')
   if (key.length >= 4) s = swap(s, key, '***')
+  // Erro de JSON.parse traz um pedaço do corpo (ex.: nome de remédio): fica só o tipo.
+  if (/not valid JSON|Unexpected (token|end of JSON|non-whitespace)|in JSON at position|JSON\.parse/i.test(s)) s = 'SyntaxError'
+  // Texto do servidor depois do status ("HTTP 500 - <mensagem>") pode repetir o valor enviado: corta no status.
+  s = s.replace(/(HTTP \d{3})\b[\s\S]*/, '$1')
   const host = hostOf(keys.server)
-  if (host) s = swap(s, host, '<server>')
-  s = s.replace(/(Bearer\s+)\S+/gi, '$1***')
+  s = s.replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s/?#"']+/gi, (u) => u.slice(0, u.indexOf('//') + 2) + '<server>')
+  if (host) s = s.replace(new RegExp(esc(host) + '(:\\d+)?', 'gi'), '<server>')
+  s = s.replace(/\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b/g, '<ip>')
+    .replace(/\[?\b(?:[0-9a-f]{0,4}:){3,7}[0-9a-f]{1,4}\b\]?(?::\d+)?/gi, '<ip>')
+    .replace(/"[^"]*"|“[^”]*”/g, '"…"')
+    .replace(/(Bearer\s+)\S+/gi, '$1***')
     .replace(/([a-z]+:\/\/[^\s?#]*|\/[\w./-]*)\?\S*/gi, '$1')
     .replace(/\s+/g, ' ')
     .trim()
@@ -41,6 +51,7 @@ export function codeOf(err) {
 // Texto do erro; vazio quando o próprio texto já é o código err.*.
 export function msgOf(err) {
   if (err == null) return ''
+  if (typeof err === 'object' && err.name === 'SyntaxError') return 'SyntaxError' // a mensagem traz um pedaço do texto lido
   const m = typeof err === 'object' && 'message' in err ? err.message : err
   const s = String(m == null ? '' : m)
   return /^err\.\w+$/.test(s) ? '' : s
@@ -75,10 +86,22 @@ export function append(list, entries, max) {
 // Chave de identidade de uma entrada, para o relógio apagar só o que o celular recebeu.
 export const idOf = (e) => [e.t, e.l, e.s, e.tag, e.code || '', e.msg, e.n || 1].join('|')
 
-// Tira de list as entradas enviadas (por identidade). Uma entrada que ganhou contador depois do envio fica.
+// Tira de list as entradas enviadas. Uma entrada que ganhou contador depois do envio fica só com o que veio
+// depois (n − n enviado), para o celular não somar duas vezes o mesmo erro.
 export function without(list, sent) {
-  const gone = new Set((sent || []).map(idOf))
-  return (Array.isArray(list) ? list : []).filter((e) => !gone.has(idOf(e)))
+  const left = (sent || []).filter((e) => e && typeof e === 'object')
+  const out = []
+  for (const e of Array.isArray(list) ? list : []) {
+    const i = left.findIndex((x) => same(x, e) && e.t >= x.t && (e.n || 1) >= (x.n || 1))
+    if (i < 0) { out.push(e); continue }
+    const rest = (e.n || 1) - (left[i].n || 1)
+    left.splice(i, 1)
+    if (rest > 0) {
+      const { n, ...base } = e
+      out.push(rest > 1 ? { ...base, n: rest } : base)
+    }
+  }
+  return out
 }
 
 // Lê a lista guardada como JSON; qualquer coisa inválida vira [].

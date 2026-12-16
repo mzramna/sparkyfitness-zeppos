@@ -14,7 +14,8 @@ App({
     appId
   },
   onCreate() {
-    // Como o bootError do modern: falha ao abrir o BLE não derruba o app; o sync avisa desconexão.
+    // Como o bootError do modern: falha ao abrir o BLE não derruba o app (fica registrada). O sync seguinte pode
+    // ficar em "sincronizando" sem resposta, como com o celular desligado (sem prazo no handshake, #84).
     try {
       messageBuilder.connect()
     } catch (e) {

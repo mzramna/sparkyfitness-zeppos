@@ -58,7 +58,7 @@ test('logPhone grava entrada do celular sanitizada com a config salva', () => {
   side.logPhone('w', 'request', 'err.badMethod')
   const list = stored(settings)
   assert.deepEqual(list.map((e) => [e.l, e.s, e.tag]), [['e', 'p', 'sync'], ['w', 'p', 'request']])
-  assert.equal(list[0].msg, 'POST https://<server>/api/x HTTP 500 - ***')
+  assert.equal(list[0].msg, 'POST https://<server>/api/x HTTP 500')
   assert.equal(list[1].code, 'err.badMethod')
   assert.ok(!settings.logs.includes(KEY) && !settings.logs.includes(HOST), settings.logs)
 })
@@ -119,11 +119,11 @@ const run = async (method, params) => {
   return out
 }
 
-test('sync: logs do relógio entram antes dos registros e a resposta não muda de forma', async () => {
+test('sync: logs do relógio entram antes dos registros e a resposta só ganha logsOk', async () => {
   const settings = { server: SERVER, apiKey: KEY }
   reset({ settings, routes: { ...routes(DAY), ...sendRoutes(DAY) } })
   const r = await run('sync', { date: DAY, entries: [{ id: '1', type: 'mood', data: { mood_value: 3 }, date: DAY, time: '09:00', today: true }], logs: [{ t: 5, l: 'e', tag: 'reminders', msg: `x ${KEY}` }] })
-  assert.deepEqual(Object.keys(r).sort(), ['alarms', 'catalog', 'config', 'day', 'sensorMode', 'synced'])
+  assert.deepEqual(Object.keys(r).sort(), ['alarms', 'catalog', 'config', 'day', 'logsOk', 'sensorMode', 'synced'])
   assert.deepEqual(r.synced, ['1'])
   assert.deepEqual(stored(settings), [{ t: 5, l: 'e', s: 'w', tag: 'reminders', msg: 'x ***' }])
 })
@@ -133,6 +133,7 @@ test('sync sem params.logs (ou sem params) não grava nada', async () => {
   reset({ settings, routes: routes(DAY) })
   const r = await run('sync', { date: DAY })
   assert.equal(r.error, undefined)
+  assert.equal('logsOk' in r, false)
   await run('sync', undefined)
   assert.equal(settings.logs, undefined)
 })
@@ -141,7 +142,7 @@ test('sync que falha: logs do relógio ficam guardados e o erro do celular entra
   const settings = { server: SERVER, apiKey: KEY }
   reset({ settings, routes: { '/api/v2/measurements/water-intake': { status: 500, body: JSON.stringify({ message: `chave ${KEY}` }) } } })
   const r = await run('sync', { entries: [{ id: 'a', type: 'water', data: { change: 1, container_id: 3 }, date: DAY, time: '09:00', today: true }], logs: [{ t: 5, l: 'w', tag: 'sensors', msg: 'm' }] })
-  assert.deepEqual(Object.keys(r).sort(), ['config', 'error', 'sensorMode', 'synced'])
+  assert.deepEqual(Object.keys(r).sort(), ['config', 'error', 'logsOk', 'sensorMode', 'synced'])
   assert.match(r.error, /HTTP 500/)
   const list = stored(settings)
   assert.deepEqual(list.map((e) => [e.s, e.l, e.tag]), [['w', 'w', 'sensors'], ['p', 'e', 'sync']])
@@ -311,4 +312,41 @@ test('configurações em en-US: textos do Diagnóstico traduzidos', async () => 
   const all = texts(root)
   assert.ok(all.includes('Diagnostics') && all.some((x) => x.includes(' · phone · sync · m1')), all.join(' | '))
   assert.equal(buttons(root)[0].props.label, 'Clear logs')
+})
+
+test('config leva os logs do relógio (Wi-Fi puro) e responde logsOk; reenvio do mesmo lote não duplica', async () => {
+  const settings = { server: SERVER, apiKey: KEY }
+  reset({ settings })
+  const logs = [{ t: 5, l: 'e', tag: 'sync', msg: 'x' }]
+  assert.equal((await run('config', { logs })).logsOk, true)
+  assert.equal((await run('config', { logs })).logsOk, true)
+  assert.equal(stored(settings).length, 1)
+  assert.equal('logsOk' in (await run('config')), false)
+})
+
+test('mergeWatch: storage que falha ao gravar devolve sem logsOk (o relógio guarda para depois)', async () => {
+  const settings = { server: SERVER, apiKey: KEY }
+  const Z = reset({ settings })
+  Z.settings.setItem = () => { throw new Error('cheio') }
+  const r = await run('config', { logs: [{ t: 5, l: 'e', tag: 'sync', msg: 'x' }] })
+  assert.equal('logsOk' in r, false)
+})
+
+test('redact: host em qualquer caixa e sem porta, IP, texto do servidor, JSON e aspas não passam', () => {
+  const k = { apiKey: 'sk-abcdef', server: 'https://user:pw@Sparky.Example.com:3010/' }
+  assert.equal(core.redact('Failed to connect to sparky.example.com/192.168.1.5:3010', k), 'Failed to connect to <server>/<ip>')
+  assert.equal(core.redact('Unable to resolve host "sparky.example.com"', k), 'Unable to resolve host "…"')
+  assert.equal(core.redact('GET https://outro.host:1/api/x failed', k), 'GET https://<server>/api/x failed')
+  assert.equal(core.redact('POST /api/v2/x: HTTP 400 - invalid input syntax for type numeric: "banana 2x"', k), 'POST /api/v2/x: HTTP 400')
+  assert.equal(core.redact(`Unexpected token 'R', "Rivotril 2mg taken" is not valid JSON`, k), 'SyntaxError')
+  assert.equal(core.redact('connect fe80::1:2:3 refused', k), 'connect <ip> refused')
+  assert.equal(core.msgOf(new SyntaxError('Unexpected token R in "Rivotril"')), 'SyntaxError')
+  assert.equal(core.redact('sem servidor', { server: 'https://[::1]:80' }), 'sem servidor')
+})
+
+test('without: entrada que ganhou contador depois do envio fica só com o que veio depois', () => {
+  const a = { t: 1, l: 'e', s: 'w', tag: 'a', msg: 'm' }
+  assert.deepEqual(core.without([{ ...a, t: 30, n: 3 }], [a]), [{ ...a, t: 30, n: 2 }])
+  assert.deepEqual(core.without([{ ...a, t: 30, n: 2 }], [a]), [{ ...a, t: 30 }])
+  assert.deepEqual(core.without([a, { ...a, msg: 'b' }], [a, null]), [{ ...a, msg: 'b' }])
 })

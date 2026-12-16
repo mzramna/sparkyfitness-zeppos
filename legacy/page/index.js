@@ -212,15 +212,15 @@ Page({
     } catch (e) {
       logWarn('sensors', e)
     }
-    // Logs vão junto (#61) e só saem do relógio quando o celular responde; em erro de transporte ficam.
+    // Logs vão junto (#61), só quando há pendentes, e só saem do relógio quando o celular diz que os guardou (logsOk).
     const logs = loadLogs()
     return messageBuilder
-      .request({ method: 'sync', params: { entries: load(), logs } }, { timeout: 60000 })
+      .request({ method: 'sync', params: logs.length ? { entries: load(), logs } : { entries: load() } }, { timeout: 60000 })
       .then((res = {}) => {
         const { synced = [], today, alarms, error, config } = res
         if (config) saveConfig(config)
-        ackLogs(logs)
-        if (error) logError('sync', error)
+        if (res.logsOk) ackLogs(logs)
+        // Erro devolvido pelo celular: o próprio celular já registrou (s = 'p'), não duplica aqui.
         remove(synced || [])
         if (today) {
           saveToday(applyPending(today))

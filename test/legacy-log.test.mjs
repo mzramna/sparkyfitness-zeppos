@@ -162,7 +162,7 @@ test('legacy log: ackLogs tira só o enviado; vazio ou inválido não lança', (
 
 // ---------- relógio: pontos de log e envio no sync ----------
 
-test('legacy sync: logs vão em params.logs e saem só com resposta (também com error), ficam em falha de transporte', async () => {
+test('legacy sync: logs vão em params.logs só se houver, e saem só com logsOk; em falha de transporte ficam', async () => {
   const Z = fresh(fixture())
   files.set('sp:config', JSON.stringify({ apiKey: KEY, server: SERVER }))
   log.logError('reminders', 'velho')
@@ -176,16 +176,16 @@ test('legacy sync: logs vão em params.logs e saem só com resposta (também com
     await Z.page.sync(); await tick()
     assert.deepEqual(asked[0].params.logs.map((e) => e.msg), ['velho'])
     assert.deepEqual(watchLogs().map((e) => [e.l, e.tag, e.msg]), [['e', 'reminders', 'velho'], ['w', 'sync', 'Timed out in 60000ms.']], 'falha de transporte: ficam e o aviso entra')
-    resp = { synced: [], error: `POST ${SERVER}/api/v2/x?token=${KEY}: HTTP 500` }
+    resp = { synced: [], error: `POST ${SERVER}/api/v2/x?token=${KEY}: HTTP 500` } // celular antigo/sem logsOk: nada sai
     await Z.page.sync(); await tick()
     assert.equal(asked[1].params.logs.length, 2)
-    const left = watchLogs()
-    assert.deepEqual(left.map((e) => [e.l, e.tag]), [['e', 'sync']], 'enviados saem; o erro do servidor entra')
-    assert.equal(left[0].msg, 'POST https://<server>/api/v2/x HTTP 500')
-    resp = undefined // resposta vazia também confirma
+    assert.equal(watchLogs().length, 2, 'sem logsOk ficam; o erro do celular não é duplicado no relógio')
+    resp = { synced: [], error: 'HTTP 500', logsOk: true }
     await Z.page.sync(); await tick()
     assert.deepEqual(watchLogs(), [])
-    assert.deepEqual(asked[2].params.logs.length, 1)
+    resp = {}
+    await Z.page.sync(); await tick()
+    assert.equal('logs' in asked[3].params, false, 'sem pendentes o campo não vai')
   } finally { delete messageBuilder.request }
 })
 
@@ -194,7 +194,7 @@ test('legacy sync: falha ao agendar alarmes e ao ler sensores vira log', async (
   await load('legacy/page/index.js')
   // fila corrompida: collectHealth lança antes do pedido; o "celular" conserta a fila antes de responder
   let sent
-  messageBuilder.request = async (p) => { sent = p.params.logs; files.set('queue.json', '[]'); return { synced: [], today: fixture(), alarms: [null] } }
+  messageBuilder.request = async (p) => { sent = p.params.logs; files.set('queue.json', '[]'); return { synced: [], today: fixture(), alarms: [null], logsOk: true } }
   try {
     files.set('queue.json', '{}')
     await Z.page.sync(); await tick()
