@@ -1,7 +1,7 @@
 // Logs no celular (#61): erros do side service e os que o relógio manda no sync, num só buffer em
 // settingsStorage['logs'] (JSON, mais antigo primeiro, máx. MAX_PHONE) que o card "Diagnóstico" lê. Nada aqui lança.
 import { settingsLib } from '@zeppos/zml/base-side'
-import { makeEntry, append, redact, parse, idOf, MAX_PHONE } from '../utils/log-core'
+import { makeEntry, append, redact, parse, idOf, same, MAX_PHONE } from '../utils/log-core'
 
 const keys = () => ({ apiKey: settingsLib.getItem('apiKey') || '', server: settingsLib.getItem('server') || '' })
 const save = (entries) => settingsLib.setItem('logs', JSON.stringify(append(parse(settingsLib.getItem('logs')), entries, MAX_PHONE)))
@@ -28,7 +28,18 @@ export function mergeWatch(entries) {
       if (Number(e.n) > 1) out.n = Number(e.n)
       return out
     }).filter((e) => !have.has(idOf(e)))
-    if (clean.length) save(clean)
+    // Reenvio de uma entrada que cresceu depois de uma resposta perdida: atualiza a guardada em vez de somar.
+    const list = parse(settingsLib.getItem('logs'))
+    const fresh = clean.filter((e) => {
+      let i = list.length - 1
+      while (i >= 0 && !(list[i].s === 'w' && same(list[i], e))) i--
+      const x = list[i]
+      if (!x || e.t < x.t || (e.n || 1) <= (x.n || 1)) return true
+      x.t = e.t
+      x.n = e.n
+      return false
+    })
+    settingsLib.setItem('logs', JSON.stringify(append(list, fresh, MAX_PHONE)))
     return true
   } catch (e) {
     return false

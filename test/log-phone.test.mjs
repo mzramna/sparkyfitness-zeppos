@@ -350,3 +350,31 @@ test('without: entrada que ganhou contador depois do envio fica só com o que ve
   assert.deepEqual(core.without([{ ...a, t: 30, n: 2 }], [a]), [{ ...a, t: 30 }])
   assert.deepEqual(core.without([a, { ...a, msg: 'b' }], [a, null]), [{ ...a, msg: 'b' }])
 })
+
+test('redact: servidor sem esquema, HTTP antes do JSON, erro de JSON do JSC, IPv6 curto e texto enorme', () => {
+  const k = { server: 'Casa.lan:3000' }
+  assert.equal(core.redact('Expected URL scheme but was casa.lan:3000/api', k), 'Expected URL scheme but was <server>/api')
+  assert.equal(core.redact('POST /api/x: HTTP 400 - Unexpected token } in JSON at position 5'), 'POST /api/x: HTTP 400')
+  assert.equal(core.redact(`JSON Parse error: Unrecognized token 'R'`), 'SyntaxError')
+  assert.equal(core.redact('connect [fe80::1]:3000 refused'), 'connect <ip> refused')
+  assert.equal(core.redact('err.timeout'), 'err.timeout')
+  const t0 = Date.now()
+  assert.ok(core.redact('a'.repeat(100000) + '/'.repeat(100000)).length <= core.MSG_MAX)
+  assert.ok(Date.now() - t0 < 1000)
+  assert.equal(core.redact('x', { server: 'ab' }), 'x', 'host curto demais não é trocado')
+})
+
+test('without: outra ocorrência igual e mais nova, com o mesmo n, não sai', () => {
+  const a = { t: 1, l: 'e', s: 'w', tag: 'a', msg: 'm' }
+  assert.deepEqual(core.without([{ ...a, t: 500 }], [a]), [{ ...a, t: 500 }])
+})
+
+test('mergeWatch: reenvio de entrada que cresceu atualiza o contador em vez de somar', async () => {
+  const settings = { server: SERVER, apiKey: KEY }
+  reset({ settings })
+  const a = { t: 100, l: 'e', tag: 'sync', msg: 'x' }
+  await run('config', { logs: [a] })
+  await run('config', { logs: [{ ...a, t: 130, n: 2 }] })
+  await run('config', { logs: [{ ...a, t: 900 }] })
+  assert.deepEqual(stored(settings).map((e) => [e.t, e.n]), [[130, 2], [900, undefined]])
+})

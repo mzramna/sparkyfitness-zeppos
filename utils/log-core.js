@@ -11,8 +11,9 @@ const DEDUPE_S = 60
 
 // Host da config sem usuário/senha nem porta (a mensagem pode trazer o nome com ou sem porta, em qualquer caixa).
 const hostOf = (server) => {
-  const m = /^[a-z]+:\/\/(?:[^@/?#\s]*@)?(\[[^\]]+\]|[^:/?#\s]+)/i.exec(String(server || '').trim())
-  return m ? m[1] : ''
+  // Esquema opcional: há quem digite só "casa.lan:3000".
+  const m = /^(?:[a-z][a-z0-9+.-]*:\/\/)?(?:[^@/?#\s]*@)?(\[[^\]]+\]|[^:/?#\s]+)/i.exec(String(server || '').trim())
+  return m && m[1].length >= 3 ? m[1] : ''
 }
 const swap = (s, from, to) => (from ? s.split(from).join(to) : s)
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -23,15 +24,17 @@ export function redact(text, keys = {}) {
   let s = text == null ? '' : String(text)
   const key = String(keys.apiKey || '')
   if (key.length >= 4) s = swap(s, key, '***')
-  // Erro de JSON.parse traz um pedaço do corpo (ex.: nome de remédio): fica só o tipo.
-  if (/not valid JSON|Unexpected (token|end of JSON|non-whitespace)|in JSON at position|JSON\.parse/i.test(s)) s = 'SyntaxError'
   // Texto do servidor depois do status ("HTTP 500 - <mensagem>") pode repetir o valor enviado: corta no status.
   s = s.replace(/(HTTP \d{3})\b[\s\S]*/, '$1')
+  // Erro de JSON.parse traz um pedaço do corpo (ex.: nome de remédio): fica só o tipo.
+  if (/not valid JSON|Unexpected (token|end of JSON|non-whitespace)|in JSON at position|JSON\.parse|JSON Parse error/i.test(s)) s = 'SyntaxError'
+  // A saída tem no máximo MSG_MAX; cortar antes mantém as trocas abaixo rápidas mesmo com texto enorme.
+  s = s.slice(0, 1024)
   const host = hostOf(keys.server)
   s = s.replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s/?#"']+/gi, (u) => u.slice(0, u.indexOf('//') + 2) + '<server>')
   if (host) s = s.replace(new RegExp(esc(host) + '(:\\d+)?', 'gi'), '<server>')
   s = s.replace(/\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b/g, '<ip>')
-    .replace(/\[?\b(?:[0-9a-f]{0,4}:){3,7}[0-9a-f]{1,4}\b\]?(?::\d+)?/gi, '<ip>')
+    .replace(/\[?\b(?:(?:[0-9a-f]{0,4}:){3,7}[0-9a-f]{1,4}|[0-9a-f]{0,4}::[0-9a-f:]*[0-9a-f])\b\]?(?::\d+)?/gi, '<ip>')
     .replace(/"[^"]*"|“[^”]*”/g, '"…"')
     .replace(/(Bearer\s+)\S+/gi, '$1***')
     .replace(/([a-z]+:\/\/[^\s?#]*|\/[\w./-]*)\?\S*/gi, '$1')
@@ -66,7 +69,7 @@ export function makeEntry(l, s, tag, err, keys, now = Date.now()) {
   return e
 }
 
-const same = (a, b) => a && b && a.l === b.l && a.s === b.s && a.tag === b.tag && a.code === b.code && a.msg === b.msg
+export const same = (a, b) => a && b && a.l === b.l && a.s === b.s && a.tag === b.tag && a.code === b.code && a.msg === b.msg
 
 // Junta entradas (mais antiga primeiro) e corta as mais antigas além de max. A mesma mensagem repetida em
 // até 60 s vira um contador n na entrada anterior, para um erro em loop não encher o buffer.
@@ -92,7 +95,8 @@ export function without(list, sent) {
   const left = (sent || []).filter((e) => e && typeof e === 'object')
   const out = []
   for (const e of Array.isArray(list) ? list : []) {
-    const i = left.findIndex((x) => same(x, e) && e.t >= x.t && (e.n || 1) >= (x.n || 1))
+    // Mesmo n só casa com o mesmo t: outra ocorrência igual, mais nova, não foi enviada.
+    const i = left.findIndex((x) => same(x, e) && ((e.n || 1) === (x.n || 1) ? e.t === x.t : e.t >= x.t && (e.n || 1) > (x.n || 1)))
     if (i < 0) { out.push(e); continue }
     const rest = (e.n || 1) - (left[i].n || 1)
     left.splice(i, 1)

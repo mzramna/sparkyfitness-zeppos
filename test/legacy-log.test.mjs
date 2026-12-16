@@ -307,12 +307,13 @@ test('legacy app-side log: storage global, sem storage, sem setItem, lista vazia
     side.mergeWatch([{ msg: 'sem t' }])
     assert.deepEqual(stored(m).map((e) => [e.s, e.msg, e.t]), [['p', 'boom', Math.floor(Date.now() / 1000)], ['w', 'sem t', 0]])
   } finally { delete globalThis.settingsStorage }
+  assert.equal(side.mergeWatch([{ t: 1, msg: 'y' }]), false, 'sem storage: o relógio fica com os logs')
   globalThis.settings = { settingsStorage: { getItem: () => null } } // sem setItem
   side.logPhone('e', 'sync', 'x')
-  side.mergeWatch([{ t: 1, msg: 'y' }])
+  assert.equal(side.mergeWatch([{ t: 1, msg: 'y' }]), false)
   globalThis.settings = { settingsStorage: { getItem() { throw new Error('storage') }, setItem() {} } }
   side.logPhone('e', 'sync', 'x')
-  side.mergeWatch([{ t: 1, msg: 'y' }])
+  assert.equal(side.mergeWatch([{ t: 1, msg: 'y' }]), false)
   delete globalThis.settings
 })
 

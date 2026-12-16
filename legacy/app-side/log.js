@@ -1,6 +1,6 @@
 // Logs no celular (legacy, #61): erros do side service e os que o relógio manda no sync, num só buffer em
 // settingsStorage['logs'] (JSON, mais antigo primeiro, máx. MAX_PHONE) que o card "Diagnóstico" lê. Nada aqui lança.
-import { makeEntry, append, redact, parse, idOf, MAX_PHONE } from '../utils/log-core'
+import { makeEntry, append, redact, parse, idOf, same, MAX_PHONE } from '../utils/log-core'
 
 function storage() {
   if (typeof settings !== 'undefined' && settings.settingsStorage) return settings.settingsStorage
@@ -34,6 +34,8 @@ export function logPhone(l, tag, err) {
 export function mergeWatch(entries) {
   try {
     if (!Array.isArray(entries) || !entries.length) return false
+    const st = storage()
+    if (!st || !st.setItem) return false // sem onde guardar: o relógio fica com os logs
     const k = keys()
     const have = new Set(parse(getSetting('logs')).filter((e) => e.s === 'w').map(idOf))
     const clean = entries.filter((e) => e && typeof e === 'object').map((e) => {
@@ -43,7 +45,18 @@ export function mergeWatch(entries) {
       if (Number(e.n) > 1) out.n = Number(e.n)
       return out
     }).filter((e) => !have.has(idOf(e)))
-    if (clean.length) save(clean)
+    // Reenvio de uma entrada que cresceu depois de uma resposta perdida: atualiza a guardada em vez de somar.
+    const list = parse(getSetting('logs'))
+    const fresh = clean.filter((e) => {
+      let i = list.length - 1
+      while (i >= 0 && !(list[i].s === 'w' && same(list[i], e))) i--
+      const x = list[i]
+      if (!x || e.t < x.t || (e.n || 1) <= (x.n || 1)) return true
+      x.t = e.t
+      x.n = e.n
+      return false
+    })
+    setSetting('logs', JSON.stringify(append(list, fresh, MAX_PHONE)))
     return true
   } catch (e) {
     return false

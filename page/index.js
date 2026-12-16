@@ -159,7 +159,7 @@ Page(BasePage({
     this.request({ method: 'day', params: { date } })
       .then(({ day, error }) => {
         if (day) saveDay(applyPending(day))
-        else { if (error) logWarn('day', error); showToast({ content: error ? `${t('dash.error')}: ${errText(error, t)}` : t('dash.disconnected') }) }
+        else showToast({ content: error ? `${t('dash.error')}: ${errText(error, t)}` : t('dash.disconnected') }) // erro do celular já ficou registrado lá
         show(!day)
       }, (err) => { logWarn('day', err); showToast({ content: t('dash.disconnected') }); show(true) })
   },

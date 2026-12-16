@@ -1380,7 +1380,7 @@ test('logs: o sync pelo celular leva os logs e, com resposta, tira só os enviad
   assert.deepEqual(JSON.parse(Z.storage.getItem('logs')).map((e) => e.tag), ['depois'])
 })
 
-test('logs: sem logs pendentes o sync não manda o campo; erros do Wi-Fi, do dia e do celular caído entram, o do celular não duplica', async () => {
+test('logs: sem logs pendentes o sync não manda o campo; só a falha de transporte entra; erro devolvido pelo celular não duplica', async () => {
   const sent = []
   let mode = 'error'
   const { Z, page } = await open('page/index.js', { days: [fixture()], request: async (m) => {
@@ -1396,7 +1396,7 @@ test('logs: sem logs pendentes o sync não manda o campo; erros do Wi-Fi, do dia
   mode = 'down'
   page.fetchDay(TOMORROW); await settle()
   const logs = JSON.parse(Z.storage.getItem('logs'))
-  assert.deepEqual(logs.map((e) => [e.l, e.tag, e.code]), [['w', 'day', 'err.timeout'], ['w', 'day', 'code:2']])
+  assert.deepEqual(logs.map((e) => [e.l, e.tag, e.code]), [['w', 'day', 'code:2']], 'só a falha de transporte; o erro do celular ficou lá')
 })
 
 test('logs: sem resposta do celular ficam no relógio e vão de novo no próximo sync; sem logsOk também ficam', async () => {
