@@ -77,7 +77,10 @@ function calcVolumeMl(volume, unit, volume_ml) {
 
 const macro = (entries, k) => Math.round((entries || []).reduce((s, e) => s + (e[k] || 0) * e.quantity / (e.serving_size || 1), 0))
 const opt = (p, fallback) => p.catch(() => fallback)
-const fastingOf = (f) => (f ? { start_time: f.start_time, target_end_time: f.target_end_time, fasting_type: f.fasting_type, status: f.status } : null)
+// Com jejum automático ligado, /api/fasting/current pode devolver a janela de alimentação, não um jejum:
+// conta como sem jejum ativo (não vai ao relógio e não se encerra; o servidor recusa com 400) (#83).
+const isEatingWindow = (f) => !!f && (f.is_eating_window === true || String(f.id ?? '').startsWith('auto-eating-window-'))
+const fastingOf = (f) => (f && !isEatingWindow(f) ? { start_time: f.start_time, target_end_time: f.target_end_time, fasting_type: f.fasting_type, status: f.status } : null)
 
 async function fetchCatalog(call, sensorMode) {
   const [containers, meds, mealTypes, favs, foods, symptoms, prefs] = await Promise.all([
@@ -309,7 +312,7 @@ export async function directSync(entries = [], date = todayStr()) {
         // Sem jejum ativo o servidor responde 200 null: já terminou (ex.: no app). Falha no GET (rede,
         // prazo, 4xx/5xx) sobe e o item fica na fila, como no app-side (#71).
         const cur = await call('GET', '/api/fasting/current')
-        if (cur) await call('POST', '/api/fasting/end', { id: cur.id, start_time: cur.start_time, end_time: e.ts })
+        if (cur && !isEatingWindow(cur)) await call('POST', '/api/fasting/end', { id: cur.id, start_time: cur.start_time, end_time: e.ts })
       } else if (e.type === 'health') {
         await call('POST', '/api/health-data', [{ ...e.data, date: e.date, source: SOURCE }])
       }

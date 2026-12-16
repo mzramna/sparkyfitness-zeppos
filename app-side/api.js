@@ -46,7 +46,10 @@ const opt = (p, fallback) => p.catch(() => fallback)
 // Mesma conta do app: valor * quantidade / porção.
 const macro = (entries, k) => Math.round((entries || []).reduce((s, e) => s + (e[k] || 0) * e.quantity / (e.serving_size || 1), 0))
 
-const fastingOf = (f) => (f ? { start_time: f.start_time, target_end_time: f.target_end_time, fasting_type: f.fasting_type, status: f.status } : null)
+// Com jejum automático ligado, /api/fasting/current pode devolver a janela de alimentação, não um jejum:
+// conta como sem jejum ativo (não vai ao relógio e não se encerra; o servidor recusa com 400) (#83).
+const isEatingWindow = (f) => !!f && (f.is_eating_window === true || String(f.id ?? '').startsWith('auto-eating-window-'))
+const fastingOf = (f) => (f && !isEatingWindow(f) ? { start_time: f.start_time, target_end_time: f.target_end_time, fasting_type: f.fasting_type, status: f.status } : null)
 
 // Sessão de cuidado bucal: a última do dia vira o horário mostrado no cartão.
 const hhmmOf = (iso) => {
@@ -246,7 +249,7 @@ const SENDERS = {
   // O servidor exige o id do jejum; sem jejum ativo ele já terminou (ex.: encerrado no app).
   fast_end: async (e) => {
     const cur = await call('GET', '/api/fasting/current')
-    if (cur) await call('POST', '/api/fasting/end', { id: cur.id, start_time: cur.start_time, end_time: e.ts })
+    if (cur && !isEatingWindow(cur)) await call('POST', '/api/fasting/end', { id: cur.id, start_time: cur.start_time, end_time: e.ts })
   },
   health: (e) => call('POST', '/api/health-data', [{ ...e.data, date: e.date, source: SOURCE }])
 }

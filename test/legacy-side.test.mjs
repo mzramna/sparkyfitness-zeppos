@@ -116,6 +116,18 @@ test('legacy sendEntry: cada tipo vai para a rota certa; tipo desconhecido não 
   Z.routes['/api/fasting/current'] = { status: 200, body: '' }
   await api.sendEntry(e('fast_end', {}))
   assert.deepEqual(Z.fetched.map((f) => f.url.replace('https://sf.test', '')), ['/api/fasting/current'])
+  // #83: janela de alimentação do jejum automático também não chama /end
+  Z.fetched.length = 0
+  Z.routes['/api/fasting/current'] = { status: 200, body: JSON.stringify({ id: 'auto-eating-window-2026-10-24', start_time: '2026-10-24T12:00:00Z', is_eating_window: true, status: 'ACTIVE' }) }
+  await api.sendEntry(e('fast_end', {}))
+  assert.deepEqual(Z.fetched.map((f) => f.url.replace('https://sf.test', '')), ['/api/fasting/current'])
+})
+
+test('legacy fetchToday: janela de alimentação do jejum automático não é jejum ativo (#83)', async () => {
+  useSettings()
+  const r = routes(); r['/api/fasting/current'] = { status: 200, body: JSON.stringify({ id: 'auto-eating-window-2026-10-24', start_time: '2026-10-24T12:00:00Z', is_eating_window: true, status: 'ACTIVE' }) }
+  reset({ routes: r })
+  assert.equal((await api.fetchToday(NOW)).fasting, null)
 })
 
 test('legacy app-side: sync envia a fila (saúde só no modo direto), método desconhecido e erro respondem com config', async () => {

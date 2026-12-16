@@ -2,6 +2,10 @@
 import { dueDoses, dayStr } from './doses'
 import { normUnits } from '../utils/units'
 
+// Com jejum automático ligado, /api/fasting/current pode devolver a janela de alimentação, não um jejum:
+// conta como sem jejum ativo (não vai ao relógio e não se encerra; o servidor recusa com 400) (#83).
+const isEatingWindow = (f) => !!f && (f.is_eating_window === true || String(f.id ?? '').startsWith('auto-eating-window-'))
+
 const SOURCE = 'zepp'
 const FLOW_LEVELS = ['none', 'spotting', 'light', 'medium', 'heavy'] // enum do servidor (cycleSchemas.ts)
 const MAX_FOODS = 30 // shortcut: a lista cabe no relógio, ampliar se a memória permitir
@@ -131,7 +135,7 @@ export async function fetchToday(now = new Date()) {
     })),
     cycle: cycle && cycle.settings ? { phase: cycle.phase, cycleDay: cycle.cycleDay, isLate: !!(cycle.late && cycle.late.isLate) } : null,
     flowLevels: FLOW_LEVELS,
-    fasting: fast ? { start_time: fast.start_time, target_end_time: fast.target_end_time, fasting_type: fast.fasting_type, status: fast.status } : null,
+    fasting: fast && !isEatingWindow(fast) ? { start_time: fast.start_time, target_end_time: fast.target_end_time, fasting_type: fast.fasting_type, status: fast.status } : null,
     fastingPrefs: prefs ? {
       fasting_type: (prefs.default_protocol || '16:8').replace('-', ':'),
       hours: Number(prefs.target_fasting_hours) || Number(String(prefs.default_protocol || '').split(/[-:]/)[0]) || 16
@@ -175,7 +179,7 @@ const SENDERS = {
   // O servidor exige o id do jejum; sem jejum ativo ele já terminou (ex.: encerrado no app).
   fast_end: async (e) => {
     const cur = await call('GET', '/api/fasting/current')
-    if (cur) await call('POST', '/api/fasting/end', { id: cur.id, start_time: cur.start_time, end_time: e.ts })
+    if (cur && !isEatingWindow(cur)) await call('POST', '/api/fasting/end', { id: cur.id, start_time: cur.start_time, end_time: e.ts })
   },
   health: (e) => call('POST', '/api/health-data', [{ ...e.data, date: e.date, source: SOURCE }])
 }

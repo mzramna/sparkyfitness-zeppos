@@ -314,6 +314,29 @@ test('directSync: fast_end com GET do jejum atual falhando fica na fila (HTTP, s
   assert.ok(ok.sent.includes('POST https://sparky.test/api/fasting/end'))
 })
 
+test('directSync: janela de alimentação do jejum automático não trava a fila nem vira jejum (#83)', async () => {
+  reset()
+  const { saveConfig, directSync } = await load('utils/direct-sync.js')
+  saveConfig({ server: 'https://sparky.test', apiKey: 'k' })
+  const sent = []
+  globalThis.fetch = async ({ url, method }) => {
+    sent.push(`${method} ${url}`)
+    if (url.endsWith('/api/fasting/current')) return { status: 200, body: JSON.stringify({ id: 'auto-eating-window-1', start_time: 'S', is_eating_window: true, status: 'ACTIVE' }) }
+    if (url.endsWith('/api/fasting/end')) return { status: 400, body: { error: 'Cannot end an eating window as a fast' } }
+    if (url.includes('/api/daily-summary')) return { status: 200, body: { foodEntries: [] } }
+    if (url.includes('/api/v2/symptoms') || url.includes('/api/meal-types')) return { status: 200, body: '[]' }
+    if (url.includes('/api/favorites') || url.includes('/api/foods')) return { status: 200, body: '{}' }
+    return { status: 200, body: '' }
+  }
+  const res = await directSync([
+    { id: 'f', type: 'fast_end', ts: 't', data: {} },
+    { id: 'h', type: 'health', date: '2026-10-25', data: { type: 'steps', value: 1 } }
+  ])
+  assert.deepEqual(res.synced, ['f', 'h'], 'o que vem depois do fast_end também sai')
+  assert.equal(sent.some((s) => s.includes('/api/fasting/end')), false)
+  assert.equal(res.day.fasting, null)
+})
+
 test('directSync: fast_end sem jejum ativo, erros sem corpo e respostas vazias', async () => {
   reset()
   const { saveConfig, directSync } = await load('utils/direct-sync.js')
