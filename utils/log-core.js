@@ -30,12 +30,12 @@ export function redact(text, keys = {}) {
   s = s.replace(/(HTTP \d{3})\b[\s\S]*/, '$1')
   // Erro de JSON.parse traz um pedaço do corpo (ex.: nome de remédio): fica só o tipo.
   if (/not valid JSON|Unexpected (token|end of JSON|non-whitespace)|in JSON at position|JSON\.parse|JSON Parse error/i.test(s)) s = 'SyntaxError'
-  // Texto entre aspas pode ser o que o usuário registrou (troca linear, antes do corte).
-  s = s.replace(/"[^"]*"|“[^”]*”/g, '"…"')
+  // Texto entre aspas pode ser o que o usuário registrou: uma passada linear, antes do corte; aspa sem
+  // fechamento (ou fechada com a aspa do outro tipo) esconde o resto.
+  s = s.replace(/["“][^"”]*["”]?/g, (m) => (m.length > 1 && /["”]$/.test(m) ? '"…"' : '"…'))
   // A saída tem no máximo MSG_MAX; cortar antes mantém as trocas abaixo rápidas mesmo com texto enorme. O pedaço
-  // de palavra no corte sai (pode ser meio host ou meio IP) e aspa sem fechamento esconde o resto.
+  // de palavra no corte sai (pode ser meio host ou meio IP); as aspas já viraram "…" acima.
   if (s.length > 1024) s = s.slice(0, 1024).replace(/\S*$/, '')
-  s = s.replace(/(^|[^…])["“][^"”]*$/, '$1"…')
   const host = hostOf(keys.server)
   s = s.replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s/?#"']+/gi, (u) => u.slice(0, u.indexOf('//') + 2) + '<server>')
   if (host) s = s.replace(new RegExp(esc(host) + '(:\\d+)?', 'gi'), '<server>')

@@ -401,3 +401,14 @@ test('redact: corte de texto enorme não deixa meio host, meio IP nem conteúdo 
   assert.equal(core.redact('fail "secretnote ' + 'q'.repeat(1100), k), 'fail "…')
   assert.equal(core.redact('x '.repeat(600) + 'casa.lan:3000', k).includes('casa'), false)
 })
+
+test('redact: aspas misturadas ou sem fechamento e texto enorme de aspas, em tempo linear', () => {
+  assert.equal(core.redact('Loading…"secret note'), 'Loading…"…')
+  assert.equal(core.redact('"Banana split” ok'), '"…" ok')
+  assert.equal(core.redact('“Banana split" ok'), '"…" ok')
+  assert.equal(core.redact("can't save"), "can't save")
+  const t0 = Date.now()
+  core.redact('x“'.repeat(50000))
+  core.redact('“'.repeat(50000))
+  assert.ok(Date.now() - t0 < 500)
+})
