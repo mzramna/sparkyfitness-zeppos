@@ -320,6 +320,18 @@ test('envio: jejum: início e fim (fim busca o id do jejum ativo)', async () => 
   assert.equal((await send(item('fast_end', {}), { '/api/fasting/current': { status: 200, body: 'null' } })).length, 1)
 })
 
+// #83: com jejum automático, /fasting/current pode ser a janela de alimentação; não é jejum ativo.
+test('envio: fast_end na janela de alimentação do jejum automático não chama /end', async () => {
+  const EW = { status: 200, body: JSON.stringify({ id: 'auto-eating-window-2026-10-24', start_time: '2026-10-24T12:00:00Z', is_eating_window: true, status: 'ACTIVE' }) }
+  assert.deepEqual(await send(item('fast_end', {}), { '/api/fasting/current': EW }), [['GET', '/api/fasting/current', undefined]])
+  // só o prefixo do id também basta
+  const byId = { status: 200, body: JSON.stringify({ id: 'auto-eating-window-x', start_time: 'S' }) }
+  assert.equal((await send(item('fast_end', {}), { '/api/fasting/current': byId })).length, 1)
+  const r = routes(); r['/api/fasting/current'] = EW
+  const { api } = await setup({ routes: r })
+  assert.equal((await api.fetchDay(DAY)).fasting, null, 'janela de alimentação não vira jejum ativo no relógio')
+})
+
 test('envio: health vai como array com source zepp; tipo desconhecido é ignorado', async () => {
   assert.deepEqual(await send(item('health', { type: 'steps', value: 5000 })),
     [['POST', '/api/health-data', [{ type: 'steps', value: 5000, date: DAY, source: 'zepp' }]]])
