@@ -13,10 +13,12 @@ import { doseText, dayLabel } from '../utils/time'
 import { fmt, num, errText, phaseText } from '../utils/i18n'
 import { waterText, weightText } from '../utils/units'
 import { readParams } from '../utils/params'
-import { withSyncLock } from '../utils/sync-lock'
+import { withSyncLock, appState } from '../utils/sync-lock'
 import { logError, logWarn, loadLogs, ackLogs } from '../utils/log'
 
 const MACROS = ['protein', 'carbs', 'fat', 'fiber']
+// Sair do painel fica marcado no app: a resposta atrasada de um dia não pode dar replace() por cima de outra página.
+const open = (p) => { appState().away = true; navigate(p) }
 
 // Layout em px (tela redonda de 480): o cabeçalho de dias fica em y 56..120, onde o círculo ainda cabe ‹ e › de 64 px.
 Page(BasePage({
@@ -27,6 +29,7 @@ Page(BasePage({
     try { topUpReminders(new Date(), MAX_ALARMS) } catch (e) { logError('reminders', e) }
   },
   build() {
+    appState().away = false
     const sel = selectedDate()
     const rel = dayRelation(sel)
     const isToday = rel === 'today'
@@ -115,7 +118,7 @@ Page(BasePage({
       onGesture?.({
         callback: (event) => {
           if (event === GESTURE_LEFT) {
-            navigate({ url: 'page/list', params: JSON.stringify({ key: 'water' }) })
+            open({ url: 'page/list', params: JSON.stringify({ key: 'water' }) })
             return true
           }
           return false
@@ -124,7 +127,7 @@ Page(BasePage({
     } catch (e) {}
 
     const next = T.doses.filter((d) => !d.done).sort((a, b) => a.scheduled_for.localeCompare(b.scheduled_for))[0]
-    const go = (key) => () => navigate({ url: 'page/list', params: JSON.stringify({ key }) })
+    const go = (key) => () => open({ url: 'page/list', params: JSON.stringify({ key }) })
     // Ícones e cores como no app Android (Icon.tsx); ciclo usa folha, não gota, como no app.
     const cards = [
       [`${t('dash.meds')}: ${next ? doseText(next.scheduled_for, next.label) : T.local && !cat.medications.length ? '-' : t('dash.noDoses')}`, 'icons/medkit-outline.png', go('meds')],
@@ -134,9 +137,9 @@ Page(BasePage({
       ...(T.glucose ? [[`${t('dash.glucose')}: ${num(T.glucose.value, t)} ${T.glucose.unit}`, 'icons/water.png', () => {}]] : []),
       [t('dash.mood'), 'icons/happy-outline.png', go('mood')],
       [t('dash.symptom'), 'icons/medkit-outline.png', go('symptom')],
-      [`${t('dash.oral')}: ${T.oral ? `${T.oral.count}×${T.oral.last_at ? ` ${T.oral.last_at}` : ''}` : '-'}`, 'icons/timer-outline.png', () => navigate({ url: 'page/oral-care' })],
+      [`${t('dash.oral')}: ${T.oral ? `${T.oral.count}×${T.oral.last_at ? ` ${T.oral.last_at}` : ''}` : '-'}`, 'icons/timer-outline.png', () => open({ url: 'page/oral-care' })],
       [t('dash.food'), 'icons/restaurant.png', go('food')],
-      [`${t('dash.fasting')}: ${T.fasting ? t('dash.active') : '-'}`, 'icons/timer-outline.png', () => navigate({ url: 'page/fasting' })]
+      [`${t('dash.fasting')}: ${T.fasting ? t('dash.active') : '-'}`, 'icons/timer-outline.png', () => open({ url: 'page/fasting' })]
     ]
     let y = top + 147
     cards.forEach(([label, src, click]) => { card(y, label, src, click); y += 72 })
@@ -155,7 +158,7 @@ Page(BasePage({
   fetchDay(date) {
     // Falha (ou sem celular) vira o texto 'sem dados' no lugar de 'carregando'; a tela só é refeita se o dia ainda for o selecionado.
     const show = (failed) => {
-      if (selectedDate() !== date) return
+      if (selectedDate() !== date || appState().away) return
       replace(failed ? { url: 'page/index', params: JSON.stringify({ failed: date }) } : { url: 'page/index' })
     }
     this.request({ method: 'day', params: { date } })

@@ -39,7 +39,7 @@ Só lê as preferências, sem chamar a API. Resposta: `{ config: Config }`. É o
 | oral | `{ kind: 'brushing' | 'flossing' | 'mouthwash' | 'tongue_cleaning', duration_seconds?, completed_at }` |
 | oral_edit | `{ id, duration_seconds }` — `id` da sessão no servidor; `duration_seconds` preso em `1..3600`. Envia `PUT /api/v2/oral-care/entries/:id` com `{ duration_seconds }` |
 | oral_delete | `{ id, kind, ts, duration }` — `kind`/`ts`/`duration` só servem para desfazer na fila; envia `DELETE /api/v2/oral-care/entries/:id` |
-| fast_start | `{ fasting_type, target_end_time }` (só hoje) |
+| fast_start | `{ fasting_type, target_end_time }` (só hoje). Com jejum já ativo no servidor conta como enviado, sem `POST` (o servidor recusaria e a fila pararia) |
 | fast_end | `{}` (só hoje) |
 | health | `{ type: 'steps'\|'active_calories'\|'distance'\|'heart_rate'\|'resting_heart_rate'\|'oxygen_saturation'\|'Stress'\|'SleepSession', value, ...extra }` — tipos aceitos por `POST /api/health-data` (distância em metros, FC/FC de repouso em bpm, SpO2 em %, estresse 1–100 e sono com `duration_in_seconds`). Só é enfileirado com `catalog.sensorMode === 'direct'`; fora dele o celular não envia, mas confirma o id |
 

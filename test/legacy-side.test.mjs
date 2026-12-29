@@ -100,11 +100,15 @@ test('legacy sendEntry: cada tipo vai para a rota certa; tipo desconhecido não 
     e('health', { type: 'steps', value: 1 }),
     e('outro', {})
   ]
-  for (const x of sent) await api.sendEntry(x)
+  for (const x of sent) {
+    // fast_start só envia sem jejum ativo; o fast_end seguinte acha o que ele criou.
+    Z.routes['/api/fasting/current'] = x.type === 'fast_start' ? { status: 200, body: 'null' } : { id: 'f1', start_time: 'S' }
+    await api.sendEntry(x)
+  }
   assert.deepEqual(Z.fetched.map((f) => `${f.method} ${f.url.replace('https://sf.test', '')}`), [
     'POST /api/v2/measurements/water-intake', 'POST /api/v2/medications/entries', 'POST /api/v2/medications/entries',
     `PUT /api/v2/cycle/logs/${DAY}`, 'POST /api/food-entries/', 'POST /api/mood', 'POST /api/measurements/check-in',
-    'POST /api/v2/symptoms/entries', 'POST /api/v2/symptoms/entries', 'POST /api/fasting/start',
+    'POST /api/v2/symptoms/entries', 'POST /api/v2/symptoms/entries', 'GET /api/fasting/current', 'POST /api/fasting/start',
     'GET /api/fasting/current', 'POST /api/fasting/end', 'POST /api/health-data'])
   assert.equal(Z.fetched[1].body.status, 'taken')
   assert.deepEqual([Z.fetched[2].body.status, Z.fetched[2].body.schedule_id, Z.fetched[2].body.dose_amount_snapshot], ['prn_taken', null, null])

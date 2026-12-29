@@ -5,7 +5,7 @@
 export const SYNC_LOCK_MS = 5 * 60 * 1000
 
 const local = {}
-const appState = () => {
+export const appState = () => {
   try { return getApp()._options.globalData || local } catch (e) { return local }
 }
 

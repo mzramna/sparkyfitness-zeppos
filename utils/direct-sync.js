@@ -305,7 +305,9 @@ export async function directSync(entries = [], date = todayStr()) {
           ...(e.data.severity != null ? { severity: e.data.severity } : {})
         })
       } else if (e.type === 'fast_start') {
-        await call('POST', '/api/fasting/start', {
+        // Com jejum já ativo (outro aparelho, ou a resposta deste POST se perdeu) o servidor recusa com 400 e a fila parava.
+        const cur = await call('GET', '/api/fasting/current')
+        if (!cur || isEatingWindow(cur)) await call('POST', '/api/fasting/start', {
           start_time: e.ts, target_end_time: e.data.target_end_time, fasting_type: e.data.fasting_type
         })
       } else if (e.type === 'fast_end') {

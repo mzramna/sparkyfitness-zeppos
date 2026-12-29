@@ -123,3 +123,63 @@ test('legacy: dia anterior não aparece como hoje; catálogo, jejum e saúde dir
   q.addWater(T.containers[0], 1)
   assert.equal(q.loadToday().water.ml, 250)
 })
+
+const fastStart = { id: 'f', type: 'fast_start', data: { fasting_type: '16:8', target_end_time: 'T' }, ts: '2026-10-24T12:00:00.000Z', date: DAY, time: '09:00', today: true }
+const posts = (Z) => Z.fetched.filter((f) => f.method === 'POST').map((f) => f.url.replace('https://sf.test', ''))
+const reply = (body) => ({ status: 200, body: JSON.stringify(body) })
+const ACTIVE = reply({ id: 'f1', start_time: 'S', status: 'ACTIVE' })
+const EATING = reply({ id: 'auto-eating-window-1', is_eating_window: true, status: 'ACTIVE' })
+
+test('fast_start com jejum já ativo conta como enviado, sem POST, nas três rotas; a fila não para', async () => {
+  const queueAfter = [fastStart, item('depois')]
+  for (const [current, expected] of [[ACTIVE, ['/api/mood']], [EATING, ['/api/fasting/start', '/api/mood']]]) {
+    const r = { ...routes(DAY), ...sendRoutes(DAY), '/api/fasting/current': current }
+    // celular
+    let Z = reset({ settings: { ...SETTINGS }, routes: r })
+    await load('app-side/index.js')
+    const res = await new Promise((resolve) => Z.side.onRequest({ method: 'sync', params: { date: DAY, entries: queueAfter } }, (e, v) => resolve(v)))
+    assert.deepEqual(res.synced, ['f', 'depois'])
+    assert.deepEqual(posts(Z), expected)
+    // Wi-Fi
+    Z = reset({ routes: r })
+    const { saveConfig, directSync } = await load('utils/direct-sync.js')
+    saveConfig(SETTINGS)
+    assert.deepEqual((await directSync(queueAfter, DAY)).synced, ['f', 'depois'])
+    assert.deepEqual(posts(Z), expected)
+    // 1.0
+    Z = reset({ routes: r })
+    globalThis.settingsStorage = { getItem: (k) => SETTINGS[k] ?? null, setItem: () => {} }
+    try {
+      const { sendEntry } = await load('legacy/app-side/api.js')
+      await sendEntry(fastStart)
+      assert.deepEqual(posts(Z), expected.filter((u) => u !== '/api/mood'))
+    } finally { delete globalThis.settingsStorage }
+  }
+})
+
+test('painel: resposta atrasada de um dia não faz replace() por cima de outra página', async () => {
+  const Z = reset()
+  const q = await load('utils/queue.js')
+  q.saveCatalog(json('catalog.json'))
+  await load('page/index.js')
+  const page = Z.page
+  let answer
+  page.request = () => new Promise((resolve) => { answer = resolve })
+  const replaces = () => Z.calls.filter((c) => c[0] === 'replace').length
+  const fetchThen = async (leave) => {
+    page.build()
+    page.go(-1)
+    page.build() // o replace() do go() reconstrói o painel no dia anterior
+    if (leave) tap(Z, 'dash.mood')
+    const before = replaces()
+    answer({ day: { ...json('day.json'), date: q.selectedDate() } })
+    await new Promise((r) => setTimeout(r, 0))
+    const n = replaces() - before
+    q.setSel(null)
+    Z.storage.setItem('days', '{}')
+    Z.widgets.length = 0
+    return n
+  }
+  assert.equal(await fetchThen(false), 1)
+  assert.equal(await fetchThen(true), 0)
+})

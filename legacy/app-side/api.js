@@ -174,8 +174,13 @@ const SENDERS = {
   symptom: (e) => call('POST', '/api/v2/symptoms/entries', { symptom_id: e.data.symptom_id,
     symptom_name_snapshot: e.data.name, entry_date: e.date, logged_at: e.ts, source: SOURCE,
     ...(e.data.severity != null ? { severity: e.data.severity } : {}) }),
-  fast_start: (e) => call('POST', '/api/fasting/start',
-    { start_time: e.ts, target_end_time: e.data.target_end_time, fasting_type: e.data.fasting_type }),
+  // Com jejum já ativo (outro aparelho, ou a resposta deste POST se perdeu) o servidor recusa com 400 e a fila parava.
+  fast_start: async (e) => {
+    const cur = await call('GET', '/api/fasting/current')
+    if (cur && !isEatingWindow(cur)) return
+    await call('POST', '/api/fasting/start',
+      { start_time: e.ts, target_end_time: e.data.target_end_time, fasting_type: e.data.fasting_type })
+  },
   // O servidor exige o id do jejum; sem jejum ativo ele já terminou (ex.: encerrado no app).
   fast_end: async (e) => {
     const cur = await call('GET', '/api/fasting/current')
