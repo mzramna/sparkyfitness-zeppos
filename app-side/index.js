@@ -5,6 +5,7 @@ import { clampSnooze } from '../utils/snooze'
 import { clampOralGoal } from '../utils/oral-goal'
 import { clampSyncRoute } from '../utils/sync-route'
 import { logPhone, mergeWatch } from './log'
+import { sendOnce } from './sent'
 
 // Preferências da página de configurações do app no celular. No sync Wi-Fi o relógio não
 // passa por aqui, então o método `config` devolve só isto, sem tocar na rede.
@@ -50,7 +51,7 @@ AppSideService(BaseSideService({
     try {
       for (const e of params.entries || []) {
         // Fora do modo direto, 'health' fica no Health Connect: não envia, mas confirma o id para o relógio descartar.
-        if (e.type !== 'health' || sensorMode === 'direct') await sendEntry(e, seen)
+        if (e.type !== 'health' || sensorMode === 'direct') await sendOnce(e.id, () => sendEntry(e, seen))
         synced.push(e.id)
       }
       res(null, {

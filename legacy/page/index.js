@@ -62,13 +62,16 @@ Page({
       return btn(y, label, color, once, { x: 110, w: 320 })
     }
     const syncLabel = (n) => `${t('dash.sync')} (${n})`
-    let y = 332
-
-    if (T) {
-      // Alarmes só são reagendados no sync ou ao registrar dose: fazê-lo a cada build() custava
-      // IPC de storage/alarme e travava a tela ao abrir (mesmo bug do modern).
-      hmUI.createWidget(hmUI.widget.IMG, { x: 216, y: 8, w: 48, h: 48, auto_scale: true, src: 'logo.png' })
-      const { calories: cal, macros, water } = T
+    // Alarmes só são reagendados no sync ou ao registrar dose: fazê-lo a cada build() custava
+    // IPC de storage/alarme e travava a tela ao abrir (mesmo bug do modern).
+    hmUI.createWidget(hmUI.widget.IMG, { x: 216, y: 8, w: 48, h: 48, auto_scale: true, src: 'logo.png' })
+    const { water } = T
+    // Dia `local` (sem sync hoje): no lugar do anel e dos macros fica o aviso, e o registro sobe.
+    const top = T.local ? 250 : 502
+    if (T.local) {
+      text({ x: 40, y: 80, w: 400, h: 140, text: t('dash.syncToDownload'), color: theme.muted, text_style: hmUI.text_style.WRAP })
+    } else {
+      const { calories: cal, macros } = T
       const over = (cal && cal.remaining < 0) || false
       hmUI.createWidget(hmUI.widget.ARC, {
         x: 140,
@@ -129,75 +132,64 @@ Page({
         bar(ry + 10, value / (goal || 1), theme[m], { x: 165, w: 150 })
         text({ x: 320, y: ry, w: 100, h: 30, text: `${value}/${goal}`, text_size: 20 })
       })
+    }
 
-      const go = (key) => () => hmApp.gotoPage({ url: 'page/list', param: JSON.stringify({ key }) })
-      const waterClick = go('water')
-      btn(502, '', 0, waterClick, { x: 50, w: 380, h: 44, normal_color: 0, press_color: theme.track, click_func: waterClick })
-      const wImg = hmUI.createWidget(hmUI.widget.IMG, { x: 50, y: 505, src: 'icons/water.png', click_func: waterClick })
-      wImg.addEventListener?.(hmUI.event.CLICK_DOWN, waterClick)
-      const wTitle = text({ x: 96, y: 512, w: 84, h: 30, text: t('dash.water'), align_h: hmUI.align.LEFT, click_func: waterClick })
-      wTitle.addEventListener?.(hmUI.event.CLICK_DOWN, waterClick)
-      this.waterTxt = text({
-        x: 180,
-        y: 512,
-        w: 240,
-        h: 30,
-        text: waterText(water?.ml ?? 0, water?.goal_ml ?? 0, T.units && T.units.water, t),
-        color: theme.water,
-        click_func: waterClick
-      })
-      this.waterTxt.addEventListener?.(hmUI.event.CLICK_DOWN, waterClick)
-      this.waterBar = bar(552, (water?.ml ?? 0) / (water?.goal_ml || 1), theme.water, { x: 70, w: 340 })
-      const prim = (T.containers || []).find((k) => k.is_primary) || (T.containers && T.containers[0])
-      const add = (ch) => () => {
-        const n = addWater(prim, ch)
-        const w = loadToday().water
-        this.waterTxt.setProperty(hmUI.prop.TEXT, waterText(w.ml, w.goal_ml, T.units && T.units.water, t))
-        this.waterBar.setProperty(hmUI.prop.W, Math.round(340 * Math.min(w.ml / (w.goal_ml || 1), 1)))
-        this.syncBtn.setProperty(hmUI.prop.TEXT, syncLabel(n))
-      }
-      if (prim) {
-        btn(572, '−', theme.card, add(-1), { x: 70, w: 160 })
-        btn(572, '+', theme.card, add(1), { x: 250, w: 160 })
-      }
+    const go = (key) => () => hmApp.gotoPage({ url: 'page/list', param: JSON.stringify({ key }) })
+    const waterClick = go('water')
+    btn(top, '', 0, waterClick, { x: 50, w: 380, h: 44, normal_color: 0, press_color: theme.track, click_func: waterClick })
+    const wImg = hmUI.createWidget(hmUI.widget.IMG, { x: 50, y: top + 3, src: 'icons/water.png', click_func: waterClick })
+    wImg.addEventListener?.(hmUI.event.CLICK_DOWN, waterClick)
+    const wTitle = text({ x: 96, y: top + 10, w: 84, h: 30, text: t('dash.water'), align_h: hmUI.align.LEFT, click_func: waterClick })
+    wTitle.addEventListener?.(hmUI.event.CLICK_DOWN, waterClick)
+    this.waterTxt = text({
+      x: 180,
+      y: top + 10,
+      w: 240,
+      h: 30,
+      text: waterText(water?.ml ?? 0, T.local ? null : water?.goal_ml ?? 0, T.units && T.units.water, t),
+      color: theme.water,
+      click_func: waterClick
+    })
+    this.waterTxt.addEventListener?.(hmUI.event.CLICK_DOWN, waterClick)
+    this.waterBar = T.local ? null : bar(top + 50, (water?.ml ?? 0) / (water?.goal_ml || 1), theme.water, { x: 70, w: 340 })
+    const prim = (T.containers || []).find((k) => k.is_primary) || (T.containers && T.containers[0])
+    const add = (ch) => () => {
+      const n = addWater(prim, ch)
+      const w = loadToday().water
+      this.waterTxt.setProperty(hmUI.prop.TEXT, waterText(w.ml, w.goal_ml, T.units && T.units.water, t))
+      this.waterBar?.setProperty(hmUI.prop.W, Math.round(340 * Math.min(w.ml / (w.goal_ml || 1), 1)))
+      this.syncBtn.setProperty(hmUI.prop.TEXT, syncLabel(n))
+    }
+    if (prim) {
+      btn(top + 70, '−', theme.card, add(-1), { x: 70, w: 160 })
+      btn(top + 70, '+', theme.card, add(1), { x: 250, w: 160 })
+    }
 
-      if (typeof hmApp !== 'undefined') {
-        hmApp.registerGestureEvent?.((event) => {
-          if (event === 3 || event === hmApp.gesture?.LEFT) {
-            waterClick()
-            return true
-          }
-          return false
-        })
-      }
-
-      const next = (T.doses || []).filter((d) => !d.done).sort((a, b) => a.scheduled_for.localeCompare(b.scheduled_for))[0]
-      const cards = [
-        [`${t('dash.meds')}: ${next ? doseText(next.scheduled_for, next.label) : t('dash.noDoses')}`, 'icons/medkit-outline.png', go('meds')],
-        [`${t('dash.weight')}: ${T.weight && T.weight.value != null ? weightText(T.weight.value, T.units && T.units.weight, t) : '-'}`, 'icons/medkit-outline.png', go('weight')],
-        [`${t('dash.cycle')}: ${T.cycle ? `${T.cycle.phase != null ? phaseText(T.cycle.phase, t) : '-'}${T.cycle.cycleDay != null ? ` ${T.cycle.cycleDay}` : ''}` : '-'}`, 'icons/leaf-outline.png', go('cycle')],
-        [t('dash.mood'), 'icons/happy-outline.png', go('mood')],
-        [t('dash.symptom'), 'icons/medkit-outline.png', go('symptom')],
-        [t('dash.food'), 'icons/restaurant.png', go('food')],
-        [`${t('dash.fasting')}: ${T.fasting ? t('dash.active') : '-'}`, 'icons/timer-outline.png', () => hmApp.gotoPage({ url: 'page/fasting' })]
-      ]
-      y = 652
-      cards.forEach(([label, src, click]) => {
-        card(y, label, src, click)
-        y += 72
-      })
-    } else {
-      hmUI.createWidget(hmUI.widget.IMG, { x: 180, y: 16, src: 'logo.png' })
-      text({
-        x: 40,
-        y: 160,
-        w: 400,
-        h: 120,
-        text: t('dash.syncToDownload'),
-        color: theme.muted,
-        text_style: hmUI.text_style.WRAP
+    if (typeof hmApp !== 'undefined') {
+      hmApp.registerGestureEvent?.((event) => {
+        if (event === 3 || event === hmApp.gesture?.LEFT) {
+          waterClick()
+          return true
+        }
+        return false
       })
     }
+
+    const next = (T.doses || []).filter((d) => !d.done).sort((a, b) => a.scheduled_for.localeCompare(b.scheduled_for))[0]
+    const cards = [
+      [`${t('dash.meds')}: ${next ? doseText(next.scheduled_for, next.label) : t('dash.noDoses')}`, 'icons/medkit-outline.png', go('meds')],
+      [`${t('dash.weight')}: ${T.weight && T.weight.value != null ? weightText(T.weight.value, T.units && T.units.weight, t) : '-'}`, 'icons/medkit-outline.png', go('weight')],
+      [`${t('dash.cycle')}: ${T.cycle ? `${T.cycle.phase != null ? phaseText(T.cycle.phase, t) : '-'}${T.cycle.cycleDay != null ? ` ${T.cycle.cycleDay}` : ''}` : '-'}`, 'icons/leaf-outline.png', go('cycle')],
+      [t('dash.mood'), 'icons/happy-outline.png', go('mood')],
+      [t('dash.symptom'), 'icons/medkit-outline.png', go('symptom')],
+      [t('dash.food'), 'icons/restaurant.png', go('food')],
+      [`${t('dash.fasting')}: ${T.fasting ? t('dash.active') : '-'}`, 'icons/timer-outline.png', () => hmApp.gotoPage({ url: 'page/fasting' })]
+    ]
+    let y = top + 150
+    cards.forEach(([label, src, click]) => {
+      card(y, label, src, click)
+      y += 72
+    })
     this.syncBtn = card(y, syncLabel(load().length), 'icons/sync.png', () => this.sync(), theme.brand)
     text({ x: 0, y: y + 70, w: 480, h: 60, text: '' })
   },

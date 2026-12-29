@@ -13,7 +13,7 @@ const W = 480, H = 480
 
 // Resumo do dia em números/rótulos prontos. Sem `export`: entrada do relógio vira CommonJS e `exports` não existe lá.
 function summarize(day) {
-  if (!day) return null
+  if (!day || day.local) return null // sem leitura do servidor não há resumo
   const cal = day.calories || { eaten: 0, burned: 0, remaining: 0, goal: 0 }
   const water = day.water || { ml: 0, goal_ml: 0 }
   const next = (day.doses || []).filter((d) => !d.done)

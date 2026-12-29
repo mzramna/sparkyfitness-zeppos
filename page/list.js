@@ -3,7 +3,7 @@ import { push as navigate, replace } from '@zos/router'
 import { showToast } from '@zos/interaction'
 import { getText as t } from '@zos/i18n'
 import { BasePage } from '@zeppos/zml/base-page'
-import { loadDay, loadCatalog, push, addWater, addWeight, markDone, selectedDate, dayRelation } from '../utils/queue'
+import { viewDay, loadCatalog, catalogOrEmpty, push, addWater, addWeight, markDone, selectedDate, dayRelation } from '../utils/queue'
 import { doseText, dayLabel } from '../utils/time'
 import { fmt, num } from '../utils/i18n'
 import { waterText, weightShown, toDisplayWeight, fromDisplayWeight } from '../utils/units'
@@ -30,7 +30,7 @@ const lastWeight = (p, d) => {
 // Só ponto de partida ao ajustar; salvar sem ajuste continua bloqueado abaixo.
 const WEIGHT_SEED = 70
 const weightNext = (p, delta) => {
-  const d = loadDay(p.sel)
+  const d = viewDay(p.sel)
   return round1((lastWeight(p, d) ?? toDisplayWeight(WEIGHT_SEED, d?.units?.weight)) + delta)
 }
 // Valor exibido igual ao do peso guardado: grava o kg guardado, sem passar pela conversão (70 kg não vira 69,99).
@@ -42,7 +42,7 @@ const weightToSave = (d, w) => {
 // rows(D, C, p): D = Day do dia selecionado, C = catálogo, p.sel = data selecionada (todo registro vai para ela).
 // pick devolve o tamanho da fila quando registra algo; leaf: tela que volta a abrir depois do registro.
 const SCREENS = {
-  water: { icon: 'icons/water.png', head: (p) => { const d = loadDay(p.sel); const w = d?.water; return w ? waterText(w.ml, w.goal_ml, d.units?.water, t, ' / ') : '' },
+  water: { icon: 'icons/water.png', head: (p) => { const d = viewDay(p.sel); const w = d?.water; return w ? waterText(w.ml, w.goal_ml, d.units?.water, t, ' / ') : '' },
     rows: (D, C, p) => C.containers.flatMap((c) => [1, -1].map((ch) => (
       { text: `${ch > 0 ? '+' : '−'} ${c.name} ${c.volume}${c.unit}`, pick: () => addWater(c, ch, p.sel) }))) },
   meds: { icon: 'icons/medkit-outline.png', rows: (D, C, p) => [
@@ -54,7 +54,7 @@ const SCREENS = {
   ] },
   // Sem teclado no relógio: parte do último peso e ajusta por toque (0,1 e 1 na unidade exibida, kg ou lb).
   weight: { icon: 'icons/medkit-outline.png', head: (p) => {
-    const d = loadDay(p.sel)
+    const d = viewDay(p.sel)
     const w = lastWeight(p, d)
     return w == null ? t('weight.none') : weightShown(w, d?.units?.weight, t)
   }, rows: (D, C, p) => {
@@ -65,7 +65,7 @@ const SCREENS = {
       { text: `+ ${num(0.1, t)}`, pick: set(0.1) },
       { text: '+ 1', pick: set(1) },
       { text: t('weight.save'), pick: () => {
-        const d = loadDay(p.sel)
+        const d = viewDay(p.sel)
         const w = lastWeight(p, d)
         return w == null ? undefined : addWeight(weightToSave(d, w), p.sel)
       } }
@@ -97,9 +97,8 @@ Page(BasePage({
     const s = SCREENS[this.params.key]
     const sel = selectedDate()
     const rel = dayRelation(sel)
-    const isToday = rel === 'today'
-    const D = loadDay(sel)
-    const C = loadCatalog()
+    const D = viewDay(sel)
+    const C = catalogOrEmpty()
     this.sel = sel
     this.head = undefined
     const c = hmUI.createWidget(hmUI.widget.VIEW_CONTAINER, { x: 0, y: 0, w: 480, h: 480, scroll_enable: 1 })
@@ -110,11 +109,10 @@ Page(BasePage({
     text(44, { text: t(`list.${this.params.key}`), text_size: 32 })
     // Dia operado embaixo do título, na cor da pílula do painel (texto só).
     text(86, { h: 30, text: dayLabel(sel, new Date(), t).text, text_size: 22, color: datePill[rel].text })
-    const ok = D && C && s
-    const rows = ok ? s.rows(D, C, this) : []
+    const rows = s ? s.rows(D, C, this) : []
     if (!rows.length) {
       text(180, { h: 120, text_size: 24, color: theme.muted, text_style: hmUI.text_style.WRAP,
-        text: t(!D || !C ? (isToday ? 'dash.syncToDownload' : 'dash.noDay') : 'list.empty') })
+        text: t(loadCatalog() ? 'list.empty' : 'dash.syncToDownload') })
       return
     }
     let y = 124

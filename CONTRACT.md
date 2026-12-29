@@ -106,5 +106,7 @@ Devolvido em toda resposta de `sync` (sucesso ou erro) e em `config`; o relógio
 
 ## Cache e seleção no relógio
 - `catalog`, `days`, `queue`, `alarms` ficam em `localStorage`. `sel` (data selecionada) vive em `localStorage` mas `app.js` o apaga a cada abertura; ausente = hoje.
-- Hoje é calculado a cada abertura de tela. Sem `days[hoje]`, o painel pede sincronização; **nunca** mostra o dia anterior no lugar de hoje.
+- Hoje é calculado a cada abertura de tela. O dia anterior **nunca** é mostrado no lugar de hoje.
+- **Registro não depende de sync** (#100). Sem cache do dia, `viewDay(date)` (modern) / `loadToday()` (legacy) montam um dia `local: true` só com o que o relógio sabe: catálogo, doses dos horários, jejum em curso, unidades e a fila. Leituras do servidor (calorias, macros, total e meta de água, ciclo, glicemia, peso do dia) ficam de fora até o sync; `water.goal_ml` é `null`. Ele vira cache quando algo é registrado nele e o dia do servidor o substitui. O que depende do catálogo (água, remédio, comida, sintoma) precisa de um primeiro sync; humor, peso, ciclo, jejum e escovação não.
+- O celular guarda os últimos 500 ids gravados (`settingsStorage['sentIds']`) e confirma em `synced`, sem novo `POST`, o item reenviado (#81, #82, #84). No Wi‑Fi o item sai da fila assim que o servidor confirma.
 - Registro: atualiza `days[date]` na hora (otimista) e entra na fila com `date`. Depois de um `sync`/`day`, `applyPending(day, fila)` reaplica no `day` baixado o que ainda está na fila.

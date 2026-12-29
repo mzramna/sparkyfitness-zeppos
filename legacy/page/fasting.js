@@ -25,7 +25,6 @@ Page({
         text_style: hmUI.text_style.WRAP,
         ...p
       })
-    if (!T) return text({ y: 180, h: 120, color: theme.muted, text: t('dash.syncToDownload') })
     hmUI.createWidget(hmUI.widget.IMG, { x: 224, y: 96, src: 'icons/timer-outline.png' })
     const f = T.fasting
     const prefs = T.fastingPrefs

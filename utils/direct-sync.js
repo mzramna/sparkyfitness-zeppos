@@ -3,7 +3,7 @@
 // a duplicação é por design: aqui usa globalThis.fetch, lá o fetch/settingsLib do celular.
 import { localStorage } from '@zos/storage'
 import { dueDoses } from '../app-side/doses'
-import { todayStr } from './queue'
+import { todayStr, remove } from './queue'
 import { alreadyOnServer } from './oral-dedupe'
 import { clampOralSeconds } from './oral-goal'
 import { normUnits } from './units'
@@ -318,6 +318,7 @@ export async function directSync(entries = [], date = todayStr()) {
       }
     }
     synced.push(e.id)
+    remove([e.id]) // sai da fila já: fechar o app no meio não reenvia o que o servidor gravou
   }
 
   const now = new Date()

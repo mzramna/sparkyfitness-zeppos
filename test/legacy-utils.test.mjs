@@ -89,13 +89,14 @@ test('legacy queue: lê e grava JSON, ignora arquivo vazio ou inválido e sem hm
   assert.deepEqual([e.type, e.date, e.time], ['mood', '2026-10-24', '10:00'])
   q.remove([e.id]); assert.deepEqual(q.load(), [])
   assert.equal(q.addWeight('70.004'), 1)
-  assert.equal(q.loadToday(), null, 'sem today, addWeight só enfileira')
-  q.saveToday({ water: { ml: 100 } })
+  assert.equal(q.loadToday().local, true, 'sem today, addWeight cria o dia local')
+  assert.equal(q.loadToday().weight.value, 70)
+  q.saveToday({ date: '2026-10-24', water: { ml: 100 } })
   q.addWeight(71.5); assert.deepEqual(q.loadToday().weight, { value: 71.5, date: '2026-10-24', last: 71.5 })
   q.addWater({ id: 'c', volume_ml: 250 }, -1); assert.equal(q.loadToday().water.ml, 0)
   q.addWater({ id: 'c', volume: 300 }, 1); assert.equal(q.loadToday().water.ml, 300)
   q.addWater({ id: 'c' }, 1); assert.equal(q.loadToday().water.ml, 300)
-  q.saveToday({}); q.addWater({ id: 'c', volume_ml: 250 }, 1)
+  q.saveToday({ date: '2026-10-24' }); q.addWater({ id: 'c', volume_ml: 250 }, 1)
   assert.deepEqual(q.load().map((x) => x.type), ['weight', 'weight', 'water', 'water', 'water', 'water'])
   const fs = globalThis.hmFS
   try {

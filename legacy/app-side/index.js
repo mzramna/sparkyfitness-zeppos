@@ -1,6 +1,7 @@
 import { MessageBuilder } from '../shared/message'
 import { fetchToday, fetchAlarms, sendEntry } from './api'
 import { logPhone, mergeWatch } from './log'
+import { sendOnce } from './sent'
 
 const messageBuilder = new MessageBuilder()
 
@@ -33,7 +34,7 @@ AppSideService({
           // Logs do relógio entram antes dos registros: ficam guardados mesmo se o envio falhar (#61).
           if (mergeWatch(payload.params && payload.params.logs)) logsOk = { logsOk: true }
           for (const e of (payload.params && payload.params.entries) || []) {
-            if (e.type !== 'health' || sensorMode === 'direct') await sendEntry(e)
+            if (e.type !== 'health' || sensorMode === 'direct') await sendOnce(e.id, () => sendEntry(e))
             synced.push(e.id)
           }
           const [today, alarms] = await Promise.all([fetchToday(), fetchAlarms()])

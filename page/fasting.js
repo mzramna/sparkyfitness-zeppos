@@ -3,7 +3,7 @@ import { replace } from '@zos/router'
 import { showToast, onDigitalCrown, offDigitalCrown } from '@zos/interaction'
 import { getText as t } from '@zos/i18n'
 import { BasePage } from '@zeppos/zml/base-page'
-import { loadDay, loadCatalog, saveCatalog, saveDay, push, selectedDate, dayRelation } from '../utils/queue'
+import { viewDay, loadCatalog, saveCatalog, saveDay, push, selectedDate, dayRelation } from '../utils/queue'
 import { hhmm, dayLabel } from '../utils/time'
 import { theme, datePill } from '../utils/theme'
 
@@ -16,17 +16,17 @@ Page(BasePage({
     const sel = selectedDate()
     const rel = dayRelation(sel)
     const isToday = rel === 'today'
-    const D = loadDay(sel)
-    const cat = loadCatalog() || {}
-    const prefs = cat.fastingPrefs
+    const D = viewDay(sel)
+    const cat = loadCatalog()
+    // Antes do primeiro sync vale o protocolo 16:8; depois, o que o servidor disse (pode ser nenhum).
+    const prefs = cat ? cat.fastingPrefs : { fasting_type: '16:8', hours: 16 }
     const text = (p) => hmUI.createWidget(hmUI.widget.TEXT, { x: 40, w: 400, h: 50, text_size: 24, color: theme.text,
       align_h: hmUI.align.CENTER_H, text_style: hmUI.text_style.WRAP, ...p })
     text({ y: 18, h: 40, text: dayLabel(sel, new Date(), t).text, text_size: 22, color: datePill[rel].text })
-    if (!D) return text({ y: 180, h: 120, color: theme.muted, text: t(isToday ? 'dash.syncToDownload' : 'dash.noDay') })
     hmUI.createWidget(hmUI.widget.IMG, { x: 224, y: 96, src: 'icons/timer-outline.png' })
     const f = D.fasting
     // Outro dia: só o histórico do jejum daquele dia, sem timer nem botões.
-    if (!isToday) return text({ y: 150, text: f ? `${hhmm(f.start_time)} - ${hhmm(f.target_end_time)}` : t('fast.none'), color: theme.muted })
+    if (!isToday) return text({ y: 150, text: f ? `${hhmm(f.start_time)} - ${hhmm(f.target_end_time)}` : t(D.local ? 'dash.noDay' : 'fast.none'), color: theme.muted })
     if (f) {
       const start = Date.parse(f.start_time)
       const end = Date.parse(f.target_end_time)
@@ -54,7 +54,7 @@ Page(BasePage({
         const hours = Math.max(1, Math.min(48, (Number(prefs.hours) || 16) + (degree > 0 ? 1 : -1)))
         prefs.hours = hours
         prefs.fasting_type = `${hours}:${Math.max(0, 24 - hours)}`
-        saveCatalog(cat)
+        if (cat) saveCatalog(cat)
         if (this.protocolTxt) this.protocolTxt.setProperty(hmUI.prop.TEXT, `${t('fast.protocol')} ${prefs.fasting_type}`)
       }
     })
