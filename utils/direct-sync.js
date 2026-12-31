@@ -80,6 +80,8 @@ const opt = (p, fallback) => p.catch(() => fallback)
 // Com jejum automático ligado, /api/fasting/current pode devolver a janela de alimentação, não um jejum:
 // conta como sem jejum ativo (não vai ao relógio e não se encerra; o servidor recusa com 400) (#83).
 const isEatingWindow = (f) => !!f && (f.is_eating_window === true || String(f.id ?? '').startsWith('auto-eating-window-'))
+// Só um jejum salvo impede outro início: o calculado pelo servidor (auto-<ISO>) não é uma linha, e o /start aceita.
+const isSavedFast = (f) => !!f && !isEatingWindow(f) && !f.is_auto_calculated && !String(f.id ?? '').startsWith('auto-')
 const fastingOf = (f) => (f && !isEatingWindow(f) ? { start_time: f.start_time, target_end_time: f.target_end_time, fasting_type: f.fasting_type, status: f.status } : null)
 
 async function fetchCatalog(call, sensorMode) {
@@ -307,14 +309,15 @@ export async function directSync(entries = [], date = todayStr()) {
       } else if (e.type === 'fast_start') {
         // Com jejum já ativo (outro aparelho, ou a resposta deste POST se perdeu) o servidor recusa com 400 e a fila parava.
         const cur = await call('GET', '/api/fasting/current')
-        if (!cur || isEatingWindow(cur)) await call('POST', '/api/fasting/start', {
+        if (!isSavedFast(cur)) await call('POST', '/api/fasting/start', {
           start_time: e.ts, target_end_time: e.data.target_end_time, fasting_type: e.data.fasting_type
         })
       } else if (e.type === 'fast_end') {
         // Sem jejum ativo o servidor responde 200 null: já terminou (ex.: no app). Falha no GET (rede,
         // prazo, 4xx/5xx) sobe e o item fica na fila, como no app-side (#71).
         const cur = await call('GET', '/api/fasting/current')
-        if (cur && !isEatingWindow(cur)) await call('POST', '/api/fasting/end', { id: cur.id, start_time: cur.start_time, end_time: e.ts })
+        // Jejum que começou depois do fim marcado no relógio é outro: o /end daria 400 e a fila parava.
+        if (cur && !isEatingWindow(cur) && !(Date.parse(cur.start_time) > Date.parse(e.ts))) await call('POST', '/api/fasting/end', { id: cur.id, start_time: cur.start_time, end_time: e.ts })
       } else if (e.type === 'health') {
         await call('POST', '/api/health-data', [{ ...e.data, date: e.date, source: SOURCE }])
       }

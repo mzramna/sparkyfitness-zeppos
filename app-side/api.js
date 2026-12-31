@@ -49,6 +49,8 @@ const macro = (entries, k) => Math.round((entries || []).reduce((s, e) => s + (e
 // Com jejum automático ligado, /api/fasting/current pode devolver a janela de alimentação, não um jejum:
 // conta como sem jejum ativo (não vai ao relógio e não se encerra; o servidor recusa com 400) (#83).
 const isEatingWindow = (f) => !!f && (f.is_eating_window === true || String(f.id ?? '').startsWith('auto-eating-window-'))
+// Só um jejum salvo impede outro início: o calculado pelo servidor (auto-<ISO>) não é uma linha, e o /start aceita.
+const isSavedFast = (f) => !!f && !isEatingWindow(f) && !f.is_auto_calculated && !String(f.id ?? '').startsWith('auto-')
 const fastingOf = (f) => (f && !isEatingWindow(f) ? { start_time: f.start_time, target_end_time: f.target_end_time, fasting_type: f.fasting_type, status: f.status } : null)
 
 // Sessão de cuidado bucal: a última do dia vira o horário mostrado no cartão.
@@ -247,14 +249,15 @@ const SENDERS = {
   // Com jejum já ativo (outro aparelho, ou a resposta deste POST se perdeu) o servidor recusa com 400 e a fila parava.
   fast_start: async (e) => {
     const cur = await call('GET', '/api/fasting/current')
-    if (cur && !isEatingWindow(cur)) return
+    if (isSavedFast(cur)) return
     await call('POST', '/api/fasting/start',
       { start_time: e.ts, target_end_time: e.data.target_end_time, fasting_type: e.data.fasting_type })
   },
   // O servidor exige o id do jejum; sem jejum ativo ele já terminou (ex.: encerrado no app).
   fast_end: async (e) => {
     const cur = await call('GET', '/api/fasting/current')
-    if (cur && !isEatingWindow(cur)) await call('POST', '/api/fasting/end', { id: cur.id, start_time: cur.start_time, end_time: e.ts })
+    // Jejum que começou depois do fim marcado no relógio é outro: o /end daria 400 e a fila parava.
+    if (cur && !isEatingWindow(cur) && !(Date.parse(cur.start_time) > Date.parse(e.ts))) await call('POST', '/api/fasting/end', { id: cur.id, start_time: cur.start_time, end_time: e.ts })
   },
   health: (e) => call('POST', '/api/health-data', [{ ...e.data, date: e.date, source: SOURCE }])
 }

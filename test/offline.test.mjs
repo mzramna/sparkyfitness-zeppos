@@ -130,29 +130,41 @@ const reply = (body) => ({ status: 200, body: JSON.stringify(body) })
 const ACTIVE = reply({ id: 'f1', start_time: 'S', status: 'ACTIVE' })
 const EATING = reply({ id: 'auto-eating-window-1', is_eating_window: true, status: 'ACTIVE' })
 
-test('fast_start com jejum já ativo conta como enviado, sem POST, nas três rotas; a fila não para', async () => {
-  const queueAfter = [fastStart, item('depois')]
-  for (const [current, expected] of [[ACTIVE, ['/api/mood']], [EATING, ['/api/fasting/start', '/api/mood']]]) {
+const AUTO = reply({ id: 'auto-2026-10-24T08:00:00.000Z', start_time: '2026-10-24T08:00:00.000Z', is_auto_calculated: true, status: 'ACTIVE' })
+const NEWER = reply({ id: 'f2', start_time: '2026-10-24T14:00:00.000Z', status: 'ACTIVE' })
+const fastEnd = { ...fastStart, id: 'e', type: 'fast_end', data: {}, ts: '2026-10-24T13:00:00.000Z' }
+
+// [nome, fila, /api/fasting/current, POSTs esperados]: a fila inteira sempre conta como enviada.
+const FASTS = [
+  ['jejum salvo ativo: não reinicia', [fastStart, item('m')], ACTIVE, ['/api/mood']],
+  ['janela de alimentação: inicia', [fastStart, item('m')], EATING, ['/api/fasting/start', '/api/mood']],
+  ['jejum calculado pelo servidor: inicia', [fastStart, item('m')], AUTO, ['/api/fasting/start', '/api/mood']],
+  ['jejum do servidor começou depois do fim do relógio: não encerra', [fastStart, fastEnd, item('m')], NEWER, ['/api/mood']]
+]
+
+test('jejum offline nas três rotas: não se perde nem trava a fila', async () => {
+  for (const [name, queued, current, expected] of FASTS) {
+    const ids = queued.map((e) => e.id)
     const r = { ...routes(DAY), ...sendRoutes(DAY), '/api/fasting/current': current }
     // celular
     let Z = reset({ settings: { ...SETTINGS }, routes: r })
     await load('app-side/index.js')
-    const res = await new Promise((resolve) => Z.side.onRequest({ method: 'sync', params: { date: DAY, entries: queueAfter } }, (e, v) => resolve(v)))
-    assert.deepEqual(res.synced, ['f', 'depois'])
-    assert.deepEqual(posts(Z), expected)
+    const res = await new Promise((resolve) => Z.side.onRequest({ method: 'sync', params: { date: DAY, entries: queued } }, (e, v) => resolve(v)))
+    assert.deepEqual(res.synced, ids, name)
+    assert.deepEqual(posts(Z), expected, name)
     // Wi-Fi
     Z = reset({ routes: r })
     const { saveConfig, directSync } = await load('utils/direct-sync.js')
     saveConfig(SETTINGS)
-    assert.deepEqual((await directSync(queueAfter, DAY)).synced, ['f', 'depois'])
-    assert.deepEqual(posts(Z), expected)
+    assert.deepEqual((await directSync(queued, DAY)).synced, ids, name)
+    assert.deepEqual(posts(Z), expected, name)
     // 1.0
     Z = reset({ routes: r })
     globalThis.settingsStorage = { getItem: (k) => SETTINGS[k] ?? null, setItem: () => {} }
     try {
       const { sendEntry } = await load('legacy/app-side/api.js')
-      await sendEntry(fastStart)
-      assert.deepEqual(posts(Z), expected.filter((u) => u !== '/api/mood'))
+      for (const e of queued) await sendEntry(e)
+      assert.deepEqual(posts(Z), expected, name)
     } finally { delete globalThis.settingsStorage }
   }
 })
