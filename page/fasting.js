@@ -62,7 +62,7 @@ Page(BasePage({
       text: t(f ? 'fast.end' : 'fast.start'), color: theme.text, normal_color: f ? theme.danger : theme.accent, press_color: theme.track,
       click_func: () => {
         // Cache otimista: a tela já reflete a ação antes do sync confirmar. Só hoje tem ação.
-        if (f) { push('fast_end', {}, sel); D.fasting = null } else {
+        if (f) { push('fast_end', { start_time: f.start_time, target_end_time: f.target_end_time, fasting_type: f.fasting_type }, sel); D.fasting = null } else {
           const target = new Date(Date.now() + (Number(prefs.hours) || 16) * 3600e3).toISOString()
           push('fast_start', { fasting_type: prefs.fasting_type, target_end_time: target }, sel)
           D.fasting = { start_time: new Date().toISOString(), target_end_time: target, fasting_type: prefs.fasting_type, status: 'active' }

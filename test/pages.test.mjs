@@ -705,8 +705,9 @@ test('jejum ativo mostra timer; encerrar enfileira fast_end com data e limpa o d
   assert.equal(r.Z.widgets.find((w) => w.type === 'ARC_PROGRESS').props.level, 50)
   assert.ok(texts(r.Z).includes('8:00'))
   assert.ok(texts(r.Z).some((x) => x.startsWith('fast.remaining 7:5') || x.startsWith('fast.remaining 8:00')))
+  const { status, ...ended } = D.fasting // o jejum encerrado vai junto (POST /manual, se o servidor já tiver outro)
   tap(r.Z, 'fast.end')
-  assert.deepEqual(queue(r.Z).map((e) => [e.type, e.data, e.date]), [['fast_end', {}, TODAY]])
+  assert.deepEqual(queue(r.Z).map((e) => [e.type, e.data, e.date]), [['fast_end', ended, TODAY]])
   assert.equal(r.Q.loadDay(TODAY).fasting, null)
 })
 
@@ -773,8 +774,9 @@ test('jejum ativo sem preferências ainda permite encerrar', async () => {
   const btn = Z.widgets.find((w) => w.type === 'BUTTON')
   assert.equal(btn.props.text, 'fast.end')
   assert.equal(btn.props.normal_color, 0xed5e63)
+  const { status, ...ended } = D.fasting
   tap(Z, 'fast.end')
-  assert.deepEqual(queue(Z).map((e) => [e.type, e.data]), [['fast_end', {}]])
+  assert.deepEqual(queue(Z).map((e) => [e.type, e.data]), [['fast_end', ended]])
   assert.equal(Q.loadDay(TODAY).fasting, null)
   assert.ok(toasts(Z).includes('list.registered'))
 })

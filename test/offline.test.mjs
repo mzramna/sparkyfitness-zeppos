@@ -134,37 +134,50 @@ const AUTO = reply({ id: 'auto-2026-10-24T08:00:00.000Z', start_time: '2026-10-2
 const NEWER = reply({ id: 'f2', start_time: '2026-10-24T14:00:00.000Z', status: 'ACTIVE' })
 const fastEnd = { ...fastStart, id: 'e', type: 'fast_end', data: {}, ts: '2026-10-24T13:00:00.000Z' }
 
-// [nome, fila, /api/fasting/current, POSTs esperados]: a fila inteira sempre conta como enviada.
+const fullEnd = { ...fastEnd, data: { start_time: '2026-10-24T09:00:00.000Z', target_end_time: '2026-10-25T01:00:00.000Z', fasting_type: '16:8' } }
+
+// [nome, fila, /api/fasting/current, POSTs esperados, status do /manual]: a fila inteira sempre conta como enviada.
 const FASTS = [
   ['jejum salvo ativo: não reinicia', [fastStart, item('m')], ACTIVE, ['/api/mood']],
   ['janela de alimentação: inicia', [fastStart, item('m')], EATING, ['/api/fasting/start', '/api/mood']],
   ['jejum calculado pelo servidor: inicia', [fastStart, item('m')], AUTO, ['/api/fasting/start', '/api/mood']],
-  ['jejum do servidor começou depois do fim do relógio: não encerra', [fastStart, fastEnd, item('m')], NEWER, ['/api/mood']]
+  ['outro jejum começou depois, item antigo sem início: não encerra', [fastStart, fastEnd, item('m')], NEWER, ['/api/mood']],
+  ['outro jejum começou depois: o do relógio entra como passado', [fastStart, fullEnd, item('m')], NEWER, ['/api/fasting/manual', '/api/mood']],
+  ['intervalo já ocupado (409): a fila segue', [fastStart, fullEnd, item('m')], NEWER, ['/api/fasting/manual', '/api/mood'], 409],
+  ['servidor sem a rota (404): a fila segue', [fastStart, fullEnd, item('m')], NEWER, ['/api/fasting/manual', '/api/mood'], 404]
 ]
 
+// POSTs na ordem e, no jejum passado, o corpo que vai ao /manual.
+const checkPosts = (Z, expected, name) => {
+  assert.deepEqual(posts(Z), expected, name)
+  const manual = Z.fetched.find((f) => f.url.endsWith('/api/fasting/manual'))
+  if (manual) assert.deepEqual(manual.body, { ...fullEnd.data, end_time: fullEnd.ts }, name)
+}
+
 test('jejum offline nas três rotas: não se perde nem trava a fila', async () => {
-  for (const [name, queued, current, expected] of FASTS) {
+  for (const [name, queued, current, expected, status] of FASTS) {
     const ids = queued.map((e) => e.id)
-    const r = { ...routes(DAY), ...sendRoutes(DAY), '/api/fasting/current': current }
+    const r = { ...routes(DAY), ...sendRoutes(DAY), '/api/fasting/current': current,
+      '/api/fasting/manual': status ? { status, body: '{}' } : {} }
     // celular
     let Z = reset({ settings: { ...SETTINGS }, routes: r })
     await load('app-side/index.js')
     const res = await new Promise((resolve) => Z.side.onRequest({ method: 'sync', params: { date: DAY, entries: queued } }, (e, v) => resolve(v)))
     assert.deepEqual(res.synced, ids, name)
-    assert.deepEqual(posts(Z), expected, name)
+    checkPosts(Z, expected, name)
     // Wi-Fi
     Z = reset({ routes: r })
     const { saveConfig, directSync } = await load('utils/direct-sync.js')
     saveConfig(SETTINGS)
     assert.deepEqual((await directSync(queued, DAY)).synced, ids, name)
-    assert.deepEqual(posts(Z), expected, name)
+    checkPosts(Z, expected, name)
     // 1.0
     Z = reset({ routes: r })
     globalThis.settingsStorage = { getItem: (k) => SETTINGS[k] ?? null, setItem: () => {} }
     try {
       const { sendEntry } = await load('legacy/app-side/api.js')
       for (const e of queued) await sendEntry(e)
-      assert.deepEqual(posts(Z), expected, name)
+      checkPosts(Z, expected, name)
     } finally { delete globalThis.settingsStorage }
   }
 })

@@ -47,7 +47,7 @@ export async function call(method, path, body) {
       const b = typeof res.body === 'string' && res.body ? JSON.parse(res.body) : res.body
       msg = (b && (b.message || b.error || (typeof b === 'string' ? b : ''))) || ''
     } catch {}
-    throw new Error(`${method} ${path}: HTTP ${res.status}${msg ? ` - ${msg}` : ''}`)
+    throw Object.assign(new Error(`${method} ${path}: HTTP ${res.status}${msg ? ` - ${msg}` : ''}`), { status: res.status })
   }
   return typeof res.body === 'string' && res.body ? JSON.parse(res.body) : res.body
 }
@@ -186,8 +186,16 @@ const SENDERS = {
   // O servidor exige o id do jejum; sem jejum ativo ele já terminou (ex.: encerrado no app).
   fast_end: async (e) => {
     const cur = await call('GET', '/api/fasting/current')
-    // Jejum que começou depois do fim marcado no relógio é outro: o /end daria 400 e a fila parava.
-    if (cur && !isEatingWindow(cur) && !(Date.parse(cur.start_time) > Date.parse(e.ts))) await call('POST', '/api/fasting/end', { id: cur.id, start_time: cur.start_time, end_time: e.ts })
+    if (!cur || isEatingWindow(cur)) return
+    if (!(Date.parse(cur.start_time) > Date.parse(e.ts))) {
+      await call('POST', '/api/fasting/end', { id: cur.id, start_time: cur.start_time, end_time: e.ts })
+    } else if (Date.parse(e.data.start_time) < Date.parse(e.ts)) {
+      // Jejum que começou depois do fim marcado no relógio é outro (o /end daria 400): o do relógio entra
+      // como jejum passado. 409 = já há um nesse intervalo; 404 = servidor < 1.14.0, sem a rota. Nos dois a fila segue.
+      const { start_time, target_end_time, fasting_type } = e.data
+      await call('POST', '/api/fasting/manual', { start_time, end_time: e.ts, target_end_time, fasting_type: fasting_type || undefined })
+        .catch((err) => { if (err.status !== 409 && err.status !== 404) throw err })
+    }
   },
   health: (e) => call('POST', '/api/health-data', [{ ...e.data, date: e.date, source: SOURCE }])
 }

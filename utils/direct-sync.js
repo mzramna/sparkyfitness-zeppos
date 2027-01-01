@@ -316,8 +316,17 @@ export async function directSync(entries = [], date = todayStr()) {
         // Sem jejum ativo o servidor responde 200 null: já terminou (ex.: no app). Falha no GET (rede,
         // prazo, 4xx/5xx) sobe e o item fica na fila, como no app-side (#71).
         const cur = await call('GET', '/api/fasting/current')
-        // Jejum que começou depois do fim marcado no relógio é outro: o /end daria 400 e a fila parava.
-        if (cur && !isEatingWindow(cur) && !(Date.parse(cur.start_time) > Date.parse(e.ts))) await call('POST', '/api/fasting/end', { id: cur.id, start_time: cur.start_time, end_time: e.ts })
+        if (cur && !isEatingWindow(cur)) {
+          if (!(Date.parse(cur.start_time) > Date.parse(e.ts))) {
+            await call('POST', '/api/fasting/end', { id: cur.id, start_time: cur.start_time, end_time: e.ts })
+          } else if (Date.parse(e.data.start_time) < Date.parse(e.ts)) {
+            // Jejum que começou depois do fim marcado no relógio é outro (o /end daria 400): o do relógio entra
+            // como jejum passado. 409 = já há um nesse intervalo; 404 = servidor < 1.14.0, sem a rota. Nos dois a fila segue.
+            const { start_time, target_end_time, fasting_type } = e.data
+            await call('POST', '/api/fasting/manual', { start_time, end_time: e.ts, target_end_time, fasting_type: fasting_type || undefined })
+              .catch((err) => { if (err.status !== 409 && err.status !== 404) throw err })
+          }
+        }
       } else if (e.type === 'health') {
         await call('POST', '/api/health-data', [{ ...e.data, date: e.date, source: SOURCE }])
       }

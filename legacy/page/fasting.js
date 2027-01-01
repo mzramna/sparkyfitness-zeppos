@@ -79,7 +79,7 @@ Page({
       press_color: theme.track,
       click_func: () => {
         if (f) {
-          push('fast_end', {})
+          push('fast_end', { start_time: f.start_time, target_end_time: f.target_end_time, fasting_type: f.fasting_type })
           T.fasting = null
         } else {
           const hours = Number(prefs.hours) || 16
