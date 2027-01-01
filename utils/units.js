@@ -25,5 +25,6 @@ const toDisplayWater = (ml, unit) => (unit === 'oz' ? ml / ML_PER_FLOZ : ml)
 // `sep` separa total e meta: '/' no painel, ' / ' nas listas.
 export const waterText = (ml, goalMl, unit, t, sep = '/') => {
   const u = unit === 'oz' ? 'oz' : 'ml'
-  return `${num(toDisplayWater(ml, u), t)}${sep}${num(toDisplayWater(goalMl, u), t)} ${t(`unit.${u}`)}`
+  const goal = goalMl == null ? '' : `${sep}${num(toDisplayWater(goalMl, u), t)}` // sem sync não há meta
+  return `${num(toDisplayWater(ml, u), t)}${goal} ${t(`unit.${u}`)}`
 }

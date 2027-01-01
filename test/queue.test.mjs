@@ -238,11 +238,11 @@ test('addWater com change negativo nunca deixa o cache abaixo de zero', async ()
   assert.equal(queue()[0].data.change, -1)
 })
 
-test('addWater sem o dia cacheado, ou sem água nele, só enfileira', async () => {
+test('addWater sem o dia cacheado cria o dia local; sem água no dia, só enfileira', async () => {
   reset({ now: NOW })
   const q = await load('utils/queue.js')
   assert.equal(q.addWater({ id: 1, volume_ml: 250 }, 1), 1)
-  assert.equal(q.loadDay(TODAY), null)
+  assert.deepEqual([q.loadDay(TODAY).local, q.loadDay(TODAY).water.ml], [true, 250])
   q.saveDay(day(TODAY, 0, { water: undefined }))
   assert.equal(q.addWater({ id: 1, volume_ml: 250 }, 1), 2)
   assert.equal(q.loadDay(TODAY).water, undefined)

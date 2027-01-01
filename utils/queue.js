@@ -3,6 +3,7 @@
 import { localStorage } from '@zos/storage'
 import { hhmm } from './time'
 import { clampOralSeconds } from './oral-goal'
+import { dueDoses } from '../app-side/doses'
 
 const MAX_DAYS = 15
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k, '')) ?? d } catch (e) { return d } }
@@ -56,10 +57,44 @@ export const getSel = () => { const s = read('sel', null); return typeof s === '
 export const setSel = (date) => write('sel', date)
 export const selectedDate = (now = new Date()) => getSel() ?? todayStr(now)
 
+const FLOW_LEVELS = ['none', 'spotting', 'light', 'medium', 'heavy']
+const doseKey = (d) => `${d.medication_id}|${d.schedule_id}|${d.scheduled_for}`
+
+// Catálogo em cache; o que não depende do servidor vale mesmo antes do primeiro sync.
+export const catalogOrEmpty = () => ({ containers: [], medications: [], mealTypes: [], foods: [], symptoms: [],
+  flowLevels: FLOW_LEVELS, fastingPrefs: null, ...loadCatalog() })
+
+// Dose do horário pelo catálogo; "feita" vem da última janela de alarmes do servidor (a fila entra no applyPending).
+function scheduledDoses(date) {
+  const done = new Set(read('serverDoses', []).filter((d) => d?.done).map(doseKey))
+  try {
+    return dueDoses(loadCatalog()?.medications ?? [], [], date).map((d) => ({ ...d, done: done.has(doseKey(d)) }))
+  } catch (e) { return [] } // horário inválido no catálogo não pode travar o registro
+}
+
+// Dia a mostrar e a editar. Sem cache é um dia `local`: só o que o relógio sabe (nada de calorias, macros,
+// meta de água ou glicemia). Vira cache quando algo é registrado nele e o dia do servidor o substitui.
+export function viewDay(date = selectedDate()) {
+  const cached = loadDay(date)
+  if (cached) return cached
+  const days = loadDays()
+  const past = Object.keys(days).filter((k) => k <= todayStr()).sort().reverse().map((k) => days[k])
+  const last = past.find((d) => d.weight?.last != null)?.weight.last // só ponto de partida do editor
+  const day = { date, local: true, water: { ml: 0, goal_ml: null }, doses: scheduledDoses(date), cycle: null,
+    symptoms: [], units: past.find((d) => d.units)?.units, weight: last == null ? null : { value: null, date: null, last },
+    oral: null, glucose: null }
+  // Jejum em curso atravessa a meia-noite: sem ele não daria para encerrar antes do próximo sync.
+  if (date === todayStr()) {
+    const f = past.find((d) => 'fasting' in d)?.fasting
+    day.fasting = f?.status?.toLowerCase() === 'active' ? f : null
+  }
+  return applyPending(day)
+}
+
 // Atualiza a água do dia escolhido na hora, antes do sync confirmar.
 export function addWater(container, change, date = selectedDate()) {
-  const day = loadDay(date)
-  if (day?.water) {
+  const day = viewDay(date)
+  if (day.water) {
     day.water.ml = Math.max(0, (Number(day.water.ml) || 0) + change * (Number(container.volume_ml) || 0))
     saveDay(day)
   }
@@ -69,37 +104,31 @@ export function addWater(container, change, date = selectedDate()) {
 // Peso do dia no cache na hora; 0,01 kg para que 0,1 lb vá e volte sem deslizar (utils/units.js).
 export function addWeight(kg, date = selectedDate()) {
   const value = Math.round(Number(kg) * 100) / 100
-  const day = loadDay(date)
-  if (day) {
-    day.weight = { value, date, last: value }
-    saveDay(day)
-  }
+  const day = viewDay(date)
+  day.weight = { value, date, last: value }
+  saveDay(day)
   return push('weight', { weight_kg: value, unit: 'kg' }, date)
 }
 
 // Escovação concluída: `completed_at` é ISO; o cartão mostra a hora local. Grava também a sessão.
 export function addOral(durationSeconds, completedAt = new Date().toISOString(), date = selectedDate()) {
-  const day = loadDay(date)
+  const day = viewDay(date)
   const duration = clampOralSeconds(durationSeconds)
   const session = { type: 'brushing', at: hhmm(completedAt), duration, ts: completedAt }
-  if (day) {
-    day.oral = day.oral || { count: 0, last_at: null, sessions: [] }
-    day.oral.count = (Number(day.oral.count) || 0) + 1
-    day.oral.last_at = session.at
-    day.oral.sessions = [...(day.oral.sessions || []), session]
-    saveDay(day)
-  }
+  day.oral = day.oral || { count: 0, last_at: null, sessions: [] }
+  day.oral.count = (Number(day.oral.count) || 0) + 1
+  day.oral.last_at = session.at
+  day.oral.sessions = [...(day.oral.sessions || []), session]
+  saveDay(day)
   return push('oral', { kind: 'brushing', duration_seconds: duration, completed_at: completedAt }, date)
 }
 
 // Complemento (fio dental, enxaguante, língua): entrada `oral` própria, sem duração, não mexe na contagem.
 export function addOralExtra(kind, completedAt = new Date().toISOString(), date = selectedDate()) {
-  const day = loadDay(date)
-  if (day) {
-    day.oral = day.oral || { count: 0, last_at: null, sessions: [] }
-    day.oral.sessions = [...(day.oral.sessions || []), { type: kind, at: hhmm(completedAt), duration: null, ts: completedAt }]
-    saveDay(day)
-  }
+  const day = viewDay(date)
+  day.oral = day.oral || { count: 0, last_at: null, sessions: [] }
+  day.oral.sessions = [...(day.oral.sessions || []), { type: kind, at: hhmm(completedAt), duration: null, ts: completedAt }]
+  saveDay(day)
   return push('oral', { kind, completed_at: completedAt }, date)
 }
 
@@ -180,8 +209,8 @@ export function setOralExtra(date, brushing, kind, on) {
 
 // Marca a dose no cache do dia. Não enfileira: quem registra a tomada chama push('meds', ...).
 export function markDone(dose, date = selectedDate()) {
-  const day = loadDay(date)
-  const d = day?.doses?.find((x) => sameDose(x, dose))
+  const day = viewDay(date)
+  const d = day.doses?.find((x) => sameDose(x, dose))
   if (!d) return
   d.done = true
   saveDay(day)

@@ -49,6 +49,8 @@ const macro = (entries, k) => Math.round((entries || []).reduce((s, e) => s + (e
 // Com jejum automático ligado, /api/fasting/current pode devolver a janela de alimentação, não um jejum:
 // conta como sem jejum ativo (não vai ao relógio e não se encerra; o servidor recusa com 400) (#83).
 const isEatingWindow = (f) => !!f && (f.is_eating_window === true || String(f.id ?? '').startsWith('auto-eating-window-'))
+// Só um jejum salvo impede outro início: o calculado pelo servidor (auto-<ISO>) não é uma linha, e o /start aceita.
+const isSavedFast = (f) => !!f && !isEatingWindow(f) && !f.is_auto_calculated && !String(f.id ?? '').startsWith('auto-')
 const fastingOf = (f) => (f && !isEatingWindow(f) ? { start_time: f.start_time, target_end_time: f.target_end_time, fasting_type: f.fasting_type, status: f.status } : null)
 
 // Sessão de cuidado bucal: a última do dia vira o horário mostrado no cartão.
@@ -244,12 +246,26 @@ const SENDERS = {
   symptom: (e) => call('POST', '/api/v2/symptoms/entries', { symptom_id: e.data.symptom_id,
     symptom_name_snapshot: e.data.name, entry_date: e.date, logged_at: e.today ? e.ts : noon(e.date), source: SOURCE,
     ...(e.data.severity != null ? { severity: e.data.severity } : {}) }),
-  fast_start: (e) => call('POST', '/api/fasting/start',
-    { start_time: e.ts, target_end_time: e.data.target_end_time, fasting_type: e.data.fasting_type }),
+  // Com jejum já ativo (outro aparelho, ou a resposta deste POST se perdeu) o servidor recusa com 400 e a fila parava.
+  fast_start: async (e) => {
+    const cur = await call('GET', '/api/fasting/current')
+    if (isSavedFast(cur)) return
+    await call('POST', '/api/fasting/start',
+      { start_time: e.ts, target_end_time: e.data.target_end_time, fasting_type: e.data.fasting_type })
+  },
   // O servidor exige o id do jejum; sem jejum ativo ele já terminou (ex.: encerrado no app).
   fast_end: async (e) => {
     const cur = await call('GET', '/api/fasting/current')
-    if (cur && !isEatingWindow(cur)) await call('POST', '/api/fasting/end', { id: cur.id, start_time: cur.start_time, end_time: e.ts })
+    if (!cur || isEatingWindow(cur)) return
+    if (!(Date.parse(cur.start_time) > Date.parse(e.ts))) {
+      await call('POST', '/api/fasting/end', { id: cur.id, start_time: cur.start_time, end_time: e.ts })
+    } else if (Date.parse(e.data.start_time) < Date.parse(e.ts)) {
+      // Jejum que começou depois do fim marcado no relógio é outro (o /end daria 400): o do relógio entra
+      // como jejum passado. 409 = já há um nesse intervalo; 404 = servidor < 1.14.0, sem a rota. Nos dois a fila segue.
+      const { start_time, target_end_time, fasting_type } = e.data
+      await call('POST', '/api/fasting/manual', { start_time, end_time: e.ts, target_end_time, fasting_type: fasting_type || undefined })
+        .catch((err) => { if (err.status !== 409 && err.status !== 404) throw err })
+    }
   },
   health: (e) => call('POST', '/api/health-data', [{ ...e.data, date: e.date, source: SOURCE }])
 }

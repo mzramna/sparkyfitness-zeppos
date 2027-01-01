@@ -30,11 +30,11 @@ test('legacy app: esconde a barra de status, conecta no onCreate e desconecta no
   assert.deepEqual(seen, ['connect', 'disConnect'])
 })
 
-test('legacy jejum: sem cache pede sync; sem preferência não tem botão', async () => {
+test('legacy jejum: sem nenhum sync oferece 16:8; sem preferência não tem botão', async () => {
   let Z = fresh()
   await load('legacy/page/fasting.js')
   Z.page.build()
-  assert.deepEqual(texts(Z), [t('dash.syncToDownload')])
+  assert.ok(texts(Z).includes('Iniciar jejum'))
   Z = fresh({ ...fixture(), fastingPrefs: null })
   await load('legacy/page/fasting.js')
   Z.page.build()
@@ -84,7 +84,8 @@ test('legacy jejum ativo: arco, tempo decorrido/restante que atualiza, coroa nã
     assert.equal(texts(Z).join('|'), shown, 'coroa não mexe na tela')
     assert.equal(files.get('queue.json'), queued, 'coroa não enfileira')
     tap(Z, 'Encerrar')
-    assert.equal(JSON.parse(files.get('queue.json'))[0].type, 'fast_end')
+    const [ended] = JSON.parse(files.get('queue.json'))
+    assert.deepEqual([ended.type, ended.data], ['fast_end', T.fasting])
     assert.equal(JSON.parse(files.get('today.json')).fasting, null)
     Z.page.onDestroy()
     assert.equal(timers.at(-1), 7)
@@ -103,7 +104,7 @@ test('legacy dashboard: sem cache, sem recipiente, sem doses e calorias acima da
   await load('legacy/page/index.js')
   Z.page.build()
   assert.ok(texts(Z).some((x) => /^Sincronizar \(0\)/.test(x)))
-  const T = { calories: { eaten: 2500, goal: 2000, remaining: -500, burned: 0 }, water: { ml: 0, goal_ml: 0 }, weight: { value: 70 },
+  const T = { date: '2026-10-24', calories: { eaten: 2500, goal: 2000, remaining: -500, burned: 0 }, water: { ml: 0, goal_ml: 0 }, weight: { value: 70 },
     cycle: { phase: 'luteal', cycleDay: 3 }, fasting: { start_time: 'x' }, doses: [{ done: true, scheduled_for: 'a' }] }
   Z = fresh(T)
   await load('legacy/page/index.js')
@@ -112,7 +113,7 @@ test('legacy dashboard: sem cache, sem recipiente, sem doses e calorias acima da
   assert.ok(!texts(Z).includes('+'), 'sem recipiente não há + e −')
   assert.ok(texts(Z).some((x) => /: 70 kg$/.test(x)))
   assert.ok(texts(Z).some((x) => /(Luteal|Lútea) 3$/.test(x)))
-  Z = fresh({})
+  Z = fresh({ date: '2026-10-24' })
   await load('legacy/page/index.js')
   Z.page.build()
   assert.ok(texts(Z).includes('0'))
@@ -252,8 +253,12 @@ test('legacy lista: vazia, sem cache, chave desconhecida, abas em volta e coroa 
   assert.equal(reloads(Z).length, 0)
   Z = fresh()
   await load('legacy/page/list.js')
+  Z.page.onInit('{"key":"water"}'); Z.page.build()
+  assert.ok(texts(Z).includes(t('dash.syncToDownload')), 'recipientes só chegam no 1º sync')
+  Z.widgets.length = 0
   Z.page.onInit('{"key":"mood"}'); Z.page.build()
-  assert.ok(texts(Z).includes(t('dash.syncToDownload')))
+  tap(Z, t('mood.5'))
+  assert.equal(JSON.parse(files.get('queue.json'))[0].type, 'mood', 'humor não depende de sync')
 })
 
 test('legacy lista aberta pelo alarme vibra; sensor que falha não lança (janela: ver legacy.test.mjs)', async () => {

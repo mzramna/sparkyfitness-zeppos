@@ -52,6 +52,7 @@ export function reset({ settings = {}, routes = {}, sensors = {}, now = DEFAULT_
     constructor(...a) { if (a.length === 0) super(clock.ms); else super(...a) }
     static now() { return clock.ms }
   }
+  delete settings.sentIds // ids já enviados (app-side/sent.js) não passam de um teste para o outro
   const store = new Map()
   const widgets = []
   const alarms = new Map()

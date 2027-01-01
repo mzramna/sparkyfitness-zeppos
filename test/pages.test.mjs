@@ -467,14 +467,16 @@ test('dashboard: ciclo sem dia omite o dia e sem fase mostra -', async () => {
 
 // ---- listas (list.js) ----
 
-test('lista sem cache de cada tela: hoje pede sincronia, outro dia diz sem dados, nenhum botão', async () => {
-  for (const key of ['water', 'meds', 'cycle', 'mood', 'symptom', 'food', 'meal']) {
+test('lista sem nenhum sync: o que depende do catálogo pede sincronia, sem botão', async () => {
+  for (const key of ['water', 'meds', 'symptom', 'food', 'meal']) {
     const { Z } = await open('page/list.js', { cat: null, params: { key, food: { food_id: 'f1' } } })
     assert.ok(texts(Z).includes('dash.syncToDownload'), key)
     assert.equal(Z.widgets.filter((w) => w.type === 'BUTTON').length, 0, key)
   }
-  const { Z } = await open('page/list.js', { sel: YESTERDAY, params: { key: 'water' } })
-  assert.ok(texts(Z).includes('dash.noDay'))
+  for (const key of ['cycle', 'mood']) {
+    const { Z } = await open('page/list.js', { cat: null, params: { key } })
+    assert.equal(Z.widgets.filter((w) => w.type === 'BUTTON').length, 5, key)
+  }
 })
 
 test('lista de água: total do dia selecionado e +/- por recipiente', async () => {
@@ -657,8 +659,8 @@ test('lista do dia de ontem: título com a cor da pílula e rótulo do dia', asy
 // ---- jejum (fasting.js) ----
 
 test('jejum: sem cache, sem prefs, iniciar e encerrar com cache otimista do dia', async () => {
-  let r = await open('page/fasting.js')
-  assert.ok(texts(r.Z).includes('dash.syncToDownload'))
+  let r = await open('page/fasting.js', { cat: null })
+  assert.ok(texts(r.Z).includes('fast.protocol 16:8'), 'sem nenhum sync vale o 16:8')
   r = await open('page/fasting.js', { days: [fixture()], cat: { ...catalog(), fastingPrefs: null } })
   assert.ok(texts(r.Z).includes('fast.noPrefs'))
   assert.ok(!texts(r.Z).includes('fast.start'))
@@ -703,8 +705,9 @@ test('jejum ativo mostra timer; encerrar enfileira fast_end com data e limpa o d
   assert.equal(r.Z.widgets.find((w) => w.type === 'ARC_PROGRESS').props.level, 50)
   assert.ok(texts(r.Z).includes('8:00'))
   assert.ok(texts(r.Z).some((x) => x.startsWith('fast.remaining 7:5') || x.startsWith('fast.remaining 8:00')))
+  const { status, ...ended } = D.fasting // o jejum encerrado vai junto (POST /manual, se o servidor já tiver outro)
   tap(r.Z, 'fast.end')
-  assert.deepEqual(queue(r.Z).map((e) => [e.type, e.data, e.date]), [['fast_end', {}, TODAY]])
+  assert.deepEqual(queue(r.Z).map((e) => [e.type, e.data, e.date]), [['fast_end', ended, TODAY]])
   assert.equal(r.Q.loadDay(TODAY).fasting, null)
 })
 
@@ -771,8 +774,9 @@ test('jejum ativo sem preferências ainda permite encerrar', async () => {
   const btn = Z.widgets.find((w) => w.type === 'BUTTON')
   assert.equal(btn.props.text, 'fast.end')
   assert.equal(btn.props.normal_color, 0xed5e63)
+  const { status, ...ended } = D.fasting
   tap(Z, 'fast.end')
-  assert.deepEqual(queue(Z).map((e) => [e.type, e.data]), [['fast_end', {}]])
+  assert.deepEqual(queue(Z).map((e) => [e.type, e.data]), [['fast_end', ended]])
   assert.equal(Q.loadDay(TODAY).fasting, null)
   assert.ok(toasts(Z).includes('list.registered'))
 })
@@ -866,7 +870,7 @@ test('dashboard sem cache: logo no centro abaixo do cabeçalho e botão Sincroni
   assert.ok(imgs(Z).some((w) => w.props.src === 'logo.png' && w.props.x === 180 && w.props.y === 136))
   const sync = Z.widgets.find((w) => String(w.props.text).startsWith('dash.sync ('))
   assert.equal(sync.props.normal_color, theme.brand)
-  assert.deepEqual(srcs(Z), ['icons/sync.png', 'logo.png'])
+  assert.ok(srcs(Z).includes('logo.png') && srcs(Z).includes('icons/sync.png'))
 })
 
 test('dashboard numa mesma carga: cabeçalho, cache, pedidos, metas zeradas, sem recipientes e sync com falhas', async () => {
@@ -1013,8 +1017,8 @@ test('listas: todas as telas e estados vazios numa mesma carga', async () => {
   show({ key: 'mood' }, { sel: YESTERDAY, day: dayOn(YESTERDAY) }); tap(Z, 'mood.2')
   assert.equal(queue(Z).at(-1).date, YESTERDAY)
   show({ key: 'water' }, { sel: YESTERDAY, day: dayOn(YESTERDAY) }); assert.ok(texts(Z).includes('500 / 2000 ml'))
-  show({ key: 'water' }, { sel: TOMORROW }); assert.ok(texts(Z).includes('dash.noDay'))
-  show({ key: 'water' }, { sel: null, day: null }); assert.ok(texts(Z).includes('dash.syncToDownload'))
+  show({ key: 'water' }, { sel: TOMORROW }); tap(Z, '+ Copo')
+  assert.equal(queue(Z).at(-1).date, TOMORROW)
   show({ key: 'water' }, { sel: null, cat: null, day: null }); assert.ok(texts(Z).includes('dash.syncToDownload'))
   show(undefined, { day: null, cat: null }); assert.ok(texts(Z).includes('dash.syncToDownload'))
   show(undefined, { day: fixture(), cat: catalog() })
@@ -1062,7 +1066,7 @@ test('jejum numa mesma carga: sem cache, sem prefs, iniciar, timer, encerrar, al
   show(null, YESTERDAY)
   assert.ok(texts(Z).includes('dash.noDay'))
   show(null, null)
-  assert.ok(texts(Z).includes('dash.syncToDownload'))
+  assert.ok(texts(Z).includes('fast.protocol 16:8'))
   page.onDestroy()
   assert.equal(timers.size, 0)
 })

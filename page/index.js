@@ -3,7 +3,7 @@ import { push as navigate, replace } from '@zos/router'
 import { showToast, onGesture, offGesture, GESTURE_LEFT } from '@zos/interaction'
 import { getText as t } from '@zos/i18n'
 import { BasePage } from '@zeppos/zml/base-page'
-import { load, remove, loadCatalog, saveCatalog, loadDay, saveDay, selectedDate, setSel, shiftDate, dayRelation, addWater, applyPending } from '../utils/queue'
+import { load, remove, catalogOrEmpty, saveCatalog, loadDay, viewDay, saveDay, selectedDate, setSel, shiftDate, dayRelation, addWater, applyPending } from '../utils/queue'
 import { saveConfig, loadConfig, wifiStatus, directSync } from '../utils/direct-sync'
 import { clampSyncRoute, routeOrder, runSync } from '../utils/sync-route'
 import { theme, datePill } from '../utils/theme'
@@ -13,10 +13,12 @@ import { doseText, dayLabel } from '../utils/time'
 import { fmt, num, errText, phaseText } from '../utils/i18n'
 import { waterText, weightText } from '../utils/units'
 import { readParams } from '../utils/params'
-import { withSyncLock } from '../utils/sync-lock'
+import { withSyncLock, appState } from '../utils/sync-lock'
 import { logError, logWarn, loadLogs, ackLogs } from '../utils/log'
 
 const MACROS = ['protein', 'carbs', 'fat', 'fiber']
+// Sair do painel fica marcado no app: a resposta atrasada de um dia não pode dar replace() por cima de outra página.
+const open = (p) => { appState().away = true; navigate(p) }
 
 // Layout em px (tela redonda de 480): o cabeçalho de dias fica em y 56..120, onde o círculo ainda cabe ‹ e › de 64 px.
 Page(BasePage({
@@ -27,11 +29,12 @@ Page(BasePage({
     try { topUpReminders(new Date(), MAX_ALARMS) } catch (e) { logError('reminders', e) }
   },
   build() {
+    appState().away = false
     const sel = selectedDate()
     const rel = dayRelation(sel)
     const isToday = rel === 'today'
-    const T = loadDay(sel)
-    const cat = loadCatalog() || {}
+    const T = viewDay(sel)
+    const cat = catalogOrEmpty()
     // shortcut: VIEW_CONTAINER (API 3.6+) scroll não testado em hardware; trocar por y fixo se não rolar.
     const c = hmUI.createWidget(hmUI.widget.VIEW_CONTAINER, { x: 0, y: 0, w: 480, h: 480, scroll_enable: 1 })
     const text = (p) => c.createWidget(hmUI.widget.TEXT, { color: theme.text, text_size: 22, align_h: hmUI.align.CENTER_H, ...p })
@@ -64,9 +67,15 @@ Page(BasePage({
       { x: 165, w: 150, h: 62, radius: 31, text_size: 22, color: p.text })
     btn(56, '›', theme.card, () => this.go(1), { x: 324, w: 64, text_size: 40 })
 
-    let y = 396
-    if (T) {
-      const { calories: cal, macros, water } = T
+    const { water } = T
+    // Dia `local` (sem leitura do servidor): no lugar do anel e dos macros fica o aviso, e o registro sobe.
+    const top = T.local ? 370 : 569
+    if (T.local) {
+      c.createWidget(hmUI.widget.IMG, { x: 180, y: 136, src: 'logo.png' })
+      text({ x: 40, y: 260, w: 400, h: 100, text: t(isToday ? 'dash.syncToDownload' : this.params?.failed === sel ? 'dash.noDay' : 'dash.loading'),
+        color: theme.muted, text_style: hmUI.text_style.WRAP })
+    } else {
+      const { calories: cal, macros } = T
       const over = cal.remaining < 0
       c.createWidget(hmUI.widget.ARC, { x: 140, y: 136, w: 200, h: 200, start_angle: -90, end_angle: 270, line_width: 18, color: theme.track })
       c.createWidget(hmUI.widget.ARC_PROGRESS, { x: 140, y: 136, w: 200, h: 200, start_angle: -90, end_angle: 270, line_width: 18,
@@ -83,77 +92,73 @@ Page(BasePage({
         bar(ry + 10, value / (goal || 1), theme[m], { x: 165, w: 150 })
         text({ x: 320, y: ry, w: 100, h: 30, text: `${value}/${goal}`, text_size: 20 })
       })
-
-      c.createWidget(hmUI.widget.IMG, { x: 50, y: 569, src: 'icons/water.png' })
-      text({ x: 96, y: 576, w: 84, h: 30, text: t('dash.water'), align_h: hmUI.align.LEFT })
-      this.waterTxt = text({ x: 180, y: 576, w: 240, h: 30, text: waterText(water.ml, water.goal_ml, T.units?.water, t), color: theme.water })
-      this.waterBar = bar(616, water.ml / (water.goal_ml || 1), theme.water, { x: 70, w: 340 })
-      const containers = cat.containers || []
-      const prim = containers.find((k) => k.is_primary) || containers[0]
-      const add = (ch) => () => {
-        const n = addWater(prim, ch, sel)
-        const w = loadDay(sel).water
-        this.waterTxt.setProperty(hmUI.prop.TEXT, waterText(w.ml, w.goal_ml, T.units?.water, t))
-        this.waterBar.setProperty(hmUI.prop.W, Math.round(340 * Math.min(w.ml / (w.goal_ml || 1), 1)))
-        this.syncBtn.setProperty(hmUI.prop.TEXT, syncLabel(n))
-      }
-      if (prim) {
-        btn(636, '−', theme.card, add(-1), { x: 70, w: 160 })
-        btn(636, '+', theme.card, add(1), { x: 250, w: 160 })
-      }
-
-      // Coroa fica livre para rolar o VIEW_CONTAINER: somar água a cada passo da coroa gravava a fila
-      // no storage dezenas de vezes por giro e travava a tela. O deslize à esquerda abre a água.
-      try {
-        onGesture?.({
-          callback: (event) => {
-            if (event === GESTURE_LEFT) {
-              navigate({ url: 'page/list', params: JSON.stringify({ key: 'water' }) })
-              return true
-            }
-            return false
-          }
-        })
-      } catch (e) {}
-
-      const next = T.doses.filter((d) => !d.done).sort((a, b) => a.scheduled_for.localeCompare(b.scheduled_for))[0]
-      const go = (key) => () => navigate({ url: 'page/list', params: JSON.stringify({ key }) })
-      // Ícones e cores como no app Android (Icon.tsx); ciclo usa folha, não gota, como no app.
-      const cards = [
-        [`${t('dash.meds')}: ${next ? doseText(next.scheduled_for, next.label) : t('dash.noDoses')}`, 'icons/medkit-outline.png', go('meds')],
-        [`${t('dash.weight')}: ${T.weight && T.weight.value != null ? weightText(T.weight.value, T.units?.weight, t) : '-'}`, 'icons/medkit-outline.png', go('weight')],
-        [`${t('dash.cycle')}: ${T.cycle ? `${T.cycle.phase != null ? phaseText(T.cycle.phase, t) : '-'}${T.cycle.cycleDay != null ? ` ${T.cycle.cycleDay}` : ''}` : '-'}`, 'icons/leaf-outline.png', go('cycle')],
-        // Somente leitura: a glicemia é medida pelo CGM, não digitada no relógio.
-        ...(T.glucose ? [[`${t('dash.glucose')}: ${num(T.glucose.value, t)} ${T.glucose.unit}`, 'icons/water.png', () => {}]] : []),
-        [t('dash.mood'), 'icons/happy-outline.png', go('mood')],
-        [t('dash.symptom'), 'icons/medkit-outline.png', go('symptom')],
-        [`${t('dash.oral')}: ${T.oral ? `${T.oral.count}×${T.oral.last_at ? ` ${T.oral.last_at}` : ''}` : '-'}`, 'icons/timer-outline.png', () => navigate({ url: 'page/oral-care' })],
-        [t('dash.food'), 'icons/restaurant.png', go('food')],
-        [`${t('dash.fasting')}: ${T.fasting ? t('dash.active') : '-'}`, 'icons/timer-outline.png', () => navigate({ url: 'page/fasting' })]
-      ]
-      y = 716
-      cards.forEach(([label, src, click]) => { card(y, label, src, click); y += 72 })
-    } else {
-      // Sem dia em cache: hoje pede sincronização (nunca mostra outro dia como hoje); outro dia pede ao celular.
-      c.createWidget(hmUI.widget.IMG, { x: 180, y: 136, src: 'logo.png' })
-      text({ x: 40, y: 260, w: 400, h: 120, text: t(isToday ? 'dash.syncToDownload' : this.params?.failed === sel ? 'dash.noDay' : 'dash.loading'),
-        color: theme.muted, text_style: hmUI.text_style.WRAP })
     }
+
+    c.createWidget(hmUI.widget.IMG, { x: 50, y: top, src: 'icons/water.png' })
+    text({ x: 96, y: top + 7, w: 84, h: 30, text: t('dash.water'), align_h: hmUI.align.LEFT })
+    this.waterTxt = text({ x: 180, y: top + 7, w: 240, h: 30, text: waterText(water.ml, water.goal_ml, T.units?.water, t), color: theme.water })
+    this.waterBar = water.goal_ml == null ? null : bar(top + 47, water.ml / (water.goal_ml || 1), theme.water, { x: 70, w: 340 })
+    const containers = cat.containers || []
+    const prim = containers.find((k) => k.is_primary) || containers[0]
+    const add = (ch) => () => {
+      const n = addWater(prim, ch, sel)
+      const w = loadDay(sel).water
+      this.waterTxt.setProperty(hmUI.prop.TEXT, waterText(w.ml, w.goal_ml, T.units?.water, t))
+      this.waterBar?.setProperty(hmUI.prop.W, Math.round(340 * Math.min(w.ml / (w.goal_ml || 1), 1)))
+      this.syncBtn.setProperty(hmUI.prop.TEXT, syncLabel(n))
+    }
+    if (prim) {
+      btn(top + 67, '−', theme.card, add(-1), { x: 70, w: 160 })
+      btn(top + 67, '+', theme.card, add(1), { x: 250, w: 160 })
+    }
+
+    // Coroa fica livre para rolar o VIEW_CONTAINER: somar água a cada passo da coroa gravava a fila
+    // no storage dezenas de vezes por giro e travava a tela. O deslize à esquerda abre a água.
+    try {
+      onGesture?.({
+        callback: (event) => {
+          if (event === GESTURE_LEFT) {
+            open({ url: 'page/list', params: JSON.stringify({ key: 'water' }) })
+            return true
+          }
+          return false
+        }
+      })
+    } catch (e) {}
+
+    const next = T.doses.filter((d) => !d.done).sort((a, b) => a.scheduled_for.localeCompare(b.scheduled_for))[0]
+    const go = (key) => () => open({ url: 'page/list', params: JSON.stringify({ key }) })
+    // Ícones e cores como no app Android (Icon.tsx); ciclo usa folha, não gota, como no app.
+    const cards = [
+      [`${t('dash.meds')}: ${next ? doseText(next.scheduled_for, next.label) : T.local && !cat.medications.length ? '-' : t('dash.noDoses')}`, 'icons/medkit-outline.png', go('meds')],
+      [`${t('dash.weight')}: ${T.weight && T.weight.value != null ? weightText(T.weight.value, T.units?.weight, t) : '-'}`, 'icons/medkit-outline.png', go('weight')],
+      [`${t('dash.cycle')}: ${T.cycle ? `${T.cycle.phase != null ? phaseText(T.cycle.phase, t) : '-'}${T.cycle.cycleDay != null ? ` ${T.cycle.cycleDay}` : ''}` : '-'}`, 'icons/leaf-outline.png', go('cycle')],
+      // Somente leitura: a glicemia é medida pelo CGM, não digitada no relógio.
+      ...(T.glucose ? [[`${t('dash.glucose')}: ${num(T.glucose.value, t)} ${T.glucose.unit}`, 'icons/water.png', () => {}]] : []),
+      [t('dash.mood'), 'icons/happy-outline.png', go('mood')],
+      [t('dash.symptom'), 'icons/medkit-outline.png', go('symptom')],
+      [`${t('dash.oral')}: ${T.oral ? `${T.oral.count}×${T.oral.last_at ? ` ${T.oral.last_at}` : ''}` : '-'}`, 'icons/timer-outline.png', () => open({ url: 'page/oral-care' })],
+      [t('dash.food'), 'icons/restaurant.png', go('food')],
+      [`${t('dash.fasting')}: ${T.fasting ? t('dash.active') : '-'}`, 'icons/timer-outline.png', () => open({ url: 'page/fasting' })]
+    ]
+    let y = top + 147
+    cards.forEach(([label, src, click]) => { card(y, label, src, click); y += 72 })
     this.syncBtn = card(y, syncLabel(load().length), 'icons/sync.png', () => this.sync(), theme.brand)
     // folga para o botão não ficar preso na curva da tela
     text({ x: 0, y: y + 70, w: 480, h: 60, text: '' })
   },
-  // Troca o dia (‹ ›). Com cache, reconstrói já; sem cache, mostra 'carregando' e pede o dia ao celular.
+  // Troca o dia (‹ ›). Reconstrói já; sem leitura do servidor, mostra 'carregando' e pede o dia ao celular.
   go(n) {
     const next = shiftDate(selectedDate(), n)
     setSel(dayRelation(next) === 'today' ? null : next)
     replace({ url: 'page/index' })
-    if (dayRelation(next) !== 'today' && !loadDay(next)) this.fetchDay(next)
+    const cached = loadDay(next)
+    if (dayRelation(next) !== 'today' && (!cached || cached.local)) this.fetchDay(next)
   },
   fetchDay(date) {
     // Falha (ou sem celular) vira o texto 'sem dados' no lugar de 'carregando'; a tela só é refeita se o dia ainda for o selecionado.
     const show = (failed) => {
-      if (selectedDate() !== date) return
+      if (selectedDate() !== date || appState().away) return
       replace(failed ? { url: 'page/index', params: JSON.stringify({ failed: date }) } : { url: 'page/index' })
     }
     this.request({ method: 'day', params: { date } })

@@ -313,8 +313,9 @@ test('envio: peso e escovação vão para o dia da fila', async () => {
 })
 
 test('envio: jejum: início e fim (fim busca o id do jejum ativo)', async () => {
-  assert.deepEqual(await send(item('fast_start', { fasting_type: '16:8', target_end_time: 'T' })),
-    [['POST', '/api/fasting/start', { start_time: '2026-10-24T12:00:00.000Z', target_end_time: 'T', fasting_type: '16:8' }]])
+  assert.deepEqual(await send(item('fast_start', { fasting_type: '16:8', target_end_time: 'T' }), { '/api/fasting/current': { status: 200, body: 'null' } }),
+    [['GET', '/api/fasting/current', undefined],
+      ['POST', '/api/fasting/start', { start_time: '2026-10-24T12:00:00.000Z', target_end_time: 'T', fasting_type: '16:8' }]])
   assert.deepEqual(await send(item('fast_end', {})), [['GET', '/api/fasting/current', undefined],
     ['POST', '/api/fasting/end', { id: 'f1', start_time: 'S', end_time: '2026-10-24T12:00:00.000Z' }]])
   assert.equal((await send(item('fast_end', {}), { '/api/fasting/current': { status: 200, body: 'null' } })).length, 1)

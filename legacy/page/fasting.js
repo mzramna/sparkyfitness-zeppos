@@ -25,7 +25,6 @@ Page({
         text_style: hmUI.text_style.WRAP,
         ...p
       })
-    if (!T) return text({ y: 180, h: 120, color: theme.muted, text: t('dash.syncToDownload') })
     hmUI.createWidget(hmUI.widget.IMG, { x: 224, y: 96, src: 'icons/timer-outline.png' })
     const f = T.fasting
     const prefs = T.fastingPrefs
@@ -80,7 +79,7 @@ Page({
       press_color: theme.track,
       click_func: () => {
         if (f) {
-          push('fast_end', {})
+          push('fast_end', { start_time: f.start_time, target_end_time: f.target_end_time, fasting_type: f.fasting_type })
           T.fasting = null
         } else {
           const hours = Number(prefs.hours) || 16

@@ -39,8 +39,8 @@ Só lê as preferências, sem chamar a API. Resposta: `{ config: Config }`. É o
 | oral | `{ kind: 'brushing' | 'flossing' | 'mouthwash' | 'tongue_cleaning', duration_seconds?, completed_at }` |
 | oral_edit | `{ id, duration_seconds }` — `id` da sessão no servidor; `duration_seconds` preso em `1..3600`. Envia `PUT /api/v2/oral-care/entries/:id` com `{ duration_seconds }` |
 | oral_delete | `{ id, kind, ts, duration }` — `kind`/`ts`/`duration` só servem para desfazer na fila; envia `DELETE /api/v2/oral-care/entries/:id` |
-| fast_start | `{ fasting_type, target_end_time }` (só hoje) |
-| fast_end | `{}` (só hoje) |
+| fast_start | `{ fasting_type, target_end_time }` (só hoje). Com jejum **salvo** já ativo no servidor conta como enviado, sem `POST` (o servidor recusaria e a fila pararia); o jejum calculado (`auto-<ISO>`) não impede o envio |
+| fast_end | `{ start_time, target_end_time, fasting_type }` do jejum encerrado (só hoje). Se o jejum ativo no servidor começou depois do `ts` do item, vai como jejum passado em `POST /api/fasting/manual` (servidor ≥ 1.14.0); 409 (sobrepõe outro) e 404 (servidor antigo) contam como enviado |
 | health | `{ type: 'steps'\|'active_calories'\|'distance'\|'heart_rate'\|'resting_heart_rate'\|'oxygen_saturation'\|'Stress'\|'SleepSession', value, ...extra }` — tipos aceitos por `POST /api/health-data` (distância em metros, FC/FC de repouso em bpm, SpO2 em %, estresse 1–100 e sono com `duration_in_seconds`). Só é enfileirado com `catalog.sensorMode === 'direct'`; fora dele o celular não envia, mas confirma o id |
 
 Regras de `oral`, `oral_edit` e `oral_delete`:
@@ -106,5 +106,7 @@ Devolvido em toda resposta de `sync` (sucesso ou erro) e em `config`; o relógio
 
 ## Cache e seleção no relógio
 - `catalog`, `days`, `queue`, `alarms` ficam em `localStorage`. `sel` (data selecionada) vive em `localStorage` mas `app.js` o apaga a cada abertura; ausente = hoje.
-- Hoje é calculado a cada abertura de tela. Sem `days[hoje]`, o painel pede sincronização; **nunca** mostra o dia anterior no lugar de hoje.
+- Hoje é calculado a cada abertura de tela. O dia anterior **nunca** é mostrado no lugar de hoje.
+- **Registro não depende de sync** (#100). Sem cache do dia, `viewDay(date)` (modern) / `loadToday()` (legacy) montam um dia `local: true` só com o que o relógio sabe: catálogo, doses dos horários, jejum em curso, unidades e a fila. Leituras do servidor (calorias, macros, total e meta de água, ciclo, glicemia, peso do dia) ficam de fora até o sync; `water.goal_ml` é `null`. Ele vira cache quando algo é registrado nele e o dia do servidor o substitui. O que depende do catálogo (água, remédio, comida, sintoma) precisa de um primeiro sync; humor, peso, ciclo, jejum e escovação não.
+- O celular guarda os últimos 500 ids gravados (`settingsStorage['sentIds']`) e confirma em `synced`, sem novo `POST`, o item reenviado (#81, #82, #84). No Wi‑Fi o item sai da fila assim que o servidor confirma.
 - Registro: atualiza `days[date]` na hora (otimista) e entra na fila com `date`. Depois de um `sync`/`day`, `applyPending(day, fila)` reaplica no `day` baixado o que ainda está na fila.

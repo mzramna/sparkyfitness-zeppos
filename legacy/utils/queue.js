@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from '../shared/fs'
-import { pad, localDate } from './time'
+import { pad, localDate, doseDate } from './time'
+import { dueDoses } from '../app-side/doses'
 
 export { localDate }
 
@@ -23,7 +24,50 @@ const write = (k, v) => {
 }
 
 export const load = () => read('queue', [])
-export const loadToday = () => read('today', null)
+const FLOW_LEVELS = ['none', 'spotting', 'light', 'medium', 'heavy']
+const doseKey = (d) => `${d.medication_id}|${d.schedule_id}|${d.scheduled_for}`
+
+// Doses de hoje e amanhã: as guardadas (com o "feita" do servidor) mais as dos horários do catálogo.
+function scheduledDoses(p, date, now) {
+  const out = new Map()
+  try {
+    dueDoses(p.medications, [], now).forEach((d) => out.set(doseKey(d), d))
+  } catch (e) {} // horário inválido no catálogo não pode travar o registro
+  ;(p.doses || []).filter((d) => doseDate(d.scheduled_for, now) >= date).forEach((d) => out.set(doseKey(d), d))
+  return [...out.values()].sort((a, b) => a.scheduled_for.localeCompare(b.scheduled_for))
+}
+
+// Sem sync hoje: dia `local` com o catálogo do último sync e o que o relógio sabe. Leituras do servidor
+// (calorias, macros, total e meta de água, ciclo, peso do dia) são de outro dia e ficam de fora.
+function localToday(prev, now) {
+  const p = prev || {}
+  const date = localDate(now)
+  const last = p.weight && p.weight.last
+  return applyPending({
+    date,
+    local: true,
+    containers: p.containers || [],
+    medications: p.medications || [],
+    mealTypes: p.mealTypes || [],
+    foods: p.foods || [],
+    symptoms: p.symptoms || [],
+    flowLevels: p.flowLevels || FLOW_LEVELS,
+    units: p.units,
+    sensorMode: p.sensorMode, // sem ele a saúde do modo direto seria descartada antes do 1º sync do dia
+    // Jejum em curso atravessa a meia-noite; antes do primeiro sync vale o protocolo 16:8.
+    fasting: p.fasting && String(p.fasting.status).toLowerCase() === 'active' ? p.fasting : null,
+    fastingPrefs: prev ? p.fastingPrefs : { fasting_type: '16:8', hours: 16 },
+    water: { ml: 0, goal_ml: null },
+    doses: scheduledDoses(p, date, now),
+    cycle: null,
+    weight: last == null ? null : { value: null, date: p.weight.date, last }
+  })
+}
+
+export function loadToday(now = new Date()) {
+  const t = read('today', null)
+  return t && t.date === localDate(now) ? t : localToday(t, now)
+}
 export const saveToday = (t) => write('today', t)
 
 // `date` é o dia do registro; por padrão o do toque. A dose passa o dia dela (issue #73).

@@ -240,14 +240,14 @@ Page({
       })
     if (s) hmUI.createWidget(hmUI.widget.IMG, { x: 220, y: 4, src: s.icon })
     text(44, { text: t(`list.${this.params.key}`), text_size: 32 })
-    const allRows = (T && s) ? s.rows(T, this) : []
+    const allRows = s ? s.rows(T, this) : []
     if (!allRows.length) {
       text(180, {
         h: 120,
         text_size: 24,
         color: theme.muted,
         text_style: hmUI.text_style.WRAP,
-        text: t(T ? 'list.empty' : 'dash.syncToDownload')
+        text: t(T.local ? 'dash.syncToDownload' : 'list.empty')
       })
       this.initInteractions(1)
       return
